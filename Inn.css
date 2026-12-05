@@ -1,24 +1,30 @@
-
 /* =========================================
    NULLFIELD - INN
-   Piece Style
+   Piece image styling
    ========================================= */
 
-.inn-piece-image {
-
+.inn-piece-image,
+.board-piece-image,
+.summon-piece-image {
     display: block;
-
-    width: 78%;
-    height: 78%;
-
+    width: 100%;
+    height: 100%;
     object-fit: contain;
-
-    margin: auto;
-
     pointer-events: none;
-
     user-select: none;
-
     -webkit-user-drag: none;
+}
 
+.board-piece-image {
+    width: 84%;
+    height: 84%;
+    position: relative;
+    z-index: 2;
+    filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.28));
+}
+
+.summon-piece-image {
+    width: 42px;
+    height: 42px;
+    flex: 0 0 42px;
 }
