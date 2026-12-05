@@ -3,76 +3,58 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#17131f">
-
+    <meta name="theme-color" content="#100D16">
     <title>NULLFIELD</title>
-
     <link rel="stylesheet" href="style.css">
-    <link rel="stylesheet" href="Inn.css">
+    <link rel="stylesheet" href="pieces/Inn.css">
 </head>
-
 <body>
-    <main id="game-container">
-        <header id="game-header">
-            <div class="logo">NULLFIELD</div>
-            <div id="game-status">
-                <span id="current-turn">WHITE TURN</span>
-            </div>
-        </header>
+<main id="game-container">
+    <!-- The board is the only permanent part of the screen. -->
+    <section id="board-viewport" aria-label="Game board viewport">
+        <div id="chessboard" aria-label="20 by 20 game board"></div>
+    </section>
 
-        <section id="game-area">
-            <aside id="white-panel" class="team-panel">
-                <div class="team-header"><h2>WHITE</h2></div>
-                <div class="coin-display">
-                    <span class="coin-label">COINS</span>
-                    <span id="white-coins">5</span>
-                </div>
-                <div class="summon-section">
-                    <h3>SUMMON</h3>
-                    <div id="white-piece-list" class="piece-list"></div>
-                </div>
-                <div class="team-footer"><span>WHITE TEAM</span></div>
-            </aside>
+    <!-- Edge controls open the three game panels. -->
+    <button id="white-panel-toggle" class="edge-toggle edge-left" type="button"
+            aria-controls="white-panel" aria-expanded="false" title="Open White panel">W</button>
+    <button id="black-panel-toggle" class="edge-toggle edge-right" type="button"
+            aria-controls="black-panel" aria-expanded="false" title="Open Black panel">B</button>
+    <button id="bottom-panel-toggle" class="edge-toggle edge-bottom" type="button"
+            aria-controls="lower-panel" aria-expanded="false" title="Open system and unit panel">SYSTEM</button>
 
-            <section id="board-section">
-                <div id="board-header">
-                    <span>BOARD</span>
-                    <div class="board-tools">
-                        <span id="board-size">20 × 20</span>
-                        <div id="zoom-controls" aria-label="Board zoom controls">
-                            <button id="zoom-out" type="button" aria-label="Zoom out" title="Zoom out">−</button>
-                            <span id="zoom-level">100%</span>
-                            <button id="zoom-in" type="button" aria-label="Zoom in" title="Zoom in">+</button>
-                            <button id="zoom-fit" type="button" title="Fit board to screen">FIT</button>
-                        </div>
-                    </div>
-                </div>
-
-                <div id="board-viewport">
-                    <div id="chessboard" aria-label="20 by 20 game board"></div>
-                </div>
-
-                <div id="board-footer">
-                    <span id="board-hint" role="status" aria-live="polite">Select a unit to view its information.</span>
-                    <span>NULLFIELD SYSTEM</span>
-                </div>
-            </section>
-
-            <aside id="black-panel" class="team-panel">
-                <div class="team-header"><h2>BLACK</h2></div>
-                <div class="coin-display">
-                    <span class="coin-label">COINS</span>
-                    <span id="black-coins">5</span>
-                </div>
-                <div class="summon-section">
-                    <h3>SUMMON</h3>
-                    <div id="black-piece-list" class="piece-list"></div>
-                </div>
-                <div class="team-footer"><span>BLACK TEAM</span></div>
-            </aside>
+    <aside id="white-panel" class="drawer drawer-left" aria-label="White team panel" aria-hidden="true">
+        <div class="drawer-heading">
+            <div><span class="eyebrow">TEAM</span><h2 class="white-title">WHITE</h2></div>
+            <button class="drawer-close" type="button" data-close-panel="white" aria-label="Close White panel">×</button>
+        </div>
+        <div class="coin-display"><span class="coin-label">COINS</span><strong id="white-coins">5</strong></div>
+        <section class="summon-section">
+            <h3>SUMMON UNITS</h3>
+            <div id="white-piece-list" class="piece-list"></div>
         </section>
+        <div class="drawer-footer">WHITE TEAM</div>
+    </aside>
 
-        <section id="lower-area">
+    <aside id="black-panel" class="drawer drawer-right" aria-label="Black team panel" aria-hidden="true">
+        <div class="drawer-heading">
+            <div><span class="eyebrow">TEAM</span><h2 class="black-title">BLACK</h2></div>
+            <button class="drawer-close" type="button" data-close-panel="black" aria-label="Close Black panel">×</button>
+        </div>
+        <div class="coin-display"><span class="coin-label">COINS</span><strong id="black-coins">5</strong></div>
+        <section class="summon-section">
+            <h3>SUMMON UNITS</h3>
+            <div id="black-piece-list" class="piece-list"></div>
+        </section>
+        <div class="drawer-footer">BLACK TEAM</div>
+    </aside>
+
+    <section id="lower-panel" class="drawer drawer-bottom" aria-label="Unit information and game controls" aria-hidden="true">
+        <div class="bottom-drawer-heading">
+            <div class="turn-block"><span class="eyebrow">CURRENT TURN</span><strong id="current-turn">WHITE TURN</strong></div>
+            <button class="drawer-close" type="button" data-close-panel="bottom" aria-label="Close system panel">×</button>
+        </div>
+        <div class="bottom-panel-content">
             <section id="unit-information">
                 <div class="info-heading">
                     <h2>UNIT INFORMATION</h2>
@@ -81,34 +63,37 @@
                 <div id="unit-details">
                     <div id="unit-image"></div>
                     <div id="unit-stats">
-                        <div class="stat"><span>NAME</span><span id="unit-name">---</span></div>
-                        <div class="stat"><span>HEALTH</span><span id="unit-health">---</span></div>
-                        <div class="stat"><span>ATTACK</span><span id="unit-attack">---</span></div>
-                        <div class="stat"><span>MOVEMENT</span><span id="unit-movement">---</span></div>
-                        <div class="stat"><span>RANGE</span><span id="unit-range">---</span></div>
-                        <div class="stat"><span>COST</span><span id="unit-cost">---</span></div>
+                        <div class="stat"><span>NAME</span><strong id="unit-name">---</strong></div>
+                        <div class="stat"><span>HEALTH</span><strong id="unit-health">---</strong></div>
+                        <div class="stat"><span>ATTACK</span><strong id="unit-attack">---</strong></div>
+                        <div class="stat"><span>MOVEMENT</span><strong id="unit-movement">---</strong></div>
+                        <div class="stat"><span>RANGE</span><strong id="unit-range">---</strong></div>
+                        <div class="stat"><span>COST</span><strong id="unit-cost">---</strong></div>
                     </div>
                 </div>
-                <div id="unit-description">Select a unit to view its information.</div>
+                <p id="unit-description">Select a unit to view its information.</p>
             </section>
-
             <section id="game-controls">
-                <div id="action-status">
+                <div class="control-status">
                     <span id="summon-status">SUMMON: AVAILABLE</span>
                     <span id="move-status">MOVE: AVAILABLE</span>
+                    <span id="board-hint" role="status" aria-live="polite">Select a unit or open a team panel.</span>
                 </div>
-                <div id="control-buttons">
+                <div class="control-buttons">
+                    <div class="zoom-controls" aria-label="Board zoom controls">
+                        <button id="zoom-out" type="button" title="Zoom out">−</button>
+                        <span id="zoom-level">100%</span>
+                        <button id="zoom-in" type="button" title="Zoom in">+</button>
+                        <button id="zoom-fit" type="button" title="Fit board to screen">FIT</button>
+                    </div>
                     <button id="end-turn-button" type="button">END TURN</button>
                     <button id="restart-button" type="button">RESTART</button>
                 </div>
             </section>
-        </section>
-
-        <footer id="game-footer">NULLFIELD © 2026</footer>
-    </main>
-
-    <!-- Piece definitions must load before the main game system. -->
-    <script src="pieces/Inn.js"></script>
-    <script src="script.js"></script>
+        </div>
+    </section>
+</main>
+<script src="pieces/Inn.js"></script>
+<script src="script.js"></script>
 </body>
 </html>
