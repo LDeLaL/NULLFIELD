@@ -1,0 +1,1127 @@
+
+/* =========================================
+   NULLFIELD
+   Main Style Sheet
+   ========================================= */
+
+
+/* =========================================
+   1. GLOBAL SETTINGS
+   ========================================= */
+
+:root {
+
+    --bg-main: #100D16;
+    --bg-secondary: #191421;
+    --bg-panel: #211A2D;
+    --bg-panel-light: #2B2239;
+
+    --purple-main: #9874C8;
+    --purple-light: #C5A7F2;
+    --purple-dark: #604582;
+
+    --white-main: #F1EDF7;
+    --white-secondary: #C9C0D5;
+
+    --text-main: #F4EFFB;
+    --text-secondary: #A99EB9;
+
+    --border-color: #392D49;
+
+    --success: #79C99B;
+    --danger: #E87991;
+    --gold: #E8C875;
+
+    --board-light: #F0EAF8;
+    --board-dark: #9879BC;
+
+    --transition: 0.2s ease;
+
+}
+
+
+* {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+}
+
+
+body {
+
+    background: var(--bg-main);
+
+    color: var(--text-main);
+
+    font-family:
+        Arial,
+        Helvetica,
+        sans-serif;
+
+    min-height: 100vh;
+
+    overflow-x: hidden;
+
+}
+
+
+button {
+    font-family: inherit;
+}
+
+
+/* =========================================
+   2. MAIN CONTAINER
+   ========================================= */
+
+#game-container {
+
+    width: 100%;
+
+    max-width: 1800px;
+
+    min-height: 100vh;
+
+    margin: 0 auto;
+
+    padding: 24px;
+
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 24px;
+
+}
+
+
+/* =========================================
+   3. HEADER
+   ========================================= */
+
+#game-header {
+
+    display: flex;
+
+    justify-content: space-between;
+
+    align-items: center;
+
+    padding: 20px 26px;
+
+    background: var(--bg-secondary);
+
+    border: 1px solid var(--border-color);
+
+    border-radius: 12px;
+
+}
+
+
+.logo {
+
+    font-size: 28px;
+
+    font-weight: 900;
+
+    letter-spacing: 5px;
+
+    color: var(--white-main);
+
+    text-shadow:
+        0 0 12px rgba(165, 120, 220, 0.25);
+
+}
+
+
+#game-status {
+
+    background: var(--bg-panel);
+
+    border: 1px solid var(--border-color);
+
+    padding: 10px 18px;
+
+    border-radius: 6px;
+
+}
+
+
+#current-turn {
+
+    color: var(--purple-light);
+
+    font-size: 13px;
+
+    font-weight: bold;
+
+    letter-spacing: 2px;
+
+}
+
+
+/* =========================================
+   4. GAME AREA
+   ========================================= */
+
+#game-area {
+
+    display: grid;
+
+    grid-template-columns:
+        minmax(160px, 0.85fr)
+        minmax(0, 3fr)
+        minmax(160px, 0.85fr);
+
+    gap: 18px;
+
+    align-items: start;
+
+    width: 100%;
+
+}
+
+
+/* =========================================
+   5. TEAM PANELS
+   ========================================= */
+
+.team-panel {
+
+    background: var(--bg-secondary);
+
+    border: 1px solid var(--border-color);
+
+    border-radius: 10px;
+
+    padding: 18px;
+
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 22px;
+
+    min-width: 0;
+
+    transition:
+        border-color var(--transition),
+        box-shadow var(--transition);
+
+}
+
+
+.team-panel.active-team {
+
+    border-color: var(--purple-main);
+
+    box-shadow:
+        0 0 16px rgba(152, 116, 200, 0.12);
+
+}
+
+
+/* =========================================
+   6. TEAM HEADER
+   ========================================= */
+
+.team-header {
+
+    padding-bottom: 14px;
+
+    border-bottom: 1px solid var(--border-color);
+
+}
+
+
+.team-header h2 {
+
+    font-size: 19px;
+
+    letter-spacing: 3px;
+
+    font-weight: 800;
+
+}
+
+
+#white-panel .team-header h2 {
+
+    color: var(--white-main);
+
+}
+
+
+#black-panel .team-header h2 {
+
+    color: var(--purple-light);
+
+}
+
+
+/* =========================================
+   7. COIN DISPLAY
+   ========================================= */
+
+.coin-display {
+
+    background: var(--bg-panel);
+
+    padding: 15px;
+
+    border-radius: 8px;
+
+    border: 1px solid var(--border-color);
+
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 10px;
+
+}
+
+
+.coin-label {
+
+    font-size: 11px;
+
+    font-weight: bold;
+
+    letter-spacing: 2px;
+
+    color: var(--text-secondary);
+
+}
+
+
+#white-coins,
+#black-coins {
+
+    font-size: 27px;
+
+    font-weight: 800;
+
+    color: var(--gold);
+
+    overflow-wrap: anywhere;
+
+}
+
+
+/* =========================================
+   8. SUMMON SECTION
+   ========================================= */
+
+.summon-section {
+
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 14px;
+
+}
+
+
+.summon-section h3 {
+
+    font-size: 12px;
+
+    letter-spacing: 2px;
+
+    color: var(--text-secondary);
+
+    padding-bottom: 10px;
+
+    border-bottom: 1px solid var(--border-color);
+
+}
+
+
+#white-piece-list,
+#black-piece-list {
+
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 8px;
+
+    min-height: 100px;
+
+}
+
+
+/* Future summon buttons */
+
+.summon-button {
+
+    background: var(--bg-panel);
+
+    color: var(--text-main);
+
+    border: 1px solid var(--border-color);
+
+    border-radius: 6px;
+
+    padding: 12px;
+
+    text-align: left;
+
+    cursor: pointer;
+
+    transition: var(--transition);
+
+}
+
+
+.summon-button:hover {
+
+    background: var(--bg-panel-light);
+
+    border-color: var(--purple-main);
+
+}
+
+
+.summon-button:disabled {
+
+    opacity: 0.4;
+
+    cursor: not-allowed;
+
+}
+
+
+/* =========================================
+   9. TEAM FOOTER
+   ========================================= */
+
+.team-footer {
+
+    margin-top: auto;
+
+    padding-top: 12px;
+
+    border-top: 1px solid var(--border-color);
+
+    color: var(--text-secondary);
+
+    font-size: 10px;
+
+    letter-spacing: 2px;
+
+}
+
+
+/* =========================================
+   10. BOARD SECTION
+   ========================================= */
+
+#board-section {
+
+    width: 100%;
+
+    max-width: 1000px;
+
+    margin: 0 auto;
+
+    min-width: 0;
+
+}
+
+
+#board-header {
+
+    display: flex;
+
+    justify-content: space-between;
+
+    align-items: center;
+
+    margin-bottom: 12px;
+
+    padding: 0 4px;
+
+    color: var(--text-secondary);
+
+    font-size: 12px;
+
+    font-weight: bold;
+
+    letter-spacing: 2px;
+
+}
+
+
+#board-size {
+
+    color: var(--purple-light);
+
+}
+
+
+/* =========================================
+   11. CHESSBOARD
+   ========================================= */
+
+#chessboard {
+
+    width: 100%;
+
+    aspect-ratio: 1 / 1;
+
+    display: grid;
+
+    grid-template-columns: repeat(20, minmax(0, 1fr));
+
+    grid-template-rows: repeat(20, minmax(0, 1fr));
+
+    border: 2px solid #6D548B;
+
+    border-radius: 3px;
+
+    overflow: hidden;
+
+    background: var(--purple-dark);
+
+    box-shadow:
+        0 8px 35px rgba(0, 0, 0, 0.4),
+        0 0 20px rgba(152, 116, 200, 0.08);
+
+}
+
+
+/* Individual squares */
+
+.board-square {
+
+    position: relative;
+
+    width: 100%;
+
+    height: 100%;
+
+    min-width: 0;
+
+    min-height: 0;
+
+    border: none;
+
+    border-radius: 0;
+
+    cursor: pointer;
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    transition:
+        filter 0.12s ease,
+        box-shadow 0.12s ease;
+
+}
+
+
+/* White square */
+
+.board-square.light-square {
+
+    background: var(--board-light);
+
+}
+
+
+/* Purple square */
+
+.board-square.dark-square {
+
+    background: var(--board-dark);
+
+}
+
+
+/* Hover effect */
+
+.board-square:hover {
+
+    filter: brightness(1.12);
+
+    z-index: 1;
+
+    box-shadow:
+        inset 0 0 0 2px rgba(255, 255, 255, 0.6);
+
+}
+
+
+/* Keyboard focus */
+
+.board-square:focus-visible {
+
+    outline: 3px solid #FFD875;
+
+    outline-offset: -3px;
+
+    z-index: 2;
+
+}
+
+
+/* =========================================
+   12. BOARD FOOTER
+   ========================================= */
+
+#board-footer {
+
+    text-align: center;
+
+    margin-top: 12px;
+
+    color: var(--text-secondary);
+
+    font-size: 10px;
+
+    letter-spacing: 3px;
+
+}
+
+
+/* =========================================
+   13. UNIT INFORMATION
+   ========================================= */
+
+#unit-information {
+
+    background: var(--bg-secondary);
+
+    border: 1px solid var(--border-color);
+
+    border-radius: 10px;
+
+    padding: 22px;
+
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 20px;
+
+}
+
+
+.info-header {
+
+    display: flex;
+
+    justify-content: space-between;
+
+    align-items: center;
+
+    flex-wrap: wrap;
+
+    gap: 10px;
+
+    padding-bottom: 14px;
+
+    border-bottom: 1px solid var(--border-color);
+
+}
+
+
+.info-header h2 {
+
+    font-size: 15px;
+
+    letter-spacing: 2px;
+
+}
+
+
+#unit-team {
+
+    font-size: 11px;
+
+    font-weight: bold;
+
+    letter-spacing: 1px;
+
+    color: var(--purple-light);
+
+}
+
+
+/* =========================================
+   14. UNIT DETAILS
+   ========================================= */
+
+#unit-details {
+
+    display: flex;
+
+    align-items: center;
+
+    gap: 24px;
+
+}
+
+
+#unit-image {
+
+    width: 130px;
+
+    height: 130px;
+
+    flex-shrink: 0;
+
+    display: flex;
+
+    align-items: center;
+
+    justify-content: center;
+
+    background: var(--bg-panel);
+
+    border: 1px solid var(--border-color);
+
+    border-radius: 8px;
+
+    overflow: hidden;
+
+}
+
+
+#unit-image img {
+
+    width: 100%;
+
+    height: 100%;
+
+    object-fit: contain;
+
+    padding: 8px;
+
+}
+
+
+/* =========================================
+   15. UNIT STATS
+   ========================================= */
+
+#unit-stats {
+
+    flex: 1;
+
+    display: grid;
+
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+
+    gap: 12px;
+
+}
+
+
+.stat {
+
+    display: flex;
+
+    flex-direction: column;
+
+    gap: 7px;
+
+    background: var(--bg-panel);
+
+    border: 1px solid var(--border-color);
+
+    border-radius: 6px;
+
+    padding: 13px;
+
+    min-width: 0;
+
+}
+
+
+.stat span:first-child {
+
+    font-size: 10px;
+
+    color: var(--text-secondary);
+
+    font-weight: bold;
+
+    letter-spacing: 1px;
+
+}
+
+
+.stat span:last-child {
+
+    font-size: 15px;
+
+    font-weight: bold;
+
+    color: var(--white-main);
+
+    overflow-wrap: anywhere;
+
+}
+
+
+/* =========================================
+   16. UNIT DESCRIPTION
+   ========================================= */
+
+#unit-description {
+
+    background: var(--bg-panel);
+
+    border: 1px solid var(--border-color);
+
+    border-radius: 6px;
+
+    padding: 15px;
+
+    min-height: 48px;
+
+    color: var(--text-secondary);
+
+    font-size: 13px;
+
+    line-height: 1.6;
+
+}
+
+
+/* =========================================
+   17. GAME CONTROLS
+   ========================================= */
+
+#game-controls {
+
+    background: var(--bg-secondary);
+
+    border: 1px solid var(--border-color);
+
+    border-radius: 10px;
+
+    padding: 18px;
+
+    display: flex;
+
+    justify-content: space-between;
+
+    align-items: center;
+
+    flex-wrap: wrap;
+
+    gap: 18px;
+
+}
+
+
+#action-status {
+
+    display: flex;
+
+    gap: 20px;
+
+    flex-wrap: wrap;
+
+}
+
+
+#action-status span {
+
+    font-size: 11px;
+
+    font-weight: bold;
+
+    letter-spacing: 1px;
+
+    color: var(--purple-light);
+
+}
+
+
+/* =========================================
+   18. CONTROL BUTTONS
+   ========================================= */
+
+#control-buttons {
+
+    display: flex;
+
+    gap: 10px;
+
+}
+
+
+#control-buttons button {
+
+    padding: 12px 22px;
+
+    background: var(--bg-panel);
+
+    border: 1px solid var(--border-color);
+
+    border-radius: 6px;
+
+    color: var(--text-main);
+
+    font-size: 11px;
+
+    font-weight: bold;
+
+    letter-spacing: 1px;
+
+    cursor: pointer;
+
+    transition: var(--transition);
+
+}
+
+
+#end-turn-button {
+
+    background: var(--purple-dark) !important;
+
+    border-color: var(--purple-main) !important;
+
+}
+
+
+#end-turn-button:hover {
+
+    background: var(--purple-main) !important;
+
+}
+
+
+#restart-button:hover {
+
+    border-color: var(--danger);
+
+    color: var(--danger);
+
+}
+
+
+/* =========================================
+   19. FOOTER
+   ========================================= */
+
+#game-footer {
+
+    text-align: center;
+
+    padding: 15px;
+
+    color: #71677F;
+
+    font-size: 10px;
+
+    letter-spacing: 3px;
+
+}
+
+
+/* =========================================
+   20. RESPONSIVE DESIGN
+   ========================================= */
+
+
+/* Tablets */
+
+@media (max-width: 1100px) {
+
+    #game-area {
+
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+
+        gap: 16px;
+
+    }
+
+    #board-section {
+
+        grid-column: 1 / -1;
+
+        grid-row: 1;
+
+        width: min(100%, 850px);
+
+    }
+
+    #white-panel,
+    #black-panel {
+
+        min-height: 250px;
+
+    }
+
+    #unit-stats {
+
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    }
+
+}
+
+
+/* Mobile */
+
+@media (max-width: 600px) {
+
+    #game-container {
+
+        padding: 10px;
+
+        gap: 14px;
+
+    }
+
+    #game-header {
+
+        padding: 16px;
+
+    }
+
+    .logo {
+
+        font-size: 20px;
+
+        letter-spacing: 3px;
+
+    }
+
+    #game-area {
+
+        grid-template-columns: 1fr;
+
+        gap: 12px;
+
+    }
+
+    #board-section {
+
+        grid-column: 1;
+
+        grid-row: 1;
+
+    }
+
+    .team-panel {
+
+        padding: 14px;
+
+        gap: 14px;
+
+    }
+
+    #white-panel,
+    #black-panel {
+
+        min-height: auto;
+
+    }
+
+    #white-piece-list,
+    #black-piece-list {
+
+        display: grid;
+
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    }
+
+    #unit-information {
+
+        padding: 15px;
+
+    }
+
+    #unit-details {
+
+        flex-direction: column;
+
+        align-items: stretch;
+
+    }
+
+    #unit-image {
+
+        width: 100%;
+
+        height: 130px;
+
+    }
+
+    #unit-stats {
+
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+
+    }
+
+    #game-controls {
+
+        align-items: stretch;
+
+        flex-direction: column;
+
+    }
+
+    #control-buttons {
+
+        width: 100%;
+
+    }
+
+    #control-buttons button {
+
+        flex: 1;
+
+        padding: 13px 8px;
+
+    }
+
+}
+
+
+/* =========================================
+   21. SCROLLBAR
+   ========================================= */
+
+::-webkit-scrollbar {
+
+    width: 8px;
+
+    height: 8px;
+
+}
+
+
+::-webkit-scrollbar-track {
+
+    background: var(--bg-main);
+
+}
+
+
+::-webkit-scrollbar-thumb {
+
+    background: var(--purple-dark);
+
+    border-radius: 10px;
+
+}
+
+
+::-webkit-scrollbar-thumb:hover {
+
+    background: var(--purple-main);
+
+}
