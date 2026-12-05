@@ -28,3 +28,7 @@
     height: 42px;
     flex: 0 0 42px;
 }
+
+/* The black and white asset files are loaded from assets/pieces. */
+.image-missing { opacity: .25; }
+.unit-info-image { width: 100%; height: 100%; padding: 4px; object-fit: contain; }
