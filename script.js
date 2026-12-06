@@ -97,12 +97,22 @@
         return image;
     }
 
-    function isDeploymentSquare(team, row) {
-        // Cheat mode removes placement restrictions for every summon, including during play.
+    function isDeploymentSquare(team, row, col) {
+        // CHEAT allows a summon on every in-bounds square at every stage of the game.
+        // Keep the normal first-seven-rows deployment rule when CHEAT is disabled.
+        if (!inBounds(row, col)) return false;
         if (gameState.cheatEnabled) return true;
         if (team === "WHITE") return row >= BOARD_SIZE - DEPLOYMENT_DEPTH;
         if (team === "BLACK") return row < DEPLOYMENT_DEPTH;
         return false;
+    }
+
+    function canPlaceSummonAt(team, row, col) {
+        // This is the single placement rule used by both visual highlights and
+        // the actual placement handler, so what is highlighted is always legal.
+        return isValidTeam(team) &&
+            isDeploymentSquare(team, row, col) &&
+            !getUnitAt(row, col);
     }
 
     // ---------- Fixed unit information panel ----------
@@ -663,9 +673,8 @@
             const row = Number(square.dataset.row);
             const col = Number(square.dataset.col);
             const key = `${row},${col}`;
-            const occupied = Boolean(getUnitAt(row, col));
-            const validSummonSquare = pending && isDeploymentSquare(pending.team, row);
-            square.classList.toggle("summon-target", Boolean(validSummonSquare && !occupied));
+            const validSummonSquare = pending && canPlaceSummonAt(pending.team, row, col);
+            square.classList.toggle("summon-target", Boolean(validSummonSquare));
             square.classList.toggle("move-target", !pending && moveKeys.has(key));
             square.classList.toggle("attack-target", !pending && attackKeys.has(key));
             square.classList.toggle("hardcore-target", !pending && hardcoreKeys.has(key));
@@ -1051,6 +1060,18 @@
         window.dispatchEvent(new CustomEvent("nullfield:summonstart", { detail: { pieceId, team, cost: piece.cost } }));
     }
 
+    function keepSummonedUnitSelected(unit) {
+        if (!unit || gameState.phase === "GAME_OVER") return;
+        const liveUnit = gameState.units.find(candidate => candidate.id === unit.id);
+        if (!liveUnit) return;
+
+        gameState.pendingSummon = null;
+        gameState.selectedUnitId = liveUnit.id;
+        renderSummonLists();
+        showUnitInfo(liveUnit);
+        renderUnits();
+    }
+
     function performSummon(row, col) {
         const pending = gameState.pendingSummon;
         if (!pending) return false;
@@ -1063,11 +1084,11 @@
             return false;
         }
         if (getUnitAt(row, col)) {
-            setBoardHint("That square is occupied. Choose a highlighted empty square.");
+            setBoardHint("That square is occupied. Choose an empty highlighted square.");
             return false;
         }
-        if (!isDeploymentSquare(pending.team, row)) {
-            setBoardHint(`${pending.team} units can only be placed within the first 7 rows from their side.`);
+        if (!isDeploymentSquare(pending.team, row, col)) {
+            setBoardHint(`${pending.team} units can only be placed within the first 7 rows from their side unless CHEAT is enabled.`);
             return false;
         }
         const piece = getPieceById(pending.pieceId);
@@ -1108,14 +1129,9 @@
         if (isInitialDeployment) advanceDeploymentIfExhausted();
         else finishTurnIfReady();
 
-        // Keep the newly deployed unit selected even if this summon automatically
-        // advanced deployment or ended the current turn.
-        const deployedUnit = gameState.units.find(candidate => candidate.id === unit.id);
-        if (deployedUnit && gameState.phase !== "GAME_OVER") {
-            gameState.selectedUnitId = deployedUnit.id;
-            showUnitInfo(deployedUnit);
-            renderUnits();
-        }
+        // Keep the newly summoned unit selected after all automatic setup/turn
+        // transitions. It remains selected until another unit/summon is chosen.
+        keepSummonedUnitSelected(unit);
         return true;
     }
 
@@ -1345,10 +1361,11 @@
                 selectUnit(clickedUnit);
             }
         } else if (selected) {
-            clearUnitInfo();
-            gameState.selectedUnitId = null;
-            renderUnits();
-            setBoardHint(`${coordinate} is empty. Select another unit or summon from a side panel.`);
+            // Keep the current unit selected when an empty, non-target square is
+            // clicked. Selection changes only when the player chooses another
+            // unit, starts a new summon, changes the active team, or restarts.
+            showUnitInfo(selected);
+            setBoardHint(`${coordinate} is not a valid destination. ${selected.team} ${selected.name} remains selected at ${selected.coordinate}.`);
         } else {
             clearUnitInfo();
             setBoardHint(`${coordinate} is empty.`);
