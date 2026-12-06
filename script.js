@@ -307,7 +307,7 @@
         const piece = getPieceById(unit.pieceId);
         const method = targetType === "attack" ? piece?.getAttackTargets : piece?.getMoveTargets;
         if (typeof method === "function") {
-            return method.call(piece, unit.row, unit.col)
+            return method.call(piece, unit.row, unit.col, getUnitAt)
                 .filter(pos => inBounds(pos.row, pos.col));
         }
         const offsets = targetType === "attack"
