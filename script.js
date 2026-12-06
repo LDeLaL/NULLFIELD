@@ -8,13 +8,14 @@
     const BOARD_SIZE = 20;
     const INITIAL_COINS = 5;
     const DEPLOYMENT_DEPTH = 7;
+    const MAX_ACTIONS_PER_TURN = 2;
     const ZOOM_MIN = 0.4;
     const ZOOM_MAX = 4;
 
     const gameState = {
         currentTurn: "WHITE",
         coins: { WHITE: INITIAL_COINS, BLACK: INITIAL_COINS },
-        actions: { summonUsed: false, moveUsed: false },
+        actions: { summonCount: 0, moveCount: 0 },
         units: [],
         nextUnitId: 1,
         pendingSummon: null,
@@ -52,6 +53,7 @@
     let dragState = null;
     let suppressNextClick = false;
     let tooltipOwner = null;
+    let tooltipPointer = { x: 0, y: 0 };
 
     // ---------- Basic helpers ----------
     const isValidTeam = team => team === "WHITE" || team === "BLACK";
@@ -93,6 +95,7 @@
 
     function positionUnitTooltip(clientX, clientY) {
         if (elements.tooltip.hidden) return;
+        tooltipPointer = { x: clientX, y: clientY };
         const gap = 14;
         const rect = elements.tooltip.getBoundingClientRect();
         let left = clientX + gap;
@@ -246,9 +249,12 @@
 
         for (const pos of moveSet) {
             const occupant = getUnitAt(pos.row, pos.col);
-            if (!occupant) moves.push(pos);
-            else if (occupant.team === enemyOf(unit.team) &&
+            if (!occupant) {
+                moves.push(pos);
+            } else if (occupant.team === enemyOf(unit.team) &&
                 attackSet.some(target => target.row === pos.row && target.col === pos.col)) {
+                // A square in both ranges is represented by both classes and gets a split-color marker.
+                moves.push(pos);
                 attacks.push(pos);
             }
         }
@@ -296,6 +302,11 @@
         elements.board.style.setProperty("--board-zoom", String(gameState.zoom));
         elements.board.style.setProperty("--pan-x", `${gameState.panX}px`);
         elements.board.style.setProperty("--pan-y", `${gameState.panY}px`);
+        // Keep the unit tooltip visually in step with the board's zoom level.
+        elements.tooltip.style.setProperty("--tooltip-scale", String(gameState.zoom));
+        if (!elements.tooltip.hidden) {
+            positionUnitTooltip(tooltipPointer.x, tooltipPointer.y);
+        }
     }
 
     function zoomAt(nextZoom, clientX, clientY) {
@@ -385,15 +396,15 @@
 
     function canUseAction(action, team = gameState.currentTurn) {
         if (team !== gameState.currentTurn) return false;
-        if (action === "summon") return !gameState.actions.summonUsed;
-        if (action === "move") return !gameState.actions.moveUsed;
+        if (action === "summon") return gameState.actions.summonCount < MAX_ACTIONS_PER_TURN;
+        if (action === "move") return gameState.actions.moveCount < MAX_ACTIONS_PER_TURN;
         return false;
     }
 
     function useAction(action, team = gameState.currentTurn) {
         if (!canUseAction(action, team)) return false;
-        if (action === "summon") gameState.actions.summonUsed = true;
-        else if (action === "move") gameState.actions.moveUsed = true;
+        if (action === "summon") gameState.actions.summonCount += 1;
+        else if (action === "move") gameState.actions.moveCount += 1;
         else return false;
         updateTurnUI();
         return true;
@@ -402,18 +413,14 @@
     function updateTurnUI() {
         elements.currentTurn.textContent = `${gameState.currentTurn} TURN`;
         elements.turnIndicator.classList.toggle("black-turn", gameState.currentTurn === "BLACK");
-        const actionsLeft = [
-            gameState.actions.summonUsed ? null : "SUMMON",
-            gameState.actions.moveUsed ? null : "MOVE"
-        ].filter(Boolean);
-        elements.turnActions.textContent = actionsLeft.length ? `${actionsLeft.join(" + ")} LEFT` : "TURN COMPLETE";
+        elements.turnActions.textContent = `SUMMON ${gameState.actions.summonCount}/${MAX_ACTIONS_PER_TURN} · MOVE ${gameState.actions.moveCount}/${MAX_ACTIONS_PER_TURN}`;
         renderSummonLists();
     }
 
     function endTurn() {
         gameState.currentTurn = enemyOf(gameState.currentTurn);
-        gameState.actions.summonUsed = false;
-        gameState.actions.moveUsed = false;
+        gameState.actions.summonCount = 0;
+        gameState.actions.moveCount = 0;
         gameState.pendingSummon = null;
         gameState.selectedUnitId = null;
         hideUnitTooltip();
@@ -424,7 +431,8 @@
     }
 
     function finishTurnIfReady() {
-        if (gameState.actions.summonUsed && gameState.actions.moveUsed) {
+        if (gameState.actions.summonCount >= MAX_ACTIONS_PER_TURN &&
+            gameState.actions.moveCount >= MAX_ACTIONS_PER_TURN) {
             endTurn();
             return true;
         }
@@ -485,7 +493,7 @@
             return;
         }
         if (!canUseAction("summon", team)) {
-            setBoardHint("The summon action has already been used this turn.");
+            setBoardHint(`You have used all ${MAX_ACTIONS_PER_TURN} summon actions this turn.`);
             return;
         }
         if (gameState.coins[team] < piece.cost) {
@@ -556,7 +564,7 @@
         gameState.selectedUnitId = unit.id;
         renderUnits();
         renderSummonLists();
-        setBoardHint(`${unit.team} ${unit.name} summoned at ${unit.coordinate}. You may still move or attack this turn.`);
+        setBoardHint(`${unit.team} ${unit.name} summoned at ${unit.coordinate}. Summon ${gameState.actions.summonCount}/${MAX_ACTIONS_PER_TURN}; move/attack ${gameState.actions.moveCount}/${MAX_ACTIONS_PER_TURN}.`);
         window.dispatchEvent(new CustomEvent("nullfield:unitsummoned", { detail: { ...unit } }));
         finishTurnIfReady();
         return true;
@@ -570,14 +578,14 @@
         renderUnits();
         if (unit.team === gameState.currentTurn && canUseAction("move", unit.team)) {
             const targets = getLegalTargets(unit);
-            setBoardHint(`${unit.team} ${unit.name} selected at ${unit.coordinate}. Green = move, red = attack.`);
+            setBoardHint(`${unit.team} ${unit.name} selected at ${unit.coordinate}. Purple = move, red = attack, split = both.`);
             if (!targets.moves.length && !targets.attacks.length) {
                 setBoardHint(`${unit.name} has no available move or attack targets.`);
             }
         } else if (unit.team !== gameState.currentTurn) {
             setBoardHint(`Viewing ${unit.team} ${unit.name} at ${unit.coordinate}. Only ${gameState.currentTurn} units can act now.`);
         } else {
-            setBoardHint("The move / attack action has already been used this turn.");
+            setBoardHint(`You have used all ${MAX_ACTIONS_PER_TURN} move/attack actions this turn.`);
         }
     }
 
@@ -647,7 +655,7 @@
             if (clickedUnit.team === gameState.currentTurn || !selected) {
                 selectUnit(clickedUnit);
             } else if (selected.team === gameState.currentTurn && clickedUnit.team !== selected.team) {
-                setBoardHint(`${clickedUnit.name} is outside ${selected.name}'s attack range. Choose a red square.`);
+                setBoardHint(`${clickedUnit.name} is outside ${selected.name}'s attack range. Choose a red or split-color square.`);
             } else {
                 selectUnit(clickedUnit);
             }
@@ -668,8 +676,8 @@
         gameState.currentTurn = "WHITE";
         gameState.coins.WHITE = INITIAL_COINS;
         gameState.coins.BLACK = INITIAL_COINS;
-        gameState.actions.summonUsed = false;
-        gameState.actions.moveUsed = false;
+        gameState.actions.summonCount = 0;
+        gameState.actions.moveCount = 0;
         gameState.units = [];
         gameState.nextUnitId = 1;
         gameState.pendingSummon = null;
@@ -681,7 +689,7 @@
         createBoard();
         updateCoins();
         updateTurnUI();
-        setBoardHint("Game restarted. Both teams start with 5 coins.");
+        setBoardHint(`Game restarted. Each turn allows up to ${MAX_ACTIONS_PER_TURN} summons and ${MAX_ACTIONS_PER_TURN} moves/attacks.`);
         window.dispatchEvent(new CustomEvent("nullfield:reset"));
     }
 
@@ -714,7 +722,7 @@
         createBoard();
         updateCoins();
         updateTurnUI();
-        setBoardHint("White deploys in the bottom 7 rows; Black deploys in the top 7 rows.");
+        setBoardHint(`White deploys in the bottom 7 rows; Black deploys in the top 7 rows. Each turn allows ${MAX_ACTIONS_PER_TURN} summons and ${MAX_ACTIONS_PER_TURN} moves/attacks.`);
         console.log("NULLFIELD initialized.");
     }
 
