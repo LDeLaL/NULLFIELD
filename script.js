@@ -51,13 +51,20 @@
         infoRange: document.getElementById("info-range"),
         infoCost: document.getElementById("info-cost"),
         infoDescription: document.getElementById("info-description"),
-        infoAbilityButton: document.getElementById("info-ability-button")
+        infoAbilityButton: document.getElementById("info-ability-button"),
+        tacticalPopup: document.getElementById("tactical-popup"),
+        tacticalPopupTitle: document.getElementById("tactical-popup-title"),
+        tacticalPopupDescription: document.getElementById("tactical-popup-description"),
+        tacticalPopupStatus: document.getElementById("tactical-popup-status"),
+        tacticalPopupButton: document.getElementById("tactical-popup-button"),
+        tacticalPopupClose: document.getElementById("tactical-popup-close")
     };
 
     const pieceRegistry = window.NULLFIELD_PIECES || {};
     let dragState = null;
     let suppressNextClick = false;
     let infoUnitId = null;
+    let tacticalPopupUnitId = null;
 
     // ---------- Basic helpers ----------
     const isValidTeam = team => team === "WHITE" || team === "BLACK";
@@ -113,38 +120,52 @@
         elements.infoAbilityButton.dataset.unitId = "";
     }
 
-    function updateInfoAbilityButton(entity) {
-        const button = elements.infoAbilityButton;
-        const actions = button.closest(".unit-info-actions");
-        const isRaes = entity?.pieceId === "raes";
-        button.hidden = !isRaes;
-        actions.hidden = !isRaes;
-        if (!isRaes) return;
-
-        button.dataset.unitId = entity.isPreview ? "" : String(entity.id);
-        button.classList.toggle("is-armed", Boolean(entity.hardcoreArmed));
-
+    function getHardcoreButtonState(entity) {
         if (entity.isPreview) {
-            button.textContent = "HARDCORE · AVAILABLE AFTER SUMMON";
-            button.disabled = true;
-            return;
+            return { text: "AVAILABLE AFTER SUMMON", disabled: true, armed: false, status: "Deploy Raes before activating HARDCORE." };
         }
         if (entity.hardcoreArmed) {
-            button.textContent = "HARDCORE ARMED · NEXT MOVE";
-            button.disabled = true;
-            return;
+            return { text: "HARDCORE ARMED · NEXT MOVE", disabled: true, armed: true, status: "Armed. The next successful landing will damage adjacent enemies." };
         }
 
         const canActivate = gameState.phase === "PLAY" &&
             entity.team === gameState.currentTurn &&
             canUseAction("move", entity.team);
         const hasCoins = gameState.coins[entity.team] >= 2;
-        button.disabled = !canActivate || !hasCoins;
-        button.textContent = !hasCoins
-            ? "HARDCORE · NEED 2 COINS"
+        const text = !hasCoins
+            ? "NEED 2 COINS"
             : canActivate
                 ? "ACTIVATE HARDCORE · 2 COINS"
-                : "HARDCORE · YOUR TURN ONLY";
+                : "YOUR TURN ONLY";
+        const status = !hasCoins
+            ? "You need 2 coins to activate this ability."
+            : canActivate
+                ? "Costs 2 coins. Does not consume a turn action."
+                : `Available during ${entity.team}'s turn when a move action is available.`;
+        return { text, disabled: !canActivate || !hasCoins, armed: false, status };
+    }
+
+    function applyHardcoreButtonState(button, entity) {
+        if (!button || !entity) return;
+        const state = getHardcoreButtonState(entity);
+        button.dataset.unitId = entity.isPreview ? "" : String(entity.id);
+        button.textContent = state.text;
+        button.disabled = state.disabled;
+        button.classList.toggle("is-armed", state.armed);
+    }
+
+    function updateInfoAbilityButton(entity) {
+        const isRaes = entity?.pieceId === "raes";
+        const actions = elements.infoAbilityButton.closest(".unit-info-actions");
+        elements.infoAbilityButton.hidden = !isRaes;
+        actions.hidden = !isRaes;
+        if (isRaes) applyHardcoreButtonState(elements.infoAbilityButton, entity);
+
+        if (tacticalPopupUnitId === entity?.id && isRaes) {
+            updateTacticalPopupContent(entity);
+        } else if (tacticalPopupUnitId !== null && (!entity || tacticalPopupUnitId !== entity.id)) {
+            hideTacticalPopup();
+        }
     }
 
     function showUnitInfo(entity) {
@@ -209,31 +230,109 @@
         showUnitInfo(entity);
     }
 
-    elements.infoAbilityButton?.addEventListener("click", event => {
-        event.preventDefault();
-        event.stopPropagation();
-
-        const unitId = Number(elements.infoAbilityButton.dataset.unitId);
+    function activateHardcore(unitId) {
         const unit = gameState.units.find(candidate => candidate.id === unitId);
-        if (!unit || unit.pieceId !== "raes" || unit.hardcoreArmed) return;
+        if (!unit || unit.pieceId !== "raes" || unit.hardcoreArmed) return false;
 
         if (gameState.phase !== "PLAY" || unit.team !== gameState.currentTurn || !canUseAction("move", unit.team)) {
-            setBoardHint("HARDCORE can only be activated for your Raes during your turn.");
+            setBoardHint("HARDCORE can only be activated for your Raes during your turn when a move action is available.");
             showUnitInfo(unit);
-            return;
+            updateTacticalPopupContent(unit);
+            return false;
         }
         if (gameState.coins[unit.team] < 2 || !spendCoins(unit.team, 2)) {
             setBoardHint("HARDCORE requires 2 coins.");
             showUnitInfo(unit);
-            return;
+            updateTacticalPopupContent(unit);
+            return false;
         }
 
         unit.hardcoreArmed = true;
         showUnitInfo(unit);
-        setBoardHint(`${unit.team} Raes activated HARDCORE. Its next move will deal 1 damage to enemy units directly beside the landing square.`);
+        updateTacticalPopupContent(unit);
+        setBoardHint(`${unit.team} Raes activated HARDCORE. Its next successful landing will deal 1 damage to adjacent enemy units.`);
         window.dispatchEvent(new CustomEvent("nullfield:abilityactivated", {
             detail: { unit: { ...unit }, ability: "HARDCORE", coinCost: 2 }
         }));
+        return true;
+    }
+
+    function updateTacticalPopupContent(unit) {
+        if (!unit || unit.pieceId !== "raes") return;
+        const state = getHardcoreButtonState(unit);
+        elements.tacticalPopupTitle.textContent = `${unit.team} RAES · HARDCORE`;
+        elements.tacticalPopupDescription.textContent = "Arms the next successful move or capture. On landing, deals 1 damage to every enemy unit in the surrounding 8 squares.";
+        elements.tacticalPopupStatus.textContent = state.status;
+        applyHardcoreButtonState(elements.tacticalPopupButton, unit);
+    }
+
+    function hideTacticalPopup() {
+        if (!elements.tacticalPopup) return;
+        elements.tacticalPopup.hidden = true;
+        tacticalPopupUnitId = null;
+    }
+
+    function showTacticalPopup(unit, square) {
+        if (!unit || unit.pieceId !== "raes" || !elements.tacticalPopup) {
+            hideTacticalPopup();
+            return;
+        }
+
+        tacticalPopupUnitId = unit.id;
+        elements.tacticalPopup.hidden = false;
+        updateTacticalPopupContent(unit);
+
+        const rect = square.getBoundingClientRect();
+        const popupRect = elements.tacticalPopup.getBoundingClientRect();
+        const margin = 12;
+        const gap = 12;
+        const popupWidth = popupRect.width || 292;
+        let left = rect.right + gap;
+        if (left + popupWidth > window.innerWidth - margin) {
+            left = rect.left - popupWidth - gap;
+        }
+        left = Math.max(margin, Math.min(left, window.innerWidth - popupWidth - margin));
+
+        const popupHeight = popupRect.height || 190;
+        let top = rect.top + rect.height / 2 - popupHeight / 2;
+        const infoPanelRect = elements.infoPanel.getBoundingClientRect();
+        const popupBottomLimit = elements.infoPanel.dataset.empty === "false"
+            ? Math.min(window.innerHeight - margin, infoPanelRect.top - 10)
+            : window.innerHeight - margin;
+        const maxTop = Math.max(margin, popupBottomLimit - popupHeight);
+        top = Math.max(margin, Math.min(top, maxTop));
+        elements.tacticalPopup.style.left = `${left}px`;
+        elements.tacticalPopup.style.top = `${top}px`;
+    }
+
+    elements.infoAbilityButton?.addEventListener("click", event => {
+        event.preventDefault();
+        event.stopPropagation();
+        activateHardcore(Number(elements.infoAbilityButton.dataset.unitId));
+    });
+
+    elements.tacticalPopupButton?.addEventListener("click", event => {
+        event.preventDefault();
+        event.stopPropagation();
+        activateHardcore(Number(elements.tacticalPopupButton.dataset.unitId));
+    });
+
+    elements.tacticalPopupClose?.addEventListener("click", event => {
+        event.preventDefault();
+        hideTacticalPopup();
+    });
+
+    elements.tacticalPopup?.addEventListener("contextmenu", event => event.preventDefault());
+
+    document.addEventListener("pointerdown", event => {
+        if (!elements.tacticalPopup || elements.tacticalPopup.hidden) return;
+        if (elements.tacticalPopup.contains(event.target)) return;
+        if (event.button === 2) return; // Let the next contextmenu event choose its new target.
+        hideTacticalPopup();
+    });
+
+    document.addEventListener("keydown", event => {
+        if (event.key === "Escape") hideTacticalPopup();
     });
 
     // ---------- Board creation and rendering ----------
@@ -593,6 +692,7 @@
         gameState.pendingSummon = null;
         gameState.selectedUnitId = null;
         clearUnitInfo();
+        hideTacticalPopup();
         elements.board.querySelectorAll(".selected-unit").forEach(square => square.classList.remove("selected-unit"));
 
         if (completedTeam === "WHITE") {
@@ -634,6 +734,7 @@
         gameState.pendingSummon = null;
         gameState.selectedUnitId = null;
         clearUnitInfo();
+        hideTacticalPopup();
         updateBoardHighlights();
         updateTurnUI();
 
@@ -660,6 +761,7 @@
         gameState.pendingSummon = null;
         gameState.selectedUnitId = null;
         clearUnitInfo();
+        hideTacticalPopup();
         elements.board.querySelectorAll(".selected-unit").forEach(square => square.classList.remove("selected-unit"));
         updateBoardHighlights();
         updateTurnUI();
@@ -840,26 +942,30 @@
     function resolveHardcoreOnLanding(unit) {
         if (!unit?.hardcoreArmed) return null;
 
-        // HARDCORE is a one-use charge: the next successful landing consumes it.
+        // The charge is consumed by the next successful landing, even if no enemy is nearby.
         unit.hardcoreArmed = false;
-        const sideSquares = [
-            { row: unit.row, col: unit.col - 1 },
-            { row: unit.row, col: unit.col + 1 }
+        const adjacentOffsets = [
+            [-1, -1], [-1, 0], [-1, 1],
+            [0, -1],           [0, 1],
+            [1, -1],  [1, 0],  [1, 1]
         ];
         const hitUnitIds = [];
         const affected = [];
         let coinReward = 0;
 
-        for (const position of sideSquares) {
-            if (!inBounds(position.row, position.col)) continue;
-            const target = getUnitAt(position.row, position.col);
+        for (const [dr, dc] of adjacentOffsets) {
+            const row = unit.row + dr;
+            const col = unit.col + dc;
+            if (!inBounds(row, col)) continue;
+
+            const target = getUnitAt(row, col);
             if (!target || target.team === unit.team) continue;
 
             const targetSquare = elements.board.querySelector(
                 `.board-square[data-row="${target.row}"][data-col="${target.col}"]`
             );
             const before = { ...target };
-            target.health -= 1;
+            target.health = Math.max(0, (Number(target.health) || 0) - 1);
             const destroyed = target.health <= 0;
 
             if (destroyed) {
@@ -872,7 +978,8 @@
 
             affected.push({
                 target: before,
-                healthAfter: destroyed ? 0 : target.health,
+                damage: 1,
+                healthAfter: target.health,
                 destroyed
             });
         }
@@ -881,8 +988,8 @@
 
         const names = affected.map(item => `${item.target.name} (${item.target.coordinate})`);
         const message = affected.length
-            ? `HARDCORE hit ${names.join(" and ")} for 1 damage${coinReward ? `; +${coinReward} coin${coinReward === 1 ? "" : "s"} for capture${coinReward === 1 ? "" : "s"}` : ""}.`
-            : "HARDCORE triggered, but there were no enemy units directly beside the landing square.";
+            ? `HARDCORE dealt 1 damage to ${names.join(" and ")}${coinReward ? `; +${coinReward} coin${coinReward === 1 ? "" : "s"} for capture${coinReward === 1 ? "" : "s"}` : ""}.`
+            : "HARDCORE triggered, but no enemy units were in the 8 adjacent squares.";
 
         window.dispatchEvent(new CustomEvent("nullfield:hardcore", {
             detail: {
@@ -1000,6 +1107,7 @@
     }
 
     elements.board.addEventListener("click", event => {
+        hideTacticalPopup();
         if (suppressNextClick || gameState.phase === "GAME_OVER") return;
         const square = event.target.closest(".board-square");
         if (!square || !elements.board.contains(square)) return;
@@ -1044,6 +1152,21 @@
         window.dispatchEvent(new CustomEvent("nullfield:squareclick", { detail: { row, col, coordinate } }));
     });
 
+    elements.board.addEventListener("contextmenu", event => {
+        const square = event.target.closest(".board-square");
+        if (!square || !elements.board.contains(square)) return;
+        event.preventDefault();
+
+        const unit = getUnitAt(Number(square.dataset.row), Number(square.dataset.col));
+        if (!unit) {
+            hideTacticalPopup();
+            return;
+        }
+
+        showUnitInfo(unit);
+        showTacticalPopup(unit, square);
+    });
+
     // ---------- Restart and public API ----------
     function resetGame() {
         if (!window.confirm("Are you sure you want to restart the game?")) return;
@@ -1059,6 +1182,7 @@
         gameState.nextUnitId = 1;
         gameState.pendingSummon = null;
         gameState.selectedUnitId = null;
+        hideTacticalPopup();
         gameState.zoom = 1;
         gameState.panX = 0;
         gameState.panY = 0;
