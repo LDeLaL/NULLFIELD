@@ -22,7 +22,7 @@
         movement: 5,
         range: 5,
         description:
-            "Moves and attacks up to five squares in a straight orthogonal line. HARDCORE costs 2 coins and empowers its next move to deal 1 damage to enemy units directly beside the landing square.",
+            "Moves and attacks up to five squares in a straight orthogonal line. HARDCORE costs 2 coins and empowers its next successful landing to deal 1 damage to enemy units in the surrounding 8 squares. Right-click Raes to open its tactical command.",
         images: {
             WHITE: "./assets/pieces/raes-white.png",
             BLACK: "./assets/pieces/raes-black.png"
