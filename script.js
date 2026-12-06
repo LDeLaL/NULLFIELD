@@ -15,7 +15,7 @@
     const gameState = {
         currentTurn: "WHITE",
         coins: { WHITE: INITIAL_COINS, BLACK: INITIAL_COINS },
-        actions: { summonCount: 0, moveCount: 0 },
+        actions: { summonCount: 0, moveCount: 0, totalCount: 0 },
         units: [],
         nextUnitId: 1,
         pendingSummon: null,
@@ -54,6 +54,7 @@
     let suppressNextClick = false;
     let tooltipOwner = null;
     let tooltipPointer = { x: 0, y: 0 };
+    let tooltipHideTimer = null;
 
     // ---------- Basic helpers ----------
     const isValidTeam = team => team === "WHITE" || team === "BLACK";
@@ -89,8 +90,13 @@
 
     // ---------- Pointer-following unit information ----------
     function hideUnitTooltip() {
-        elements.tooltip.hidden = true;
         tooltipOwner = null;
+        elements.tooltip.classList.remove("is-visible");
+        if (tooltipHideTimer) window.clearTimeout(tooltipHideTimer);
+        tooltipHideTimer = window.setTimeout(() => {
+            if (!tooltipOwner) elements.tooltip.hidden = true;
+            tooltipHideTimer = null;
+        }, 140);
     }
 
     function positionUnitTooltip(clientX, clientY) {
@@ -120,7 +126,14 @@
         elements.tooltipRange.textContent = entity.range ?? "—";
         elements.tooltipCost.textContent = entity.cost ?? "—";
         elements.tooltipDescription.textContent = entity.description || "No description available.";
+        if (tooltipHideTimer) {
+            window.clearTimeout(tooltipHideTimer);
+            tooltipHideTimer = null;
+        }
         elements.tooltip.hidden = false;
+        requestAnimationFrame(() => {
+            if (tooltipOwner === ownerKey) elements.tooltip.classList.add("is-visible");
+        });
         positionUnitTooltip(x, y);
     }
 
@@ -202,7 +215,7 @@
         updateBoardSize();
     }
 
-    function renderUnits() {
+    function renderUnits(animation = null) {
         elements.board.querySelectorAll(".board-piece-image").forEach(image => image.remove());
         elements.board.querySelectorAll(".board-square").forEach(square => {
             square.classList.remove("occupied", "selected-unit");
@@ -219,6 +232,31 @@
             square.classList.add("occupied");
             square.setAttribute("aria-label", `${unit.coordinate}, ${unit.team} ${unit.name}`);
             if (unit.id === gameState.selectedUnitId) square.classList.add("selected-unit");
+
+            if (animation?.unitId === unit.id) {
+                if (animation.type === "summon") {
+                    image.classList.add("unit-summon-in");
+                    image.addEventListener("animationend", () => image.classList.remove("unit-summon-in"), { once: true });
+                } else if (animation.type === "move" && typeof image.animate === "function") {
+                    const fromSquare = elements.board.querySelector(
+                        `.board-square[data-row="${animation.fromRow}"][data-col="${animation.fromCol}"]`
+                    );
+                    const fromRect = animation.fromRect || fromSquare?.getBoundingClientRect();
+                    const toRect = image.getBoundingClientRect();
+                    if (fromRect && toRect) {
+                        const dx = fromRect.left - toRect.left;
+                        const dy = fromRect.top - toRect.top;
+                        image.animate([
+                            { transform: `translate(${dx}px, ${dy}px) scale(.88)`, opacity: .72 },
+                            { transform: "translate(0, 0) scale(1.04)", opacity: 1, offset: .78 },
+                            { transform: "translate(0, 0) scale(1)", opacity: 1 }
+                        ], {
+                            duration: 240,
+                            easing: "cubic-bezier(.2,.75,.25,1)"
+                        });
+                    }
+                }
+            }
         }
         updateBoardHighlights();
     }
@@ -378,11 +416,22 @@
         renderSummonLists();
     }
 
+    function animateCoinChange(team) {
+        const value = team === "WHITE" ? elements.whiteCoins : elements.blackCoins;
+        const panel = value?.closest(".coin-display");
+        if (!panel) return;
+        panel.classList.remove("coin-change");
+        // Restart the CSS animation so rapid rewards/spending still produce feedback.
+        void panel.offsetWidth;
+        panel.classList.add("coin-change");
+    }
+
     function addCoins(team, amount) {
         if (!isValidTeam(team) || !Number.isSafeInteger(amount) || amount <= 0) return false;
         if (!Number.isSafeInteger(gameState.coins[team] + amount)) return false;
         gameState.coins[team] += amount;
         updateCoins();
+        animateCoinChange(team);
         return true;
     }
 
@@ -391,14 +440,15 @@
         if (gameState.coins[team] < amount) return false;
         gameState.coins[team] -= amount;
         updateCoins();
+        animateCoinChange(team);
         return true;
     }
 
     function canUseAction(action, team = gameState.currentTurn) {
         if (team !== gameState.currentTurn) return false;
-        if (action === "summon") return gameState.actions.summonCount < MAX_ACTIONS_PER_TURN;
-        if (action === "move") return gameState.actions.moveCount < MAX_ACTIONS_PER_TURN;
-        return false;
+        if (action !== "summon" && action !== "move") return false;
+        // Summons and moves share one pool: any two actions end the turn.
+        return gameState.actions.totalCount < MAX_ACTIONS_PER_TURN;
     }
 
     function useAction(action, team = gameState.currentTurn) {
@@ -406,6 +456,7 @@
         if (action === "summon") gameState.actions.summonCount += 1;
         else if (action === "move") gameState.actions.moveCount += 1;
         else return false;
+        gameState.actions.totalCount += 1;
         updateTurnUI();
         return true;
     }
@@ -413,7 +464,7 @@
     function updateTurnUI() {
         elements.currentTurn.textContent = `${gameState.currentTurn} TURN`;
         elements.turnIndicator.classList.toggle("black-turn", gameState.currentTurn === "BLACK");
-        elements.turnActions.textContent = `SUMMON ${gameState.actions.summonCount}/${MAX_ACTIONS_PER_TURN} · MOVE ${gameState.actions.moveCount}/${MAX_ACTIONS_PER_TURN}`;
+        elements.turnActions.textContent = `ACTIONS ${gameState.actions.totalCount}/${MAX_ACTIONS_PER_TURN} · SUMMON ${gameState.actions.summonCount} · MOVE ${gameState.actions.moveCount}`;
         renderSummonLists();
     }
 
@@ -421,18 +472,21 @@
         gameState.currentTurn = enemyOf(gameState.currentTurn);
         gameState.actions.summonCount = 0;
         gameState.actions.moveCount = 0;
+        gameState.actions.totalCount = 0;
         gameState.pendingSummon = null;
         gameState.selectedUnitId = null;
         hideUnitTooltip();
-        renderUnits();
+        // Clear the selection without rebuilding piece images, so the last action's
+        // summon/movement animation can finish even when it also ends the turn.
+        elements.board.querySelectorAll(".selected-unit").forEach(square => square.classList.remove("selected-unit"));
+        updateBoardHighlights();
         updateTurnUI();
         setBoardHint(`${gameState.currentTurn} turn. Summon a unit or select one to move or attack.`);
         window.dispatchEvent(new CustomEvent("nullfield:turnchange", { detail: { currentTurn: gameState.currentTurn } }));
     }
 
     function finishTurnIfReady() {
-        if (gameState.actions.summonCount >= MAX_ACTIONS_PER_TURN &&
-            gameState.actions.moveCount >= MAX_ACTIONS_PER_TURN) {
+        if (gameState.actions.totalCount >= MAX_ACTIONS_PER_TURN) {
             endTurn();
             return true;
         }
@@ -493,7 +547,7 @@
             return;
         }
         if (!canUseAction("summon", team)) {
-            setBoardHint(`You have used all ${MAX_ACTIONS_PER_TURN} summon actions this turn.`);
+            setBoardHint(`You have used all ${MAX_ACTIONS_PER_TURN} actions this turn.`);
             return;
         }
         if (gameState.coins[team] < piece.cost) {
@@ -562,9 +616,9 @@
         gameState.units.push(unit);
         gameState.pendingSummon = null;
         gameState.selectedUnitId = unit.id;
-        renderUnits();
+        renderUnits({ type: "summon", unitId: unit.id });
         renderSummonLists();
-        setBoardHint(`${unit.team} ${unit.name} summoned at ${unit.coordinate}. Summon ${gameState.actions.summonCount}/${MAX_ACTIONS_PER_TURN}; move/attack ${gameState.actions.moveCount}/${MAX_ACTIONS_PER_TURN}.`);
+        setBoardHint(`${unit.team} ${unit.name} summoned at ${unit.coordinate}. Actions ${gameState.actions.totalCount}/${MAX_ACTIONS_PER_TURN} (summon ${gameState.actions.summonCount}, move/attack ${gameState.actions.moveCount}).`);
         window.dispatchEvent(new CustomEvent("nullfield:unitsummoned", { detail: { ...unit } }));
         finishTurnIfReady();
         return true;
@@ -585,7 +639,7 @@
         } else if (unit.team !== gameState.currentTurn) {
             setBoardHint(`Viewing ${unit.team} ${unit.name} at ${unit.coordinate}. Only ${gameState.currentTurn} units can act now.`);
         } else {
-            setBoardHint(`You have used all ${MAX_ACTIONS_PER_TURN} move/attack actions this turn.`);
+            setBoardHint(`You have used all ${MAX_ACTIONS_PER_TURN} actions this turn.`);
         }
     }
 
@@ -601,10 +655,16 @@
         if (!target && containsPosition(legal.moves, row, col)) {
             if (!useAction("move", unit.team)) return false;
             const from = unit.coordinate;
+            const fromRow = unit.row;
+            const fromCol = unit.col;
+            const fromSquare = elements.board.querySelector(
+                `.board-square[data-row="${fromRow}"][data-col="${fromCol}"]`
+            );
+            const fromRect = fromSquare?.getBoundingClientRect();
             unit.row = row;
             unit.col = col;
             unit.coordinate = getCoordinate(row, col);
-            renderUnits();
+            renderUnits({ type: "move", unitId: unit.id, fromRow, fromCol, fromRect });
             setBoardHint(`${unit.team} ${unit.name} moved from ${from} to ${unit.coordinate}.`);
             window.dispatchEvent(new CustomEvent("nullfield:unitmoved", { detail: { unit: { ...unit }, from, to: unit.coordinate } }));
             finishTurnIfReady();
@@ -616,11 +676,14 @@
             const damage = Math.max(0, Number(unit.attack) || 0);
             target.health -= damage;
             const wasDestroyed = target.health <= 0;
-            if (wasDestroyed) gameState.units = gameState.units.filter(candidate => candidate.id !== target.id);
+            if (wasDestroyed) {
+                gameState.units = gameState.units.filter(candidate => candidate.id !== target.id);
+                addCoins(unit.team, 1);
+            }
             renderUnits();
-            setBoardHint(`${unit.team} ${unit.name} attacked ${target.team} ${target.name} at ${target.coordinate} for ${damage} damage${wasDestroyed ? " — unit destroyed" : ` — ${target.health} HP left`}.`);
+            setBoardHint(`${unit.team} ${unit.name} attacked ${target.team} ${target.name} at ${target.coordinate} for ${damage} damage${wasDestroyed ? " — unit destroyed, +1 coin" : ` — ${target.health} HP left`}.`);
             window.dispatchEvent(new CustomEvent("nullfield:unitattacked", {
-                detail: { attacker: { ...unit }, target: { ...target }, damage, destroyed: wasDestroyed }
+                detail: { attacker: { ...unit }, target: { ...target }, damage, destroyed: wasDestroyed, coinReward: wasDestroyed ? 1 : 0 }
             }));
             finishTurnIfReady();
             return true;
@@ -678,6 +741,7 @@
         gameState.coins.BLACK = INITIAL_COINS;
         gameState.actions.summonCount = 0;
         gameState.actions.moveCount = 0;
+        gameState.actions.totalCount = 0;
         gameState.units = [];
         gameState.nextUnitId = 1;
         gameState.pendingSummon = null;
@@ -689,7 +753,7 @@
         createBoard();
         updateCoins();
         updateTurnUI();
-        setBoardHint(`Game restarted. Each turn allows up to ${MAX_ACTIONS_PER_TURN} summons and ${MAX_ACTIONS_PER_TURN} moves/attacks.`);
+        setBoardHint(`Game restarted. Each turn allows ${MAX_ACTIONS_PER_TURN} total actions: any mix of summons and moves/attacks.`);
         window.dispatchEvent(new CustomEvent("nullfield:reset"));
     }
 
@@ -722,7 +786,7 @@
         createBoard();
         updateCoins();
         updateTurnUI();
-        setBoardHint(`White deploys in the bottom 7 rows; Black deploys in the top 7 rows. Each turn allows ${MAX_ACTIONS_PER_TURN} summons and ${MAX_ACTIONS_PER_TURN} moves/attacks.`);
+        setBoardHint(`White deploys in the bottom 7 rows; Black deploys in the top 7 rows. Each turn allows ${MAX_ACTIONS_PER_TURN} total actions: any mix of summons and moves/attacks.`);
         console.log("NULLFIELD initialized.");
     }
 
