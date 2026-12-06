@@ -77,10 +77,19 @@ button:focus-visible { outline: 2px solid var(--purple-light); outline-offset: 2
     inset: 27%; border: 2px solid rgba(65,135,91,.82); border-radius: 50%; background: rgba(65,135,91,.24);
 }
 .board-square.move-target::after {
-    width: 25%; height: 25%; border-radius: 50%; background: rgba(30,120,65,.72); box-shadow: 0 0 0 2px rgba(255,255,255,.45);
+    width: 31%; height: 31%; border-radius: 50%;
+    background: rgba(157,95,226,.86);
+    box-shadow: 0 0 0 2px rgba(255,255,255,.62), 0 0 12px rgba(157,95,226,.48);
 }
 .board-square.attack-target::after {
-    inset: 12%; border: 3px solid rgba(210,55,75,.95); border-radius: 50%; background: rgba(210,55,75,.18);
+    inset: 11%; border: 3px solid rgba(235,65,91,.98); border-radius: 50%;
+    background: rgba(235,65,91,.24); box-shadow: 0 0 10px rgba(235,65,91,.28);
+}
+.board-square.move-target.attack-target::after {
+    inset: 10%; width: auto; height: auto; border: 2px solid rgba(255,255,255,.72);
+    border-radius: 50%;
+    background: linear-gradient(135deg, rgba(235,65,91,.82) 0 50%, rgba(157,95,226,.86) 50% 100%);
+    box-shadow: 0 0 12px rgba(190,90,185,.42);
 }
 .board-piece-image { position: relative; z-index: 2; width: 84%; height: 84%; object-fit: contain; pointer-events: none; user-select: none; -webkit-user-drag: none; }
 
@@ -148,19 +157,20 @@ button:focus-visible { outline: 2px solid var(--purple-light); outline-offset: 2
 
 /* Small information card that follows the pointer. */
 .unit-tooltip {
-    position: fixed; z-index: 100; width: 220px; max-width: min(220px, calc(100vw - 16px));
-    padding: 10px 11px; border: 1px solid rgba(197,167,242,.62); border-radius: 8px;
+    position: fixed; z-index: 100; width: 236px; max-width: min(236px, calc(100vw - 16px));
+    padding: 11px 12px; border: 1px solid rgba(197,167,242,.68); border-radius: 9px;
     color: var(--text-main); background: rgba(25,20,33,.97); box-shadow: 0 8px 30px rgba(0,0,0,.5);
     backdrop-filter: blur(12px); pointer-events: none;
+    transform: scale(var(--tooltip-scale, 1)); transform-origin: top left;
 }
 .unit-tooltip[hidden] { display: none; }
-.tooltip-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 7px; border-bottom: 1px solid var(--border-color); }
-.tooltip-heading strong { font-size: 13px; }
-.tooltip-heading span { color: var(--purple-light); font-size: 8px; font-weight: 800; letter-spacing: .8px; }
-.tooltip-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; padding: 8px 0; }
-.tooltip-stats span { padding: 5px 4px; border-radius: 4px; color: var(--text-secondary); background: var(--bg-panel); font-size: 8px; text-align: center; }
-.tooltip-stats b { display: block; margin-top: 3px; color: var(--white-main); font-size: 11px; }
-#tooltip-description { color: var(--text-secondary); font-size: 9px; line-height: 1.4; }
+.tooltip-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--border-color); }
+.tooltip-heading strong { font-size: 14px; }
+.tooltip-heading span { color: var(--purple-light); font-size: 9px; font-weight: 800; letter-spacing: .8px; }
+.tooltip-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 9px 0; }
+.tooltip-stats span { padding: 6px 5px; border-radius: 4px; color: var(--text-secondary); background: var(--bg-panel); font-size: 9px; text-align: center; }
+.tooltip-stats b { display: block; margin-top: 3px; color: var(--white-main); font-size: 12px; }
+#tooltip-description { color: var(--text-secondary); font-size: 10px; line-height: 1.45; }
 
 .image-missing { opacity: .25; }
 
