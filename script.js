@@ -41,6 +41,7 @@
         blackPieceList: document.getElementById("black-piece-list"),
         restartButton: document.getElementById("restart-button"),
         infoPanel: document.getElementById("unit-info-panel"),
+        infoImage: document.getElementById("info-image"),
         infoName: document.getElementById("info-name"),
         infoTeam: document.getElementById("info-team"),
         infoCoordinate: document.getElementById("info-coordinate"),
@@ -94,6 +95,8 @@
     function clearUnitInfo() {
         infoUnitId = null;
         elements.infoPanel.dataset.empty = "true";
+        elements.infoImage.removeAttribute("src");
+        elements.infoImage.alt = "";
         elements.infoName.textContent = "";
         elements.infoTeam.textContent = "";
         elements.infoCoordinate.textContent = "";
@@ -112,14 +115,20 @@
 
     function updateInfoAbilityButton(entity) {
         const button = elements.infoAbilityButton;
+        const actions = button.closest(".unit-info-actions");
         const isRaes = entity?.pieceId === "raes";
         button.hidden = !isRaes;
-        button.closest(".unit-info-actions").hidden = !isRaes;
+        actions.hidden = !isRaes;
         if (!isRaes) return;
 
-        button.dataset.unitId = String(entity.id);
+        button.dataset.unitId = entity.isPreview ? "" : String(entity.id);
         button.classList.toggle("is-armed", Boolean(entity.hardcoreArmed));
 
+        if (entity.isPreview) {
+            button.textContent = "HARDCORE · AVAILABLE AFTER SUMMON";
+            button.disabled = true;
+            return;
+        }
         if (entity.hardcoreArmed) {
             button.textContent = "HARDCORE ARMED · NEXT MOVE";
             button.disabled = true;
@@ -144,7 +153,9 @@
             return;
         }
 
-        infoUnitId = entity.id;
+        // Piece previews use no live unit id, so later board refreshes do not
+        // accidentally replace or clear the selected summon preview.
+        infoUnitId = entity.isPreview ? null : entity.id;
         elements.infoPanel.dataset.empty = "false";
         elements.infoName.textContent = entity.name || "Unknown unit";
         elements.infoTeam.textContent = `${entity.team || "NEUTRAL"} TEAM`;
@@ -156,7 +167,36 @@
         elements.infoRange.textContent = entity.range ?? "—";
         elements.infoCost.textContent = entity.cost ?? "—";
         elements.infoDescription.textContent = entity.description || "No description available.";
+
+        const imageSrc = entity.image || entity.images?.[entity.team] || "";
+        if (imageSrc) {
+            elements.infoImage.src = imageSrc;
+            elements.infoImage.alt = `${entity.team || ""} ${entity.name || "unit"}`.trim();
+        } else {
+            elements.infoImage.removeAttribute("src");
+            elements.infoImage.alt = "";
+        }
+
         updateInfoAbilityButton(entity);
+    }
+
+    function showPiecePreview(piece, team) {
+        if (!piece || !isValidTeam(team)) return;
+        showUnitInfo({
+            id: `preview-${team}-${piece.id}`,
+            pieceId: piece.id,
+            name: piece.name,
+            team,
+            coordinate: "NOT DEPLOYED",
+            cost: piece.cost,
+            health: piece.health,
+            attack: piece.attack,
+            movement: piece.movement,
+            range: piece.range,
+            description: piece.description || "No description available.",
+            image: piece.images?.[team] || "",
+            isPreview: true
+        });
     }
 
     function refreshUnitInfo() {
@@ -661,7 +701,7 @@
             const button = document.createElement("button");
             button.type = "button";
             button.className = `summon-button${active ? " selected" : ""}`;
-            button.disabled = !canSummon;
+            button.setAttribute("aria-disabled", String(!canSummon));
             button.dataset.pieceId = piece.id;
             button.dataset.team = team;
             button.setAttribute("aria-pressed", String(active));
@@ -685,6 +725,7 @@
     function beginSummon(pieceId, team) {
         const piece = getPieceById(pieceId);
         if (!piece || !isValidTeam(team)) return;
+        showPiecePreview(piece, team);
         if (team !== gameState.currentTurn) {
             setBoardHint(`It is ${gameState.currentTurn}'s turn.`);
             return;
@@ -708,7 +749,6 @@
         }
         gameState.selectedUnitId = null;
         gameState.pendingSummon = { pieceId, team };
-        clearUnitInfo();
         renderSummonLists();
         updateBoardHighlights();
         setBoardHint(`${team}: ${piece.name} selected. Place it within your first 7 rows from your side.`);
@@ -763,6 +803,7 @@
         gameState.pendingSummon = null;
         gameState.selectedUnitId = unit.id;
         renderUnits({ type: "summon", unitId: unit.id });
+        showUnitInfo(unit);
         renderSummonLists();
         setBoardHint(isInitialDeployment
             ? `${unit.team} ${unit.name} deployed at ${unit.coordinate}. Keep placing units while you have enough coins.`
