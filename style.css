@@ -212,7 +212,7 @@ button:focus-visible { outline: 2px solid var(--purple-light); outline-offset: 2
     position: fixed; z-index: 100; width: 236px; max-width: min(236px, calc(100vw - 16px));
     padding: 12px 13px; border: 1px solid rgba(197,167,242,.72); border-radius: 10px;
     color: var(--text-main); background: rgba(25,20,33,.97); box-shadow: 0 8px 30px rgba(0,0,0,.5);
-    backdrop-filter: blur(12px); pointer-events: none;
+    backdrop-filter: blur(12px); pointer-events: auto;
     transform: translateY(5px) scale(var(--tooltip-scale, 1)); transform-origin: top left;
     opacity: 0; transition: opacity 140ms ease, transform 180ms cubic-bezier(.2,.75,.25,1);
 }
@@ -227,6 +227,22 @@ button:focus-visible { outline: 2px solid var(--purple-light); outline-offset: 2
 .tooltip-stats span { padding: 6px 5px; border-radius: 4px; color: var(--text-secondary); background: var(--bg-panel); font-size: 9px; text-align: center; }
 .tooltip-stats b { display: block; margin-top: 3px; color: var(--white-main); font-size: 12px; }
 #tooltip-description { color: var(--text-secondary); font-size: 10px; line-height: 1.45; }
+.tooltip-ability-button {
+    width: 100%; margin-top: 10px; padding: 9px 8px;
+    border: 1px solid rgba(197,167,242,.72); border-radius: 6px;
+    color: #f4eaff; background: rgba(115,72,170,.32);
+    font: inherit; font-size: 9px; font-weight: 800; letter-spacing: .45px;
+    cursor: pointer; pointer-events: auto;
+    transition: background 140ms ease, border-color 140ms ease, opacity 140ms ease;
+}
+.tooltip-ability-button:hover:not(:disabled) {
+    background: rgba(141,94,205,.52); border-color: #d8baff;
+}
+.tooltip-ability-button:disabled { opacity: .58; cursor: not-allowed; }
+.tooltip-ability-button.is-armed {
+    color: #e5d5ff; border-color: rgba(184,143,246,.6);
+    background: rgba(104,77,145,.38);
+}
 
 .image-missing { opacity: .25; }
 
