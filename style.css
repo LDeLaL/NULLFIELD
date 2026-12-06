@@ -73,10 +73,13 @@ button:focus-visible { outline: 2px solid var(--purple-light); outline-offset: 2
 .board-square.move-target::after,
 .board-square.attack-target::after {
     content: ""; position: absolute; z-index: 3; pointer-events: none;
+    opacity: 0; transform: scale(.58);
+    transition: opacity 170ms ease, transform 220ms cubic-bezier(.2,.75,.25,1), box-shadow 180ms ease;
 }
 .board-square.summon-target::after {
     width: 42%; height: 42%; border: 2px solid rgba(157,95,226,.96); border-radius: 50%;
     background: rgba(157,95,226,.42); box-shadow: 0 0 0 2px rgba(255,255,255,.42), 0 0 14px rgba(157,95,226,.58);
+    opacity: 1; transform: scale(1);
 }
 .board-square.summon-target.light-square { background-color: #D9C8EF; }
 .board-square.summon-target.dark-square { background-color: #8061A5; }
@@ -85,16 +88,19 @@ button:focus-visible { outline: 2px solid var(--purple-light); outline-offset: 2
     width: 31%; height: 31%; border-radius: 50%;
     background: rgba(157,95,226,.86);
     box-shadow: 0 0 0 2px rgba(255,255,255,.62), 0 0 12px rgba(157,95,226,.48);
+    opacity: 1; transform: scale(1);
 }
 .board-square.attack-target::after {
     inset: 11%; border: 3px solid rgba(235,65,91,.98); border-radius: 50%;
     background: rgba(235,65,91,.24); box-shadow: 0 0 10px rgba(235,65,91,.28);
+    opacity: 1; transform: scale(1);
 }
 .board-square.move-target.attack-target::after {
     inset: 10%; width: auto; height: auto; border: 2px solid rgba(255,255,255,.72);
     border-radius: 50%;
     background: linear-gradient(135deg, rgba(235,65,91,.82) 0 50%, rgba(157,95,226,.86) 50% 100%);
     box-shadow: 0 0 12px rgba(190,90,185,.42);
+    opacity: 1; transform: scale(1);
 }
 .board-piece-image {
     position: relative; z-index: 2; width: 84%; height: 84%; object-fit: contain;
@@ -107,6 +113,11 @@ button:focus-visible { outline: 2px solid var(--purple-light); outline-offset: 2
     transform: scale(1.045);
 }
 .unit-summon-in { animation: unit-summon-in 300ms cubic-bezier(.18,.82,.25,1) both; }
+.piece-capture-fallback { animation: piece-capture-fallback 350ms cubic-bezier(.2,.75,.25,1) both; }
+@keyframes piece-capture-fallback {
+    0% { opacity: 1; transform: scale(1); filter: blur(0); }
+    100% { opacity: 0; transform: scale(.25) rotate(16deg); filter: blur(5px); }
+}
 @keyframes unit-summon-in {
     0% { opacity: 0; transform: scale(.48) translateY(7px); filter: blur(2px); }
     68% { opacity: 1; transform: scale(1.08) translateY(-1px); filter: blur(0); }
@@ -127,6 +138,8 @@ button:focus-visible { outline: 2px solid var(--purple-light); outline-offset: 2
 .turn-indicator #turn-actions { color: var(--text-secondary); font-size: 8px; letter-spacing: 1px; }
 .turn-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--white-main); box-shadow: 0 0 9px rgba(255,255,255,.45); }
 .turn-indicator.black-turn .turn-dot { background: #292333; border: 1px solid #E6DDF2; }
+.turn-indicator.game-over { border-color: rgba(232,120,145,.65); box-shadow: 0 4px 22px rgba(232,120,145,.16); }
+.turn-indicator.game-over .turn-dot { background: var(--danger); box-shadow: 0 0 10px rgba(232,120,145,.65); }
 #restart-button {
     position: absolute; right: 10px; top: 2px; min-height: 32px; padding: 0 11px;
     border: 1px solid var(--border-color); border-radius: 6px; color: var(--text-main);
