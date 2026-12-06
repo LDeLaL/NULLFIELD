@@ -22,7 +22,6 @@
 
 <main id="game-container">
 
-    <!-- GAME BOARD -->
     <section id="board-viewport" aria-label="Game board viewport">
 
         <div id="top-bar">
@@ -39,17 +38,54 @@
 
             </div>
 
-            <button id="restart-button"
-                    type="button"
-                    title="Restart game">
-                RESTART
-            </button>
+            <!-- GAME TOOLS -->
+            <div id="top-bar-tools" aria-label="Game tools">
+
+                <button id="restart-button"
+                        type="button"
+                        title="Restart game">
+                    RESTART
+                </button>
+
+                <button id="cheat-toggle-button"
+                        type="button"
+                        title="Toggle cheat mode"
+                        aria-pressed="false">
+                    CHEAT
+                </button>
+
+                <!-- CHEAT CONTROLS -->
+                <div id="cheat-controls" hidden>
+
+                    <label for="cheat-turn-select">
+                        ACTIVE TURN
+                    </label>
+
+                    <select id="cheat-turn-select">
+
+                        <option value="WHITE">WHITE</option>
+                        <option value="BLACK">BLACK</option>
+
+                    </select>
+
+                    <button id="cheat-finish-setup"
+                            type="button"
+                            hidden>
+                        FINISH SETUP
+                    </button>
+
+                </div>
+
+            </div>
 
         </div>
 
+
+        <!-- BOARD -->
         <div id="chessboard"
              aria-label="20 by 20 game board">
         </div>
+
 
         <div id="board-status"
              role="status"
@@ -60,11 +96,10 @@
     </section>
 
 
-    <!-- WHITE TEAM PANEL -->
+    <!-- WHITE TEAM -->
     <aside id="white-panel"
           class="team-panel team-panel-left"
-          aria-label="White team panel"
-          aria-hidden="false">
+          aria-label="White team panel">
 
         <div class="drawer-heading">
 
@@ -76,8 +111,11 @@
         </div>
 
         <div class="coin-display">
+
             <span class="coin-label">COINS</span>
+
             <strong id="white-coins">5</strong>
+
         </div>
 
         <section class="summon-section">
@@ -97,11 +135,10 @@
     </aside>
 
 
-    <!-- BLACK TEAM PANEL -->
+    <!-- BLACK TEAM -->
     <aside id="black-panel"
           class="team-panel team-panel-right"
-          aria-label="Black team panel"
-          aria-hidden="false">
+          aria-label="Black team panel">
 
         <div class="drawer-heading">
 
@@ -113,8 +150,11 @@
         </div>
 
         <div class="coin-display">
+
             <span class="coin-label">COINS</span>
+
             <strong id="black-coins">5</strong>
+
         </div>
 
         <section class="summon-section">
@@ -134,7 +174,7 @@
     </aside>
 
 
-    <!-- FIXED UNIT INFORMATION PANEL -->
+    <!-- UNIT INFORMATION PANEL -->
     <section id="unit-info-panel"
              class="unit-info-panel"
              data-empty="true"
@@ -142,8 +182,11 @@
              aria-live="polite">
 
         <div class="unit-info-portrait" aria-hidden="true">
+
             <img id="info-image" alt="">
+
         </div>
+
 
         <div class="unit-info-main">
 
@@ -159,14 +202,17 @@
 
                 </div>
 
-                <span id="info-team" class="info-team"></span>
+                <span id="info-team"
+                      class="info-team">
+                </span>
 
                 <span id="info-coordinate"
-                      class="info-coordinate"></span>
+                      class="info-coordinate">
+                </span>
 
             </div>
 
-            <!-- UNIT STATS -->
+
             <div class="unit-info-stats">
 
                 <div>HP <b id="info-health"></b></div>
@@ -181,12 +227,15 @@
 
             </div>
 
+
             <p id="info-description"
-               class="unit-info-description"></p>
+               class="unit-info-description">
+            </p>
 
         </div>
 
-        <!-- TACTICAL ABILITY AREA -->
+
+        <!-- TACTICAL ABILITY -->
         <div class="unit-info-actions" hidden>
 
             <span class="info-eyebrow">
@@ -197,7 +246,9 @@
                     class="info-ability-button"
                     type="button"
                     hidden>
+
                 ACTIVATE HARDCORE · 2 COINS
+
             </button>
 
         </div>
@@ -205,7 +256,7 @@
     </section>
 
 
-    <!-- CONTEXTUAL TACTICAL POPUP -->
+    <!-- TACTICAL POPUP -->
     <aside id="tactical-popup"
            class="tactical-popup"
            role="dialog"
@@ -225,6 +276,7 @@
 
         </div>
 
+
         <div class="tactical-popup-title-wrap">
 
             <span class="tactical-popup-kicker">
@@ -237,7 +289,9 @@
 
         </div>
 
+
         <p id="tactical-popup-description"></p>
+
 
         <div class="tactical-popup-footer">
 
@@ -246,7 +300,9 @@
             <button id="tactical-popup-button"
                     class="info-ability-button tactical-popup-button"
                     type="button">
+
                 ACTIVATE HARDCORE · 2 COINS
+
             </button>
 
         </div>
