@@ -1,6 +1,6 @@
 /* =========================================
    NULLFIELD - Main Game System
-   Movement, attacks, summons, pointer tooltips and board navigation
+   Movement, attacks, summons, fixed unit information panel and board navigation
    ========================================= */
 (() => {
     "use strict";
@@ -40,24 +40,23 @@
         whitePieceList: document.getElementById("white-piece-list"),
         blackPieceList: document.getElementById("black-piece-list"),
         restartButton: document.getElementById("restart-button"),
-        tooltip: document.getElementById("unit-tooltip"),
-        tooltipName: document.getElementById("tooltip-name"),
-        tooltipTeam: document.getElementById("tooltip-team"),
-        tooltipHealth: document.getElementById("tooltip-health"),
-        tooltipAttack: document.getElementById("tooltip-attack"),
-        tooltipMovement: document.getElementById("tooltip-movement"),
-        tooltipRange: document.getElementById("tooltip-range"),
-        tooltipCost: document.getElementById("tooltip-cost"),
-        tooltipDescription: document.getElementById("tooltip-description"),
-        tooltipAbilityButton: document.getElementById("tooltip-ability-button")
+        infoPanel: document.getElementById("unit-info-panel"),
+        infoName: document.getElementById("info-name"),
+        infoTeam: document.getElementById("info-team"),
+        infoCoordinate: document.getElementById("info-coordinate"),
+        infoHealth: document.getElementById("info-health"),
+        infoAttack: document.getElementById("info-attack"),
+        infoMovement: document.getElementById("info-movement"),
+        infoRange: document.getElementById("info-range"),
+        infoCost: document.getElementById("info-cost"),
+        infoDescription: document.getElementById("info-description"),
+        infoAbilityButton: document.getElementById("info-ability-button")
     };
 
     const pieceRegistry = window.NULLFIELD_PIECES || {};
     let dragState = null;
     let suppressNextClick = false;
-    let tooltipOwner = null;
-    let tooltipPointer = { x: 0, y: 0 };
-    let tooltipHideTimer = null;
+    let infoUnitId = null;
 
     // ---------- Basic helpers ----------
     const isValidTeam = team => team === "WHITE" || team === "BLACK";
@@ -91,39 +90,32 @@
         return false;
     }
 
-    // ---------- Click-to-open unit information ----------
-    function hideUnitTooltip() {
-        if (tooltipHideTimer) {
-            window.clearTimeout(tooltipHideTimer);
-            tooltipHideTimer = null;
-        }
-        tooltipOwner = null;
-        elements.tooltip.classList.remove("is-visible");
-        elements.tooltip.hidden = true;
+    // ---------- Fixed unit information panel ----------
+    function clearUnitInfo() {
+        infoUnitId = null;
+        elements.infoPanel.dataset.empty = "true";
+        elements.infoName.textContent = "";
+        elements.infoTeam.textContent = "";
+        elements.infoCoordinate.textContent = "";
+        elements.infoHealth.textContent = "";
+        elements.infoAttack.textContent = "";
+        elements.infoMovement.textContent = "";
+        elements.infoRange.textContent = "";
+        elements.infoCost.textContent = "";
+        elements.infoDescription.textContent = "";
+        elements.infoAbilityButton.hidden = true;
+        elements.infoAbilityButton.closest(".unit-info-actions").hidden = true;
+        elements.infoAbilityButton.disabled = true;
+        elements.infoAbilityButton.classList.remove("is-armed");
+        elements.infoAbilityButton.dataset.unitId = "";
     }
 
-    function positionUnitTooltip(clientX, clientY) {
-        if (elements.tooltip.hidden) return;
-        tooltipPointer = { x: clientX, y: clientY };
-        const gap = 14;
-        const rect = elements.tooltip.getBoundingClientRect();
-        let left = clientX + gap;
-        let top = clientY + gap;
-        if (left + rect.width > window.innerWidth - 8) left = clientX - rect.width - gap;
-        if (top + rect.height > window.innerHeight - 8) top = clientY - rect.height - gap;
-        left = Math.max(8, Math.min(left, window.innerWidth - rect.width - 8));
-        top = Math.max(8, Math.min(top, window.innerHeight - rect.height - 8));
-        elements.tooltip.style.left = `${left}px`;
-        elements.tooltip.style.top = `${top}px`;
-    }
-
-    function updateTooltipAbilityButton(entity, ownerKey) {
-        const button = elements.tooltipAbilityButton;
-        if (!button) return;
-
-        const isBoardRaes = ownerKey?.startsWith("board:") && entity?.pieceId === "raes";
-        button.hidden = !isBoardRaes;
-        if (!isBoardRaes) return;
+    function updateInfoAbilityButton(entity) {
+        const button = elements.infoAbilityButton;
+        const isRaes = entity?.pieceId === "raes";
+        button.hidden = !isRaes;
+        button.closest(".unit-info-actions").hidden = !isRaes;
+        if (!isRaes) return;
 
         button.dataset.unitId = String(entity.id);
         button.classList.toggle("is-armed", Boolean(entity.hardcoreArmed));
@@ -146,60 +138,58 @@
                 : "HARDCORE · YOUR TURN ONLY";
     }
 
-    function showUnitTooltip(entity, team, x, y, ownerKey) {
-        if (!entity) return;
-        tooltipOwner = ownerKey;
-        elements.tooltipName.textContent = entity.name || "Unknown unit";
-        elements.tooltipTeam.textContent = `${team || "NEUTRAL"} TEAM`;
-        elements.tooltipTeam.dataset.team = team || "NEUTRAL";
-        elements.tooltipHealth.textContent = entity.health ?? "—";
-        elements.tooltipAttack.textContent = entity.attack ?? "—";
-        elements.tooltipMovement.textContent = entity.movement ?? "—";
-        elements.tooltipRange.textContent = entity.range ?? "—";
-        elements.tooltipCost.textContent = entity.cost ?? "—";
-        elements.tooltipDescription.textContent = entity.description || "No description available.";
-        updateTooltipAbilityButton(entity, ownerKey);
-        if (tooltipHideTimer) {
-            window.clearTimeout(tooltipHideTimer);
-            tooltipHideTimer = null;
+    function showUnitInfo(entity) {
+        if (!entity) {
+            clearUnitInfo();
+            return;
         }
-        elements.tooltip.hidden = false;
-        elements.tooltip.classList.add("is-visible");
-        positionUnitTooltip(x, y);
+
+        infoUnitId = entity.id;
+        elements.infoPanel.dataset.empty = "false";
+        elements.infoName.textContent = entity.name || "Unknown unit";
+        elements.infoTeam.textContent = `${entity.team || "NEUTRAL"} TEAM`;
+        elements.infoTeam.dataset.team = entity.team || "NEUTRAL";
+        elements.infoCoordinate.textContent = entity.coordinate || "";
+        elements.infoHealth.textContent = entity.health ?? "—";
+        elements.infoAttack.textContent = entity.attack ?? "—";
+        elements.infoMovement.textContent = entity.movement ?? "—";
+        elements.infoRange.textContent = entity.range ?? "—";
+        elements.infoCost.textContent = entity.cost ?? "—";
+        elements.infoDescription.textContent = entity.description || "No description available.";
+        updateInfoAbilityButton(entity);
     }
 
-    function bindBoardHover() {
-        // Tooltips are intentionally click-triggered, never hover-triggered.
-        // The popup remains open until another board square or the outside area is clicked.
-        document.addEventListener("click", event => {
-            if (elements.tooltip.hidden) return;
-            if (elements.tooltip.contains(event.target)) return;
-            if (elements.board.contains(event.target)) return;
-            hideUnitTooltip();
-        });
+    function refreshUnitInfo() {
+        if (infoUnitId === null) return;
+        const entity = gameState.units.find(unit => unit.id === infoUnitId);
+        if (!entity) {
+            clearUnitInfo();
+            return;
+        }
+        showUnitInfo(entity);
     }
 
-    elements.tooltipAbilityButton?.addEventListener("click", event => {
+    elements.infoAbilityButton?.addEventListener("click", event => {
         event.preventDefault();
         event.stopPropagation();
 
-        const unitId = Number(elements.tooltipAbilityButton.dataset.unitId);
+        const unitId = Number(elements.infoAbilityButton.dataset.unitId);
         const unit = gameState.units.find(candidate => candidate.id === unitId);
         if (!unit || unit.pieceId !== "raes" || unit.hardcoreArmed) return;
 
         if (gameState.phase !== "PLAY" || unit.team !== gameState.currentTurn || !canUseAction("move", unit.team)) {
             setBoardHint("HARDCORE can only be activated for your Raes during your turn.");
-            updateTooltipAbilityButton(unit, `board:${unit.id}`);
+            showUnitInfo(unit);
             return;
         }
         if (gameState.coins[unit.team] < 2 || !spendCoins(unit.team, 2)) {
             setBoardHint("HARDCORE requires 2 coins.");
-            updateTooltipAbilityButton(unit, `board:${unit.id}`);
+            showUnitInfo(unit);
             return;
         }
 
         unit.hardcoreArmed = true;
-        updateTooltipAbilityButton(unit, `board:${unit.id}`);
+        showUnitInfo(unit);
         setBoardHint(`${unit.team} Raes activated HARDCORE. Its next move will deal 1 damage to enemy units directly beside the landing square.`);
         window.dispatchEvent(new CustomEvent("nullfield:abilityactivated", {
             detail: { unit: { ...unit }, ability: "HARDCORE", coinCost: 2 }
@@ -293,6 +283,7 @@
             }
         }
         updateBoardHighlights();
+        refreshUnitInfo();
     }
 
     function animateCapturedPiece(square) {
@@ -407,8 +398,6 @@
         elements.board.style.setProperty("--board-zoom", String(gameState.zoom));
         elements.board.style.setProperty("--pan-x", `${gameState.panX}px`);
         elements.board.style.setProperty("--pan-y", `${gameState.panY}px`);
-        // Keep the unit tooltip visually in step with the board's zoom level.
-        elements.tooltip.style.setProperty("--tooltip-scale", String(gameState.zoom));
     }
 
     function zoomAt(nextZoom, clientX, clientY) {
@@ -478,6 +467,7 @@
         elements.whiteCoins.textContent = gameState.coins.WHITE.toLocaleString();
         elements.blackCoins.textContent = gameState.coins.BLACK.toLocaleString();
         renderSummonLists();
+        refreshUnitInfo();
     }
 
     function animateCoinChange(team) {
@@ -554,6 +544,7 @@
         elements.turnIndicator.classList.toggle("black-turn", gameState.currentTurn === "BLACK");
         elements.turnIndicator.classList.toggle("game-over", gameState.phase === "GAME_OVER");
         renderSummonLists();
+        refreshUnitInfo();
     }
 
     function advanceDeploymentIfExhausted() {
@@ -561,7 +552,7 @@
         const completedTeam = gameState.currentTurn;
         gameState.pendingSummon = null;
         gameState.selectedUnitId = null;
-        hideUnitTooltip();
+        clearUnitInfo();
         elements.board.querySelectorAll(".selected-unit").forEach(square => square.classList.remove("selected-unit"));
 
         if (completedTeam === "WHITE") {
@@ -602,7 +593,7 @@
         gameState.gameOver = { winner, loser, reason: "all-units-captured" };
         gameState.pendingSummon = null;
         gameState.selectedUnitId = null;
-        hideUnitTooltip();
+        clearUnitInfo();
         updateBoardHighlights();
         updateTurnUI();
 
@@ -628,7 +619,7 @@
         gameState.actions.totalCount = 0;
         gameState.pendingSummon = null;
         gameState.selectedUnitId = null;
-        hideUnitTooltip();
+        clearUnitInfo();
         elements.board.querySelectorAll(".selected-unit").forEach(square => square.classList.remove("selected-unit"));
         updateBoardHighlights();
         updateTurnUI();
@@ -717,7 +708,7 @@
         }
         gameState.selectedUnitId = null;
         gameState.pendingSummon = { pieceId, team };
-        hideUnitTooltip();
+        clearUnitInfo();
         renderSummonLists();
         updateBoardHighlights();
         setBoardHint(`${team}: ${piece.name} selected. Place it within your first 7 rows from your side.`);
@@ -890,7 +881,7 @@
                 fromRect,
                 hitUnitIds: hardcoreResult?.hitUnitIds || []
             });
-            hideUnitTooltip();
+            showUnitInfo(unit);
             setBoardHint(`${unit.team} ${unit.name} moved from ${from} to ${unit.coordinate}.${hardcoreResult ? ` ${hardcoreResult.message}` : ""}`);
             window.dispatchEvent(new CustomEvent("nullfield:unitmoved", {
                 detail: { unit: { ...unit }, from, to: unit.coordinate, hardcore: hardcoreResult }
@@ -938,7 +929,7 @@
                     duration: 330,
                     hitUnitIds: hardcoreResult?.hitUnitIds || []
                 });
-                hideUnitTooltip();
+                showUnitInfo(unit);
                 targetSnapshot.hardcore = hardcoreResult;
             } else {
                 renderUnits({ type: "hit", unitId: target.id });
@@ -991,12 +982,7 @@
 
         const clickedUnit = getUnitAt(row, col);
         if (clickedUnit) {
-            const ownerKey = `board:${clickedUnit.id}`;
-            if (tooltipOwner === ownerKey && !elements.tooltip.hidden) {
-                hideUnitTooltip();
-            } else {
-                showUnitTooltip(clickedUnit, clickedUnit.team, event.clientX, event.clientY, ownerKey);
-            }
+            showUnitInfo(clickedUnit);
             if (clickedUnit.team === gameState.currentTurn || !selected) {
                 selectUnit(clickedUnit);
             } else if (selected.team === gameState.currentTurn && clickedUnit.team !== selected.team) {
@@ -1005,12 +991,12 @@
                 selectUnit(clickedUnit);
             }
         } else if (selected) {
-            hideUnitTooltip();
+            clearUnitInfo();
             gameState.selectedUnitId = null;
             renderUnits();
             setBoardHint(`${coordinate} is empty. Select another unit or summon from a side panel.`);
         } else {
-            hideUnitTooltip();
+            clearUnitInfo();
             setBoardHint(`${coordinate} is empty.`);
         }
 
@@ -1035,7 +1021,7 @@
         gameState.zoom = 1;
         gameState.panX = 0;
         gameState.panY = 0;
-        hideUnitTooltip();
+        clearUnitInfo();
         createBoard();
         updateCoins();
         updateTurnUI();
@@ -1070,7 +1056,6 @@
 
     // ---------- Initialize ----------
     function initializeGame() {
-        bindBoardHover();
         createBoard();
         updateCoins();
         updateTurnUI();
