@@ -245,13 +245,20 @@
         }
     });
 
-    elements.tooltip.addEventListener("pointerout", event => {
-        if (elements.tooltip.contains(event.relatedTarget)) return;
-        const nextSquare = event.relatedTarget?.closest?.(".board-square");
-        const nextSummonButton = event.relatedTarget?.closest?.(".summon-button");
-        if (nextSquare && elements.board.contains(nextSquare)) return;
-        if (nextSummonButton) return;
-        if (tooltipOwner) hideUnitTooltip();
+    // Close as soon as the pointer leaves the tooltip itself. Do not exempt
+    // board squares or summon buttons here: those exemptions caused the popup
+    // to remain open after the pointer had already left it.
+    elements.tooltip.addEventListener("pointerleave", () => {
+        // Leaving the popup itself always closes it. In particular, do not
+        // keep it open just because the pointer entered another board square
+        // or summon button; those are outside the popup boundary.
+        if (tooltipHideTimer) {
+            window.clearTimeout(tooltipHideTimer);
+            tooltipHideTimer = null;
+        }
+        tooltipOwner = null;
+        elements.tooltip.classList.remove("is-visible");
+        elements.tooltip.hidden = true;
     });
 
     elements.tooltipAbilityButton?.addEventListener("click", event => {
