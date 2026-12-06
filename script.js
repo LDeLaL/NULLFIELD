@@ -248,9 +248,12 @@
         }
 
         unit.hardcoreArmed = true;
+        gameState.selectedUnitId = unit.id;
+        // Refresh the board immediately so the pending blast radius is visible.
+        renderUnits({ type: "hardcore", unitId: unit.id });
         showUnitInfo(unit);
         updateTacticalPopupContent(unit);
-        setBoardHint(`${unit.team} Raes activated HARDCORE. Its next successful landing will deal 1 damage to adjacent enemy units.`);
+        setBoardHint(`${unit.team} Raes activated HARDCORE. Red marks show the possible blast squares around its next legal landing.`);
         window.dispatchEvent(new CustomEvent("nullfield:abilityactivated", {
             detail: { unit: { ...unit }, ability: "HARDCORE", coinCost: 2 }
         }));
@@ -365,7 +368,7 @@
     function renderUnits(animation = null) {
         elements.board.querySelectorAll(".board-piece-image").forEach(image => image.remove());
         elements.board.querySelectorAll(".board-square").forEach(square => {
-            square.classList.remove("occupied", "selected-unit");
+            square.classList.remove("occupied", "selected-unit", "hardcore-armed");
             square.setAttribute("aria-label", `${square.dataset.coordinate}, empty square`);
         });
 
@@ -379,11 +382,19 @@
             square.classList.add("occupied");
             square.setAttribute("aria-label", `${unit.coordinate}, ${unit.team} ${unit.name}`);
             if (unit.id === gameState.selectedUnitId) square.classList.add("selected-unit");
+            if (unit.pieceId === "raes" && unit.hardcoreArmed) square.classList.add("hardcore-armed");
 
             if (animation?.unitId === unit.id) {
                 if (animation.type === "summon") {
                     image.classList.add("unit-summon-in");
                     image.addEventListener("animationend", () => image.classList.remove("unit-summon-in"), { once: true });
+                } else if (animation.type === "hardcore" && typeof image.animate === "function") {
+                    image.animate([
+                        { transform: "scale(.72)", filter: "brightness(1) drop-shadow(0 0 0 rgba(181,126,255,0))", offset: 0 },
+                        { transform: "scale(1.18)", filter: "brightness(1.9) drop-shadow(0 0 13px rgba(188,126,255,.98))", offset: .48 },
+                        { transform: "scale(.96)", filter: "brightness(1.45) drop-shadow(0 0 9px rgba(188,126,255,.85))", offset: .72 },
+                        { transform: "scale(1)", filter: "brightness(1) drop-shadow(0 1px 1px rgba(0,0,0,.28))" }
+                    ], { duration: 680, easing: "cubic-bezier(.18,.82,.25,1)" });
                 } else if (animation.type === "move" && typeof image.animate === "function") {
                     const fromSquare = elements.board.querySelector(
                         `.board-square[data-row="${animation.fromRow}"][data-col="${animation.fromCol}"]`
@@ -402,27 +413,43 @@
                             easing: "cubic-bezier(.2,.75,.25,1)"
                         });
                     }
-                } else if (animation.type === "hit" && typeof image.animate === "function") {
-                    image.animate([
-                        { transform: "translateX(0) scale(1)", filter: "brightness(1)" },
-                        { transform: "translateX(-4px) rotate(-3deg) scale(.94)", filter: "brightness(1.8)", offset: .35 },
-                        { transform: "translateX(3px) rotate(2deg) scale(1.02)", filter: "brightness(1.35)", offset: .62 },
-                        { transform: "translateX(0) scale(1)", filter: "brightness(1)" }
-                    ], { duration: 290, easing: "ease-out" });
+                } else if (animation.type === "hit") {
+                    animateUnitHit(image);
                 }
             }
 
-            if (animation?.hitUnitIds?.includes(unit.id) && typeof image.animate === "function") {
-                image.animate([
-                    { transform: "translateX(0) scale(1)", filter: "brightness(1)" },
-                    { transform: "translateX(-4px) rotate(-3deg) scale(.94)", filter: "brightness(1.8)", offset: .35 },
-                    { transform: "translateX(3px) rotate(2deg) scale(1.02)", filter: "brightness(1.35)", offset: .62 },
-                    { transform: "translateX(0) scale(1)", filter: "brightness(1)" }
-                ], { duration: 290, easing: "ease-out" });
-            }
+            if (animation?.hitUnitIds?.includes(unit.id)) animateUnitHit(image);
         }
         updateBoardHighlights();
         refreshUnitInfo();
+    }
+
+    function animateUnitHit(image) {
+        if (!image || typeof image.animate !== "function") return;
+        image.animate([
+            { transform: "translateX(0) scale(1)", filter: "brightness(1) drop-shadow(0 0 0 rgba(255,67,91,0))" },
+            { transform: "translateX(-5px) rotate(-4deg) scale(.92)", filter: "brightness(2.05) drop-shadow(0 0 9px rgba(255,67,91,.95))", offset: .34 },
+            { transform: "translateX(4px) rotate(3deg) scale(1.04)", filter: "brightness(1.55) drop-shadow(0 0 6px rgba(255,67,91,.72))", offset: .66 },
+            { transform: "translateX(0) scale(1)", filter: "brightness(1) drop-shadow(0 1px 1px rgba(0,0,0,.28))" }
+        ], { duration: 370, easing: "cubic-bezier(.2,.75,.25,1)" });
+    }
+
+    function animateDamageImpact(square, damage = 1) {
+        if (!square || !(damage > 0)) return;
+
+        const impact = document.createElement("div");
+        impact.className = "damage-impact";
+        impact.setAttribute("aria-hidden", "true");
+
+        const number = document.createElement("span");
+        number.className = "damage-impact-number";
+        number.textContent = `−${damage}`;
+        impact.appendChild(number);
+        square.appendChild(impact);
+
+        impact.addEventListener("animationend", () => impact.remove(), { once: true });
+        // Fallback cleanup for browsers that do not run CSS animations.
+        window.setTimeout(() => impact.remove(), 850);
     }
 
     function animateCapturedPiece(square) {
@@ -503,11 +530,40 @@
         return { moves, attacks };
     }
 
+    function getHardcorePreviewTargets(unit, legalTargets) {
+        if (!unit || unit.pieceId !== "raes" || !unit.hardcoreArmed) return [];
+
+        const offsets = [
+            [-1, -1], [-1, 0], [-1, 1],
+            [0, -1],           [0, 1],
+            [1, -1],  [1, 0],  [1, 1]
+        ];
+        const blastSquares = new Map();
+        const possibleLandings = [...legalTargets.moves, ...legalTargets.attacks];
+
+        // HARDCORE detonates after Raes lands, so preview the 8-square blast
+        // around each legal landing point rather than around its starting tile.
+        for (const landing of possibleLandings) {
+            for (const [dr, dc] of offsets) {
+                const row = landing.row + dr;
+                const col = landing.col + dc;
+                if (!inBounds(row, col)) continue;
+
+                const occupant = getUnitAt(row, col);
+                if (occupant && occupant.team === unit.team) continue;
+                blastSquares.set(`${row},${col}`, { row, col });
+            }
+        }
+
+        return [...blastSquares.values()];
+    }
+
     function updateBoardHighlights() {
         const selected = getSelectedUnit();
         const targets = getLegalTargets(selected);
         const moveKeys = new Set(targets.moves.map(pos => `${pos.row},${pos.col}`));
         const attackKeys = new Set(targets.attacks.map(pos => `${pos.row},${pos.col}`));
+        const hardcoreKeys = new Set(getHardcorePreviewTargets(selected, targets).map(pos => `${pos.row},${pos.col}`));
         const pending = gameState.pendingSummon;
 
         elements.board.querySelectorAll(".board-square").forEach(square => {
@@ -519,6 +575,7 @@
             square.classList.toggle("summon-target", Boolean(validSummonSquare && !occupied));
             square.classList.toggle("move-target", !pending && moveKeys.has(key));
             square.classList.toggle("attack-target", !pending && attackKeys.has(key));
+            square.classList.toggle("hardcore-target", !pending && hardcoreKeys.has(key));
         });
     }
 
@@ -973,6 +1030,7 @@
                 gameState.units = gameState.units.filter(candidate => candidate.id !== target.id);
                 coinReward += 1;
             } else {
+                animateDamageImpact(targetSquare, 1);
                 hitUnitIds.push(target.id);
             }
 
@@ -1080,6 +1138,7 @@
                 showUnitInfo(unit);
                 targetSnapshot.hardcore = hardcoreResult;
             } else {
+                animateDamageImpact(targetSquare, damage);
                 renderUnits({ type: "hit", unitId: target.id });
             }
 
