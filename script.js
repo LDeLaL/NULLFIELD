@@ -1,12 +1,13 @@
 /* =========================================
    NULLFIELD - Main Game System
-   Movement, attacks, summons, panels and board navigation
+   Movement, attacks, summons, pointer tooltips and board navigation
    ========================================= */
 (() => {
     "use strict";
 
     const BOARD_SIZE = 20;
     const INITIAL_COINS = 5;
+    const DEPLOYMENT_DEPTH = 7;
     const ZOOM_MIN = 0.4;
     const ZOOM_MAX = 4;
 
@@ -27,40 +28,30 @@
     const elements = {
         board: document.getElementById("chessboard"),
         boardViewport: document.getElementById("board-viewport"),
-        boardHint: document.getElementById("board-hint"),
+        boardStatus: document.getElementById("board-status"),
         currentTurn: document.getElementById("current-turn"),
+        turnIndicator: document.getElementById("turn-indicator"),
+        turnActions: document.getElementById("turn-actions"),
         whiteCoins: document.getElementById("white-coins"),
         blackCoins: document.getElementById("black-coins"),
         whitePieceList: document.getElementById("white-piece-list"),
         blackPieceList: document.getElementById("black-piece-list"),
-        summonStatus: document.getElementById("summon-status"),
-        moveStatus: document.getElementById("move-status"),
-        endTurnButton: document.getElementById("end-turn-button"),
         restartButton: document.getElementById("restart-button"),
-        zoomOutButton: document.getElementById("zoom-out"),
-        zoomInButton: document.getElementById("zoom-in"),
-        zoomFitButton: document.getElementById("zoom-fit"),
-        zoomLevel: document.getElementById("zoom-level"),
-        unitTeam: document.getElementById("unit-team"),
-        unitName: document.getElementById("unit-name"),
-        unitHealth: document.getElementById("unit-health"),
-        unitAttack: document.getElementById("unit-attack"),
-        unitMovement: document.getElementById("unit-movement"),
-        unitRange: document.getElementById("unit-range"),
-        unitCost: document.getElementById("unit-cost"),
-        unitDescription: document.getElementById("unit-description"),
-        unitImage: document.getElementById("unit-image"),
-        whitePanel: document.getElementById("white-panel"),
-        blackPanel: document.getElementById("black-panel"),
-        lowerPanel: document.getElementById("lower-panel"),
-        whitePanelToggle: document.getElementById("white-panel-toggle"),
-        blackPanelToggle: document.getElementById("black-panel-toggle"),
-        bottomPanelToggle: document.getElementById("bottom-panel-toggle")
+        tooltip: document.getElementById("unit-tooltip"),
+        tooltipName: document.getElementById("tooltip-name"),
+        tooltipTeam: document.getElementById("tooltip-team"),
+        tooltipHealth: document.getElementById("tooltip-health"),
+        tooltipAttack: document.getElementById("tooltip-attack"),
+        tooltipMovement: document.getElementById("tooltip-movement"),
+        tooltipRange: document.getElementById("tooltip-range"),
+        tooltipCost: document.getElementById("tooltip-cost"),
+        tooltipDescription: document.getElementById("tooltip-description")
     };
 
     const pieceRegistry = window.NULLFIELD_PIECES || {};
     let dragState = null;
     let suppressNextClick = false;
+    let tooltipOwner = null;
 
     // ---------- Basic helpers ----------
     const isValidTeam = team => team === "WHITE" || team === "BLACK";
@@ -72,7 +63,7 @@
     const inBounds = (row, col) => row >= 0 && row < BOARD_SIZE && col >= 0 && col < BOARD_SIZE;
 
     function setBoardHint(message) {
-        if (elements.boardHint) elements.boardHint.textContent = message;
+        if (elements.boardStatus) elements.boardStatus.textContent = message;
     }
 
     function imageElement(src, alt, className) {
@@ -88,44 +79,98 @@
         return image;
     }
 
-    // ---------- Panels ----------
-    const panels = {
-        white: elements.whitePanel,
-        black: elements.blackPanel,
-        bottom: elements.lowerPanel
-    };
-    const panelToggles = {
-        white: elements.whitePanelToggle,
-        black: elements.blackPanelToggle,
-        bottom: elements.bottomPanelToggle
-    };
-
-    function closeAllPanels() {
-        for (const [name, panel] of Object.entries(panels)) {
-            panel.classList.remove("is-open");
-            panel.setAttribute("aria-hidden", "true");
-            panelToggles[name].setAttribute("aria-expanded", "false");
-        }
+    function isDeploymentSquare(team, row) {
+        if (team === "WHITE") return row >= BOARD_SIZE - DEPLOYMENT_DEPTH;
+        if (team === "BLACK") return row < DEPLOYMENT_DEPTH;
+        return false;
     }
 
-    function openPanel(name) {
-        const panel = panels[name];
-        if (!panel) return;
-        const shouldOpen = !panel.classList.contains("is-open");
-        closeAllPanels();
-        if (shouldOpen) {
-            panel.classList.add("is-open");
-            panel.setAttribute("aria-hidden", "false");
-            panelToggles[name].setAttribute("aria-expanded", "true");
-        }
+    // ---------- Pointer-following unit information ----------
+    function hideUnitTooltip() {
+        elements.tooltip.hidden = true;
+        tooltipOwner = null;
     }
 
-    Object.entries(panelToggles).forEach(([name, button]) => {
-        button.addEventListener("click", () => openPanel(name));
-    });
-    document.querySelectorAll("[data-close-panel]").forEach(button => {
-        button.addEventListener("click", closeAllPanels);
-    });
+    function positionUnitTooltip(clientX, clientY) {
+        if (elements.tooltip.hidden) return;
+        const gap = 14;
+        const rect = elements.tooltip.getBoundingClientRect();
+        let left = clientX + gap;
+        let top = clientY + gap;
+        if (left + rect.width > window.innerWidth - 8) left = clientX - rect.width - gap;
+        if (top + rect.height > window.innerHeight - 8) top = clientY - rect.height - gap;
+        left = Math.max(8, Math.min(left, window.innerWidth - rect.width - 8));
+        top = Math.max(8, Math.min(top, window.innerHeight - rect.height - 8));
+        elements.tooltip.style.left = `${left}px`;
+        elements.tooltip.style.top = `${top}px`;
+    }
+
+    function showUnitTooltip(entity, team, x, y, ownerKey) {
+        if (!entity) return;
+        tooltipOwner = ownerKey;
+        elements.tooltipName.textContent = entity.name || "Unknown unit";
+        elements.tooltipTeam.textContent = `${team || "NEUTRAL"} TEAM`;
+        elements.tooltipTeam.dataset.team = team || "NEUTRAL";
+        elements.tooltipHealth.textContent = entity.health ?? "—";
+        elements.tooltipAttack.textContent = entity.attack ?? "—";
+        elements.tooltipMovement.textContent = entity.movement ?? "—";
+        elements.tooltipRange.textContent = entity.range ?? "—";
+        elements.tooltipCost.textContent = entity.cost ?? "—";
+        elements.tooltipDescription.textContent = entity.description || "No description available.";
+        elements.tooltip.hidden = false;
+        positionUnitTooltip(x, y);
+    }
+
+    function bindBoardHover() {
+        elements.board.addEventListener("pointerover", event => {
+            const square = event.target.closest(".board-square");
+            if (!square) return;
+            const row = Number(square.dataset.row);
+            const col = Number(square.dataset.col);
+            const unit = getUnitAt(row, col);
+            if (!unit) {
+                if (tooltipOwner?.startsWith("board:")) hideUnitTooltip();
+                return;
+            }
+            showUnitTooltip(unit, unit.team, event.clientX, event.clientY, `board:${unit.id}`);
+        });
+
+        elements.board.addEventListener("pointermove", event => {
+            if (!elements.tooltip.hidden && tooltipOwner?.startsWith("board:")) {
+                positionUnitTooltip(event.clientX, event.clientY);
+            }
+        });
+
+        elements.board.addEventListener("pointerout", event => {
+            const fromSquare = event.target.closest(".board-square");
+            if (!fromSquare) return;
+            const toSquare = event.relatedTarget?.closest?.(".board-square");
+            if (toSquare && elements.board.contains(toSquare)) return;
+            if (tooltipOwner?.startsWith("board:")) hideUnitTooltip();
+        });
+
+        for (const list of [elements.whitePieceList, elements.blackPieceList]) {
+            list.addEventListener("pointerover", event => {
+                const button = event.target.closest(".summon-button");
+                if (!button || !list.contains(button)) return;
+                const piece = getPieceById(button.dataset.pieceId);
+                if (!piece) return;
+                showUnitTooltip(piece, button.dataset.team, event.clientX, event.clientY, `summon:${button.dataset.team}:${piece.id}`);
+            });
+            list.addEventListener("pointermove", event => {
+                if (!elements.tooltip.hidden && tooltipOwner?.startsWith("summon:")) {
+                    positionUnitTooltip(event.clientX, event.clientY);
+                }
+            });
+            list.addEventListener("pointerout", event => {
+                const fromButton = event.target.closest(".summon-button");
+                if (!fromButton) return;
+                const toButton = event.relatedTarget?.closest?.(".summon-button");
+                if (toButton && list.contains(toButton)) return;
+                if (tooltipOwner?.startsWith("summon:")) hideUnitTooltip();
+            });
+        }
+    }
 
     // ---------- Board creation and rendering ----------
     function createBoard() {
@@ -207,7 +252,6 @@
                 attacks.push(pos);
             }
         }
-        // Allow attack-only offsets too, when a future piece has a longer attack reach.
         for (const pos of attackSet) {
             const occupant = getUnitAt(pos.row, pos.col);
             if (occupant && occupant.team === enemyOf(unit.team) &&
@@ -223,16 +267,17 @@
         const targets = getLegalTargets(selected);
         const moveKeys = new Set(targets.moves.map(pos => `${pos.row},${pos.col}`));
         const attackKeys = new Set(targets.attacks.map(pos => `${pos.row},${pos.col}`));
-        const isSummoning = Boolean(gameState.pendingSummon);
+        const pending = gameState.pendingSummon;
 
         elements.board.querySelectorAll(".board-square").forEach(square => {
             const row = Number(square.dataset.row);
             const col = Number(square.dataset.col);
             const key = `${row},${col}`;
             const occupied = Boolean(getUnitAt(row, col));
-            square.classList.toggle("summon-target", isSummoning && !occupied);
-            square.classList.toggle("move-target", !isSummoning && moveKeys.has(key));
-            square.classList.toggle("attack-target", !isSummoning && attackKeys.has(key));
+            const validSummonSquare = pending && isDeploymentSquare(pending.team, row);
+            square.classList.toggle("summon-target", Boolean(validSummonSquare && !occupied));
+            square.classList.toggle("move-target", !pending && moveKeys.has(key));
+            square.classList.toggle("attack-target", !pending && attackKeys.has(key));
         });
     }
 
@@ -251,9 +296,6 @@
         elements.board.style.setProperty("--board-zoom", String(gameState.zoom));
         elements.board.style.setProperty("--pan-x", `${gameState.panX}px`);
         elements.board.style.setProperty("--pan-y", `${gameState.panY}px`);
-        elements.zoomLevel.textContent = `${Math.round(gameState.zoom * 100)}%`;
-        elements.zoomOutButton.disabled = gameState.zoom <= ZOOM_MIN + 0.001;
-        elements.zoomInButton.disabled = gameState.zoom >= ZOOM_MAX - 0.001;
     }
 
     function zoomAt(nextZoom, clientX, clientY) {
@@ -267,20 +309,6 @@
         gameState.zoom = bounded;
         applyBoardTransform();
     }
-
-    function zoomByStep(direction) {
-        const rect = elements.boardViewport.getBoundingClientRect();
-        zoomAt(gameState.zoom + direction * 0.1, rect.left + rect.width / 2, rect.top + rect.height / 2);
-    }
-
-    elements.zoomInButton.addEventListener("click", () => zoomByStep(1));
-    elements.zoomOutButton.addEventListener("click", () => zoomByStep(-1));
-    elements.zoomFitButton.addEventListener("click", () => {
-        gameState.zoom = 1;
-        gameState.panX = 0;
-        gameState.panY = 0;
-        applyBoardTransform();
-    });
 
     elements.boardViewport.addEventListener("wheel", event => {
         event.preventDefault();
@@ -373,8 +401,12 @@
 
     function updateTurnUI() {
         elements.currentTurn.textContent = `${gameState.currentTurn} TURN`;
-        elements.summonStatus.textContent = `SUMMON: ${gameState.actions.summonUsed ? "USED" : "AVAILABLE"}`;
-        elements.moveStatus.textContent = `MOVE / ATTACK: ${gameState.actions.moveUsed ? "USED" : "AVAILABLE"}`;
+        elements.turnIndicator.classList.toggle("black-turn", gameState.currentTurn === "BLACK");
+        const actionsLeft = [
+            gameState.actions.summonUsed ? null : "SUMMON",
+            gameState.actions.moveUsed ? null : "MOVE"
+        ].filter(Boolean);
+        elements.turnActions.textContent = actionsLeft.length ? `${actionsLeft.join(" + ")} LEFT` : "TURN COMPLETE";
         renderSummonLists();
     }
 
@@ -384,11 +416,19 @@
         gameState.actions.moveUsed = false;
         gameState.pendingSummon = null;
         gameState.selectedUnitId = null;
-        clearUnitInformation();
+        hideUnitTooltip();
+        renderUnits();
         updateTurnUI();
-        updateBoardHighlights();
-        setBoardHint(`${gameState.currentTurn} turn. Open the ${gameState.currentTurn} panel to summon a unit.`);
+        setBoardHint(`${gameState.currentTurn} turn. Summon a unit or select one to move or attack.`);
         window.dispatchEvent(new CustomEvent("nullfield:turnchange", { detail: { currentTurn: gameState.currentTurn } }));
+    }
+
+    function finishTurnIfReady() {
+        if (gameState.actions.summonUsed && gameState.actions.moveUsed) {
+            endTurn();
+            return true;
+        }
+        return false;
     }
 
     // ---------- Summoning ----------
@@ -417,6 +457,8 @@
             button.type = "button";
             button.className = `summon-button${active ? " selected" : ""}`;
             button.disabled = !canSummon;
+            button.dataset.pieceId = piece.id;
+            button.dataset.team = team;
             button.setAttribute("aria-pressed", String(active));
             const image = imageElement(piece.images?.[team], `${team} ${piece.name}`, "summon-piece-image");
             const info = document.createElement("span");
@@ -424,7 +466,7 @@
             const name = document.createElement("strong");
             name.textContent = piece.name;
             const cost = document.createElement("small");
-            cost.innerHTML = `COST <b>${Number(piece.cost)}</b>`;
+            cost.textContent = `COST ${Number(piece.cost)}`;
             info.append(name, cost);
             const action = document.createElement("span");
             action.className = "summon-action";
@@ -459,10 +501,10 @@
         }
         gameState.selectedUnitId = null;
         gameState.pendingSummon = { pieceId, team };
-        clearUnitInformation();
+        hideUnitTooltip();
         renderSummonLists();
         updateBoardHighlights();
-        setBoardHint(`${team}: ${piece.name} selected. Click any empty square to summon it.`);
+        setBoardHint(`${team}: ${piece.name} selected. Place it within your first 7 rows from your side.`);
         window.dispatchEvent(new CustomEvent("nullfield:summonstart", { detail: { pieceId, team, cost: piece.cost } }));
     }
 
@@ -478,6 +520,10 @@
         }
         if (getUnitAt(row, col)) {
             setBoardHint("That square is occupied. Choose a highlighted empty square.");
+            return false;
+        }
+        if (!isDeploymentSquare(pending.team, row)) {
+            setBoardHint(`${pending.team} units can only be placed within the first 7 rows from their side.`);
             return false;
         }
         const piece = getPieceById(pending.pieceId);
@@ -509,49 +555,19 @@
         gameState.pendingSummon = null;
         gameState.selectedUnitId = unit.id;
         renderUnits();
-        showUnitInformation(unit);
         renderSummonLists();
         setBoardHint(`${unit.team} ${unit.name} summoned at ${unit.coordinate}. You may still move or attack this turn.`);
         window.dispatchEvent(new CustomEvent("nullfield:unitsummoned", { detail: { ...unit } }));
+        finishTurnIfReady();
         return true;
     }
 
-    // ---------- Unit information ----------
-    function clearUnitInformation() {
-        gameState.selectedUnitId = null;
-        elements.unitTeam.textContent = "NO UNIT SELECTED";
-        elements.unitName.textContent = "---";
-        elements.unitHealth.textContent = "---";
-        elements.unitAttack.textContent = "---";
-        elements.unitMovement.textContent = "---";
-        elements.unitRange.textContent = "---";
-        elements.unitCost.textContent = "---";
-        elements.unitDescription.textContent = "Select a unit to view its information.";
-        elements.unitImage.innerHTML = "";
-        elements.board.querySelectorAll(".selected-unit").forEach(square => square.classList.remove("selected-unit"));
-        updateBoardHighlights();
-    }
-
-    function showUnitInformation(unit) {
-        if (!unit) return;
-        elements.unitTeam.textContent = `${unit.team} TEAM`;
-        elements.unitName.textContent = unit.name ?? "---";
-        elements.unitHealth.textContent = unit.health ?? "---";
-        elements.unitAttack.textContent = unit.attack ?? "---";
-        elements.unitMovement.textContent = unit.movement ?? "---";
-        elements.unitRange.textContent = unit.range ?? "---";
-        elements.unitCost.textContent = unit.cost ?? "---";
-        elements.unitDescription.textContent = unit.description ?? "No description available.";
-        elements.unitImage.innerHTML = "";
-        if (unit.image) elements.unitImage.appendChild(imageElement(unit.image, `${unit.team} ${unit.name}`, "unit-info-image"));
-    }
-
+    // ---------- Unit selection, movement and attacks ----------
     function selectUnit(unit) {
         gameState.pendingSummon = null;
         gameState.selectedUnitId = unit.id;
         renderSummonLists();
         renderUnits();
-        showUnitInformation(unit);
         if (unit.team === gameState.currentTurn && canUseAction("move", unit.team)) {
             const targets = getLegalTargets(unit);
             setBoardHint(`${unit.team} ${unit.name} selected at ${unit.coordinate}. Green = move, red = attack.`);
@@ -565,7 +581,6 @@
         }
     }
 
-    // ---------- Movement and attacks ----------
     function containsPosition(list, row, col) {
         return list.some(pos => pos.row === row && pos.col === col);
     }
@@ -582,9 +597,9 @@
             unit.col = col;
             unit.coordinate = getCoordinate(row, col);
             renderUnits();
-            showUnitInformation(unit);
             setBoardHint(`${unit.team} ${unit.name} moved from ${from} to ${unit.coordinate}.`);
             window.dispatchEvent(new CustomEvent("nullfield:unitmoved", { detail: { unit: { ...unit }, from, to: unit.coordinate } }));
+            finishTurnIfReady();
             return true;
         }
 
@@ -595,11 +610,11 @@
             const wasDestroyed = target.health <= 0;
             if (wasDestroyed) gameState.units = gameState.units.filter(candidate => candidate.id !== target.id);
             renderUnits();
-            showUnitInformation(unit);
             setBoardHint(`${unit.team} ${unit.name} attacked ${target.team} ${target.name} at ${target.coordinate} for ${damage} damage${wasDestroyed ? " — unit destroyed" : ` — ${target.health} HP left`}.`);
             window.dispatchEvent(new CustomEvent("nullfield:unitattacked", {
                 detail: { attacker: { ...unit }, target: { ...target }, damage, destroyed: wasDestroyed }
             }));
+            finishTurnIfReady();
             return true;
         }
         return false;
@@ -639,8 +654,7 @@
         } else if (selected) {
             gameState.selectedUnitId = null;
             renderUnits();
-            clearUnitInformation();
-            setBoardHint(`${coordinate} is empty. Select another unit or open a team panel.`);
+            setBoardHint(`${coordinate} is empty. Select another unit or summon from a side panel.`);
         } else {
             setBoardHint(`${coordinate} is empty.`);
         }
@@ -663,16 +677,14 @@
         gameState.zoom = 1;
         gameState.panX = 0;
         gameState.panY = 0;
+        hideUnitTooltip();
         createBoard();
         updateCoins();
         updateTurnUI();
-        clearUnitInformation();
-        closeAllPanels();
         setBoardHint("Game restarted. Both teams start with 5 coins.");
         window.dispatchEvent(new CustomEvent("nullfield:reset"));
     }
 
-    elements.endTurnButton.addEventListener("click", endTurn);
     elements.restartButton.addEventListener("click", resetGame);
 
     window.NULLFIELD = {
@@ -693,18 +705,16 @@
         useAction,
         endTurn,
         beginSummon,
-        showUnitInformation,
-        clearUnitInformation,
         getPiece: getPieceById
     };
 
     // ---------- Initialize ----------
     function initializeGame() {
+        bindBoardHover();
         createBoard();
         updateCoins();
         updateTurnUI();
-        clearUnitInformation();
-        setBoardHint("Open WHITE or BLACK to summon. Select a unit to see green move and red attack squares.");
+        setBoardHint("White deploys in the bottom 7 rows; Black deploys in the top 7 rows.");
         console.log("NULLFIELD initialized.");
     }
 
