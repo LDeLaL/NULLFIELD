@@ -1,0 +1,53 @@
+/* =========================================
+   NULLFIELD - KILIKAL
+   Piece image styling and KILLUST effect
+   ========================================= */
+
+.kilikal-piece-image,
+.board-piece-image,
+.summon-piece-image {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-drag: none;
+}
+
+.board-piece-image {
+    width: 84%;
+    height: 84%;
+    position: relative;
+    z-index: 2;
+    filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.28));
+}
+
+.summon-piece-image {
+    width: 42px;
+    height: 42px;
+    flex: 0 0 42px;
+}
+
+/* KILLUST remains visibly charged until the active team's turn ends. */
+.board-square.killust-armed::before {
+    content: "";
+    position: absolute;
+    z-index: 1;
+    inset: 5%;
+    border: 2px solid rgba(255, 76, 99, .98);
+    border-radius: 50%;
+    pointer-events: none;
+    box-shadow:
+        0 0 8px rgba(255, 54, 82, .92),
+        inset 0 0 10px rgba(255, 54, 82, .38);
+    animation: killust-aura-pulse 1.05s ease-in-out infinite;
+}
+
+@keyframes killust-aura-pulse {
+    0%, 100% { opacity: .68; transform: scale(.93); }
+    50% { opacity: 1; transform: scale(1.05); }
+}
+
+.image-missing { opacity: .25; }
+.unit-info-image { width: 100%; height: 100%; padding: 4px; object-fit: contain; }
