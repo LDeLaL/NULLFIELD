@@ -16,6 +16,7 @@
         currentTurn: "WHITE",
         phase: "SETUP", // SETUP -> PLAY -> GAME_OVER
         gameOver: null,
+        cheatEnabled: false,
         coins: { WHITE: INITIAL_COINS, BLACK: INITIAL_COINS },
         actions: { summonCount: 0, moveCount: 0, totalCount: 0 },
         units: [],
@@ -40,6 +41,10 @@
         whitePieceList: document.getElementById("white-piece-list"),
         blackPieceList: document.getElementById("black-piece-list"),
         restartButton: document.getElementById("restart-button"),
+        cheatToggleButton: document.getElementById("cheat-toggle-button"),
+        cheatControls: document.getElementById("cheat-controls"),
+        cheatTurnSelect: document.getElementById("cheat-turn-select"),
+        cheatFinishSetup: document.getElementById("cheat-finish-setup"),
         infoPanel: document.getElementById("unit-info-panel"),
         infoImage: document.getElementById("info-image"),
         infoName: document.getElementById("info-name"),
@@ -93,6 +98,8 @@
     }
 
     function isDeploymentSquare(team, row) {
+        // Cheat mode expands the initial deployment zone to the entire board.
+        if (gameState.cheatEnabled && gameState.phase === "SETUP") return true;
         if (team === "WHITE") return row >= BOARD_SIZE - DEPLOYMENT_DEPTH;
         if (team === "BLACK") return row < DEPLOYMENT_DEPTH;
         return false;
@@ -746,10 +753,33 @@
 
     // ---------- Coins and turn actions ----------
     function updateCoins() {
-        elements.whiteCoins.textContent = gameState.coins.WHITE.toLocaleString();
-        elements.blackCoins.textContent = gameState.coins.BLACK.toLocaleString();
+        elements.whiteCoins.textContent = gameState.cheatEnabled ? "∞" : gameState.coins.WHITE.toLocaleString();
+        elements.blackCoins.textContent = gameState.cheatEnabled ? "∞" : gameState.coins.BLACK.toLocaleString();
+        elements.whiteCoins.closest(".coin-display")?.classList.toggle("coins-infinite", gameState.cheatEnabled);
+        elements.blackCoins.closest(".coin-display")?.classList.toggle("coins-infinite", gameState.cheatEnabled);
         renderSummonLists();
         refreshUnitInfo();
+    }
+
+    function updateCheatUI() {
+        if (elements.cheatToggleButton) {
+            elements.cheatToggleButton.classList.toggle("cheat-active", gameState.cheatEnabled);
+            elements.cheatToggleButton.setAttribute("aria-pressed", String(gameState.cheatEnabled));
+            elements.cheatToggleButton.setAttribute(
+                "aria-label",
+                gameState.cheatEnabled ? "Disable cheat mode" : "Enable cheat mode"
+            );
+            elements.cheatToggleButton.title = gameState.cheatEnabled ? "Disable cheat mode" : "Enable cheat mode";
+        }
+        if (elements.cheatControls) elements.cheatControls.hidden = !gameState.cheatEnabled;
+        if (elements.cheatTurnSelect) {
+            elements.cheatTurnSelect.value = gameState.currentTurn;
+            elements.cheatTurnSelect.disabled = gameState.phase === "GAME_OVER";
+        }
+        if (elements.cheatFinishSetup) {
+            elements.cheatFinishSetup.hidden = !gameState.cheatEnabled || gameState.phase !== "SETUP";
+            elements.cheatFinishSetup.disabled = gameState.phase !== "SETUP";
+        }
     }
 
     function animateCoinChange(team) {
@@ -764,6 +794,8 @@
 
     function addCoins(team, amount) {
         if (!isValidTeam(team) || !Number.isSafeInteger(amount) || amount <= 0) return false;
+        // In cheat mode coin rewards are intentionally ignored; the displayed balance stays infinite.
+        if (gameState.cheatEnabled) return true;
         if (!Number.isSafeInteger(gameState.coins[team] + amount)) return false;
         gameState.coins[team] += amount;
         updateCoins();
@@ -773,6 +805,7 @@
 
     function spendCoins(team, amount) {
         if (!isValidTeam(team) || !Number.isSafeInteger(amount) || amount <= 0) return false;
+        if (gameState.cheatEnabled) return true;
         if (gameState.coins[team] < amount) return false;
         gameState.coins[team] -= amount;
         updateCoins();
@@ -781,6 +814,7 @@
     }
 
     function hasAffordablePiece(team) {
+        if (gameState.cheatEnabled) return true;
         return Object.values(pieceRegistry).some(piece => {
             const cost = Number(piece.cost);
             return Number.isFinite(cost) && cost > 0 && gameState.coins[team] >= cost;
@@ -791,6 +825,7 @@
         if (gameState.phase === "GAME_OVER" || team !== gameState.currentTurn) return false;
         if (action !== "summon" && action !== "move") return false;
         if (gameState.phase === "SETUP") return action === "summon" && hasAffordablePiece(team);
+        if (gameState.phase === "PLAY" && gameState.cheatEnabled) return true;
         return gameState.phase === "PLAY" && gameState.actions.totalCount < MAX_ACTIONS_PER_TURN;
     }
 
@@ -818,15 +853,20 @@
             elements.turnActions.textContent = "GAME OVER";
         } else if (gameState.phase === "SETUP") {
             elements.currentTurn.textContent = `${gameState.currentTurn} DEPLOYMENT`;
-            elements.turnActions.textContent = "INITIAL SETUP · SPEND YOUR COINS";
+            elements.turnActions.textContent = gameState.cheatEnabled
+                ? "CHEAT MODE · PLACE ANYWHERE"
+                : "INITIAL SETUP · SPEND YOUR COINS";
         } else {
             elements.currentTurn.textContent = `${gameState.currentTurn} TURN`;
-            elements.turnActions.textContent = `ACTIONS ${gameState.actions.totalCount}/${MAX_ACTIONS_PER_TURN} · SUMMON ${gameState.actions.summonCount} · MOVE ${gameState.actions.moveCount}`;
+            elements.turnActions.textContent = gameState.cheatEnabled
+                ? "CHEAT MODE · UNLIMITED ACTIONS"
+                : `ACTIONS ${gameState.actions.totalCount}/${MAX_ACTIONS_PER_TURN} · SUMMON ${gameState.actions.summonCount} · MOVE ${gameState.actions.moveCount}`;
         }
         elements.turnIndicator.classList.toggle("black-turn", gameState.currentTurn === "BLACK");
         elements.turnIndicator.classList.toggle("game-over", gameState.phase === "GAME_OVER");
         renderSummonLists();
         refreshUnitInfo();
+        updateCheatUI();
     }
 
     function advanceDeploymentIfExhausted() {
@@ -863,7 +903,7 @@
     }
 
     function checkGameOver() {
-        if (gameState.phase !== "PLAY") return false;
+        if (gameState.phase !== "PLAY" || gameState.cheatEnabled) return false;
         const whiteCount = gameState.units.filter(unit => unit.team === "WHITE").length;
         const blackCount = gameState.units.filter(unit => unit.team === "BLACK").length;
         if (whiteCount > 0 && blackCount > 0) return false;
@@ -890,7 +930,7 @@
     }
 
     function endTurn() {
-        if (gameState.phase !== "PLAY" || gameState.gameOver) return false;
+        if (gameState.phase !== "PLAY" || gameState.gameOver || gameState.cheatEnabled) return false;
         const completedTeam = gameState.currentTurn;
         let killustExpired = false;
         for (const unit of gameState.units) {
@@ -922,6 +962,7 @@
     }
 
     function finishTurnIfReady() {
+        if (gameState.cheatEnabled) return false;
         if (gameState.phase === "PLAY" && gameState.actions.totalCount >= MAX_ACTIONS_PER_TURN) {
             endTurn();
             return true;
@@ -949,7 +990,7 @@
 
         for (const piece of pieces) {
             const active = gameState.pendingSummon?.pieceId === piece.id && gameState.pendingSummon?.team === team;
-            const affordable = gameState.coins[team] >= piece.cost;
+            const affordable = gameState.cheatEnabled || gameState.coins[team] >= piece.cost;
             const canSummon = team === gameState.currentTurn && canUseAction("summon", team) && affordable;
             const button = document.createElement("button");
             button.type = "button";
@@ -989,7 +1030,7 @@
                 : `You have used all ${MAX_ACTIONS_PER_TURN} actions this turn.`);
             return;
         }
-        if (gameState.coins[team] < piece.cost) {
+        if (!gameState.cheatEnabled && gameState.coins[team] < piece.cost) {
             setBoardHint(`Not enough coins to summon ${piece.name}.`);
             return;
         }
@@ -1004,7 +1045,9 @@
         gameState.pendingSummon = { pieceId, team };
         renderSummonLists();
         updateBoardHighlights();
-        setBoardHint(`${team}: ${piece.name} selected. Place it within your first 7 rows from your side.`);
+        setBoardHint(gameState.cheatEnabled && gameState.phase === "SETUP"
+            ? `${team}: ${piece.name} selected. Cheat mode allows placement anywhere on the board.`
+            : `${team}: ${piece.name} selected. Place it within your first 7 rows from your side.`);
         window.dispatchEvent(new CustomEvent("nullfield:summonstart", { detail: { pieceId, team, cost: piece.cost } }));
     }
 
@@ -1028,10 +1071,10 @@
             return false;
         }
         const piece = getPieceById(pending.pieceId);
-        if (!piece || gameState.coins[pending.team] < piece.cost) return false;
+        if (!piece || (!gameState.cheatEnabled && gameState.coins[pending.team] < piece.cost)) return false;
         if (!spendCoins(pending.team, piece.cost)) return false;
         if (!useAction("summon", pending.team)) {
-            gameState.coins[pending.team] += piece.cost;
+            if (!gameState.cheatEnabled) gameState.coins[pending.team] += piece.cost;
             updateCoins();
             return false;
         }
@@ -1059,7 +1102,7 @@
         showUnitInfo(unit);
         renderSummonLists();
         setBoardHint(isInitialDeployment
-            ? `${unit.team} ${unit.name} deployed at ${unit.coordinate}. Keep placing units while you have enough coins.`
+            ? `${unit.team} ${unit.name} deployed at ${unit.coordinate}. ${gameState.cheatEnabled ? "Cheat mode: place as many units as you like anywhere on the board." : "Keep placing units while you have enough coins."}`
             : `${unit.team} ${unit.name} summoned at ${unit.coordinate}. Actions ${gameState.actions.totalCount}/${MAX_ACTIONS_PER_TURN}.`);
         window.dispatchEvent(new CustomEvent("nullfield:unitsummoned", { detail: { ...unit } }));
         if (isInitialDeployment) advanceDeploymentIfExhausted();
@@ -1320,6 +1363,85 @@
         showTacticalPopup(unit, square);
     });
 
+    // ---------- Cheat mode controls ----------
+    function clearTurnSelection() {
+        gameState.pendingSummon = null;
+        gameState.selectedUnitId = null;
+        clearUnitInfo();
+        hideTacticalPopup();
+        elements.board.querySelectorAll(".selected-unit").forEach(square => square.classList.remove("selected-unit"));
+    }
+
+    function finishInitialSetup() {
+        if (!gameState.cheatEnabled || gameState.phase !== "SETUP") return false;
+        clearTurnSelection();
+        gameState.phase = "PLAY";
+        gameState.actions.summonCount = 0;
+        gameState.actions.moveCount = 0;
+        gameState.actions.totalCount = 0;
+        updateBoardHighlights();
+        updateTurnUI();
+        setBoardHint(`Initial setup completed manually. ${gameState.currentTurn} turn begins. Cheat mode allows unlimited actions and manual turn selection.`);
+        window.dispatchEvent(new CustomEvent("nullfield:deploymentchange", {
+            detail: { completedTeam: null, phase: gameState.phase, currentTurn: gameState.currentTurn, manual: true }
+        }));
+        checkGameOver();
+        return true;
+    }
+
+    function setCheatTurn(team) {
+        if (!gameState.cheatEnabled || !isValidTeam(team) || gameState.phase === "GAME_OVER") return false;
+        if (team === gameState.currentTurn) return true;
+        const completedTeam = gameState.currentTurn;
+        let killustExpired = false;
+        for (const unit of gameState.units) {
+            if (unit.team === completedTeam && unit.killustActive) {
+                unit.killustActive = false;
+                killustExpired = true;
+            }
+        }
+        gameState.currentTurn = team;
+        gameState.actions.summonCount = 0;
+        gameState.actions.moveCount = 0;
+        gameState.actions.totalCount = 0;
+        clearTurnSelection();
+        if (killustExpired) renderUnits();
+        else updateBoardHighlights();
+        updateTurnUI();
+        setBoardHint(`Cheat mode: ${team} is now the active ${gameState.phase === "SETUP" ? "deployment" : "turn"}. Select either team whenever you want.`);
+        window.dispatchEvent(new CustomEvent("nullfield:turnchange", {
+            detail: { currentTurn: team, previousTurn: completedTeam, incomeTeam: null, income: 0, manual: true }
+        }));
+        return true;
+    }
+
+    function toggleCheatMode() {
+        if (gameState.phase === "GAME_OVER") {
+            setBoardHint("The game is over. Restart to begin another game before changing cheat mode.");
+            return false;
+        }
+        gameState.cheatEnabled = !gameState.cheatEnabled;
+        clearTurnSelection();
+        gameState.actions.summonCount = 0;
+        gameState.actions.moveCount = 0;
+        gameState.actions.totalCount = 0;
+        updateCoins();
+        updateBoardHighlights();
+        updateTurnUI();
+        if (gameState.cheatEnabled) {
+            setBoardHint("CHEAT MODE ON: both teams have infinite coins, unlimited actions, manual turn selection, and full-board initial deployment. Use FINISH SETUP when ready.");
+        } else {
+            setBoardHint("CHEAT MODE OFF: normal coin, deployment, and turn rules are restored.");
+            if (gameState.phase === "SETUP") advanceDeploymentIfExhausted();
+            if (gameState.phase === "PLAY") checkGameOver();
+        }
+        return true;
+    }
+
+    elements.cheatToggleButton?.addEventListener("click", toggleCheatMode);
+    elements.cheatTurnSelect?.addEventListener("change", event => setCheatTurn(event.target.value));
+    elements.cheatFinishSetup?.addEventListener("click", finishInitialSetup);
+
     // ---------- Restart and public API ----------
     function resetGame() {
         if (!window.confirm("Are you sure you want to restart the game?")) return;
@@ -1343,7 +1465,9 @@
         createBoard();
         updateCoins();
         updateTurnUI();
-        setBoardHint(`WHITE initial deployment. Place as many units as your starting coins can afford. BLACK deploys after WHITE has no affordable units.`);
+        setBoardHint(gameState.cheatEnabled
+            ? "CHEAT MODE ON: choose either team's deployment and place units anywhere. Select FINISH SETUP when ready."
+            : "WHITE initial deployment. Place as many units as your starting coins can afford. BLACK deploys after WHITE has no affordable units.");
         window.dispatchEvent(new CustomEvent("nullfield:reset"));
     }
 
@@ -1355,6 +1479,7 @@
                 currentTurn: gameState.currentTurn,
                 phase: gameState.phase,
                 gameOver: gameState.gameOver ? { ...gameState.gameOver } : null,
+                cheatEnabled: gameState.cheatEnabled,
                 coins: { ...gameState.coins },
                 actions: { ...gameState.actions },
                 units: gameState.units.map(unit => ({ ...unit })),
@@ -1369,6 +1494,9 @@
         useAction,
         endTurn,
         beginSummon,
+        toggleCheatMode,
+        setCheatTurn,
+        finishInitialSetup,
         getPiece: getPieceById
     };
 
@@ -1377,7 +1505,10 @@
         createBoard();
         updateCoins();
         updateTurnUI();
-        setBoardHint(`WHITE initial deployment: place as many units as your coins can afford in the bottom 7 rows. BLACK deploys in the top 7 rows after WHITE is done.`);
+        setBoardHint(gameState.cheatEnabled
+            ? "CHEAT MODE ON: choose either team's deployment and place units anywhere. Select FINISH SETUP when ready."
+            : "WHITE initial deployment: place as many units as your coins can afford in the bottom 7 rows. BLACK deploys in the top 7 rows after WHITE is done.");
+        updateCheatUI();
         advanceDeploymentIfExhausted();
         console.log("NULLFIELD initialized.");
     }
