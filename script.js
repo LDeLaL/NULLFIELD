@@ -145,9 +145,44 @@
         return { text, disabled: !canActivate || !hasCoins, armed: false, status };
     }
 
-    function applyHardcoreButtonState(button, entity) {
+    function getKillustButtonState(entity) {
+        if (entity.isPreview) {
+            return { text: "AVAILABLE AFTER SUMMON", disabled: true, armed: false, status: "Deploy Kilikal before activating KILLUST." };
+        }
+        if (entity.killustActive) {
+            return { text: "KILLUST ACTIVE · THIS TURN", disabled: true, armed: true, status: "KILLUST is active. Movement and attack range are extended to two squares until this turn ends." };
+        }
+
+        const canActivate = gameState.phase === "PLAY" &&
+            entity.team === gameState.currentTurn &&
+            canUseAction("move", entity.team);
+        const hasCoins = gameState.coins[entity.team] >= 3;
+        const text = !hasCoins
+            ? "NEED 3 COINS"
+            : canActivate
+                ? "ACTIVATE KILLUST · 3 COINS"
+                : "YOUR TURN ONLY";
+        const status = !hasCoins
+            ? "You need 3 coins to activate KILLUST."
+            : canActivate
+                ? "Costs 3 coins. Does not consume a turn action. Active until your current turn ends."
+                : `Available during ${entity.team}'s turn when a move action is available.`;
+        return { text, disabled: !canActivate || !hasCoins, armed: false, status };
+    }
+
+    function hasTacticalAbility(entity) {
+        return entity?.pieceId === "raes" || entity?.pieceId === "kilikal";
+    }
+
+    function getTacticalAbilityState(entity) {
+        return entity.pieceId === "kilikal"
+            ? getKillustButtonState(entity)
+            : getHardcoreButtonState(entity);
+    }
+
+    function applyTacticalAbilityButtonState(button, entity) {
         if (!button || !entity) return;
-        const state = getHardcoreButtonState(entity);
+        const state = getTacticalAbilityState(entity);
         button.dataset.unitId = entity.isPreview ? "" : String(entity.id);
         button.textContent = state.text;
         button.disabled = state.disabled;
@@ -155,15 +190,15 @@
     }
 
     function updateInfoAbilityButton(entity) {
-        const isRaes = entity?.pieceId === "raes";
+        const hasAbility = hasTacticalAbility(entity);
         const actions = elements.infoAbilityButton.closest(".unit-info-actions");
-        elements.infoAbilityButton.hidden = !isRaes;
-        actions.hidden = !isRaes;
-        if (isRaes) applyHardcoreButtonState(elements.infoAbilityButton, entity);
+        elements.infoAbilityButton.hidden = !hasAbility;
+        actions.hidden = !hasAbility;
+        if (hasAbility) applyTacticalAbilityButtonState(elements.infoAbilityButton, entity);
 
-        if (tacticalPopupUnitId === entity?.id && isRaes) {
+        if (tacticalPopupUnitId === entity?.id && hasAbility) {
             updateTacticalPopupContent(entity);
-        } else if (tacticalPopupUnitId !== null && (!entity || tacticalPopupUnitId !== entity.id)) {
+        } else if (tacticalPopupUnitId !== null && (!entity || tacticalPopupUnitId !== entity.id || !hasAbility)) {
             hideTacticalPopup();
         }
     }
@@ -260,13 +295,56 @@
         return true;
     }
 
+    function activateKillust(unitId) {
+        const unit = gameState.units.find(candidate => candidate.id === unitId);
+        if (!unit || unit.pieceId !== "kilikal" || unit.killustActive) return false;
+
+        if (gameState.phase !== "PLAY" || unit.team !== gameState.currentTurn || !canUseAction("move", unit.team)) {
+            setBoardHint("KILLUST can only be activated for your Kilikal during your turn when a move action is available.");
+            showUnitInfo(unit);
+            updateTacticalPopupContent(unit);
+            return false;
+        }
+        if (gameState.coins[unit.team] < 3 || !spendCoins(unit.team, 3)) {
+            setBoardHint("KILLUST requires 3 coins.");
+            showUnitInfo(unit);
+            updateTacticalPopupContent(unit);
+            return false;
+        }
+
+        unit.killustActive = true;
+        gameState.selectedUnitId = unit.id;
+        renderUnits({ type: "killust", unitId: unit.id });
+        showUnitInfo(unit);
+        updateTacticalPopupContent(unit);
+        setBoardHint(`${unit.team} Kilikal activated KILLUST. Its movement and attack range are now two orthogonal squares until the end of this turn.`);
+        window.dispatchEvent(new CustomEvent("nullfield:abilityactivated", {
+            detail: { unit: { ...unit }, ability: "KILLUST", coinCost: 3, duration: "current-turn" }
+        }));
+        return true;
+    }
+
+    function activateTacticalAbility(unitId) {
+        const unit = gameState.units.find(candidate => candidate.id === unitId);
+        if (!unit) return false;
+        if (unit.pieceId === "kilikal") return activateKillust(unitId);
+        if (unit.pieceId === "raes") return activateHardcore(unitId);
+        return false;
+    }
+
     function updateTacticalPopupContent(unit) {
-        if (!unit || unit.pieceId !== "raes") return;
-        const state = getHardcoreButtonState(unit);
-        elements.tacticalPopupTitle.textContent = `${unit.team} RAES · HARDCORE`;
-        elements.tacticalPopupDescription.textContent = "Arms the next successful move or capture. On landing, deals 1 damage to every enemy unit in the surrounding 8 squares.";
+        if (!hasTacticalAbility(unit)) return;
+
+        const state = getTacticalAbilityState(unit);
+        if (unit.pieceId === "kilikal") {
+            elements.tacticalPopupTitle.textContent = `${unit.team} KILIKAL · KILLUST`;
+            elements.tacticalPopupDescription.textContent = "Spend 3 coins to extend Kilikal's movement and attack range to two squares in the four orthogonal directions. The effect lasts until the end of this turn.";
+        } else {
+            elements.tacticalPopupTitle.textContent = `${unit.team} RAES · HARDCORE`;
+            elements.tacticalPopupDescription.textContent = "Arms the next successful move or capture. On landing, deals 1 damage to every enemy unit in the surrounding 8 squares.";
+        }
         elements.tacticalPopupStatus.textContent = state.status;
-        applyHardcoreButtonState(elements.tacticalPopupButton, unit);
+        applyTacticalAbilityButtonState(elements.tacticalPopupButton, unit);
     }
 
     function hideTacticalPopup() {
@@ -276,7 +354,7 @@
     }
 
     function showTacticalPopup(unit, square) {
-        if (!unit || unit.pieceId !== "raes" || !elements.tacticalPopup) {
+        if (!hasTacticalAbility(unit) || !elements.tacticalPopup) {
             hideTacticalPopup();
             return;
         }
@@ -311,13 +389,13 @@
     elements.infoAbilityButton?.addEventListener("click", event => {
         event.preventDefault();
         event.stopPropagation();
-        activateHardcore(Number(elements.infoAbilityButton.dataset.unitId));
+        activateTacticalAbility(Number(elements.infoAbilityButton.dataset.unitId));
     });
 
     elements.tacticalPopupButton?.addEventListener("click", event => {
         event.preventDefault();
         event.stopPropagation();
-        activateHardcore(Number(elements.tacticalPopupButton.dataset.unitId));
+        activateTacticalAbility(Number(elements.tacticalPopupButton.dataset.unitId));
     });
 
     elements.tacticalPopupClose?.addEventListener("click", event => {
@@ -368,7 +446,7 @@
     function renderUnits(animation = null) {
         elements.board.querySelectorAll(".board-piece-image").forEach(image => image.remove());
         elements.board.querySelectorAll(".board-square").forEach(square => {
-            square.classList.remove("occupied", "selected-unit", "hardcore-armed");
+            square.classList.remove("occupied", "selected-unit", "hardcore-armed", "killust-armed");
             square.setAttribute("aria-label", `${square.dataset.coordinate}, empty square`);
         });
 
@@ -383,6 +461,7 @@
             square.setAttribute("aria-label", `${unit.coordinate}, ${unit.team} ${unit.name}`);
             if (unit.id === gameState.selectedUnitId) square.classList.add("selected-unit");
             if (unit.pieceId === "raes" && unit.hardcoreArmed) square.classList.add("hardcore-armed");
+            if (unit.pieceId === "kilikal" && unit.killustActive) square.classList.add("killust-armed");
 
             if (animation?.unitId === unit.id) {
                 if (animation.type === "summon") {
@@ -395,6 +474,13 @@
                         { transform: "scale(.96)", filter: "brightness(1.45) drop-shadow(0 0 9px rgba(188,126,255,.85))", offset: .72 },
                         { transform: "scale(1)", filter: "brightness(1) drop-shadow(0 1px 1px rgba(0,0,0,.28))" }
                     ], { duration: 680, easing: "cubic-bezier(.18,.82,.25,1)" });
+                } else if (animation.type === "killust" && typeof image.animate === "function") {
+                    image.animate([
+                        { transform: "scale(.76)", filter: "brightness(1) drop-shadow(0 0 0 rgba(255,55,82,0))", offset: 0 },
+                        { transform: "scale(1.22)", filter: "brightness(2) drop-shadow(0 0 18px rgba(255,45,76,.98))", offset: .34 },
+                        { transform: "scale(.96)", filter: "brightness(1.55) drop-shadow(0 0 12px rgba(255,55,82,.82))", offset: .68 },
+                        { transform: "scale(1)", filter: "brightness(1) drop-shadow(0 1px 1px rgba(0,0,0,.28))" }
+                    ], { duration: 650, easing: "cubic-bezier(.18,.82,.25,1)" });
                 } else if (animation.type === "move" && typeof image.animate === "function") {
                     const fromSquare = elements.board.querySelector(
                         `.board-square[data-row="${animation.fromRow}"][data-col="${animation.fromCol}"]`
@@ -489,7 +575,7 @@
         const piece = getPieceById(unit.pieceId);
         const method = targetType === "attack" ? piece?.getAttackTargets : piece?.getMoveTargets;
         if (typeof method === "function") {
-            return method.call(piece, unit.row, unit.col, getUnitAt)
+            return method.call(piece, unit.row, unit.col, getUnitAt, unit)
                 .filter(pos => inBounds(pos.row, pos.col));
         }
         const offsets = targetType === "attack"
@@ -806,6 +892,13 @@
     function endTurn() {
         if (gameState.phase !== "PLAY" || gameState.gameOver) return false;
         const completedTeam = gameState.currentTurn;
+        let killustExpired = false;
+        for (const unit of gameState.units) {
+            if (unit.team === completedTeam && unit.killustActive) {
+                unit.killustActive = false;
+                killustExpired = true;
+            }
+        }
         // Turn income is granted to the team whose turn has just finished.
         gameState.coins[completedTeam] += 1;
         updateCoins();
@@ -820,9 +913,10 @@
         clearUnitInfo();
         hideTacticalPopup();
         elements.board.querySelectorAll(".selected-unit").forEach(square => square.classList.remove("selected-unit"));
-        updateBoardHighlights();
+        if (killustExpired) renderUnits();
+        else updateBoardHighlights();
         updateTurnUI();
-        setBoardHint(`${gameState.currentTurn} turn. Summon or move/attack. ${completedTeam} received +1 coin for completing its turn.`);
+        setBoardHint(`${gameState.currentTurn} turn. Summon or move/attack. ${completedTeam} received +1 coin for completing its turn.${killustExpired ? " KILLUST has expired." : ""}`);
         window.dispatchEvent(new CustomEvent("nullfield:turnchange", { detail: { currentTurn: gameState.currentTurn, incomeTeam: completedTeam, income: 1 } }));
         return true;
     }
