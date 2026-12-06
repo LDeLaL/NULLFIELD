@@ -48,7 +48,8 @@
         tooltipMovement: document.getElementById("tooltip-movement"),
         tooltipRange: document.getElementById("tooltip-range"),
         tooltipCost: document.getElementById("tooltip-cost"),
-        tooltipDescription: document.getElementById("tooltip-description")
+        tooltipDescription: document.getElementById("tooltip-description"),
+        tooltipAbilityButton: document.getElementById("tooltip-ability-button")
     };
 
     const pieceRegistry = window.NULLFIELD_PIECES || {};
@@ -116,6 +117,35 @@
         elements.tooltip.style.top = `${top}px`;
     }
 
+    function updateTooltipAbilityButton(entity, ownerKey) {
+        const button = elements.tooltipAbilityButton;
+        if (!button) return;
+
+        const isBoardRaes = ownerKey?.startsWith("board:") && entity?.pieceId === "raes";
+        button.hidden = !isBoardRaes;
+        if (!isBoardRaes) return;
+
+        button.dataset.unitId = String(entity.id);
+        button.classList.toggle("is-armed", Boolean(entity.hardcoreArmed));
+
+        if (entity.hardcoreArmed) {
+            button.textContent = "HARDCORE ARMED · NEXT MOVE";
+            button.disabled = true;
+            return;
+        }
+
+        const canActivate = gameState.phase === "PLAY" &&
+            entity.team === gameState.currentTurn &&
+            canUseAction("move", entity.team);
+        const hasCoins = gameState.coins[entity.team] >= 2;
+        button.disabled = !canActivate || !hasCoins;
+        button.textContent = !hasCoins
+            ? "HARDCORE · NEED 2 COINS"
+            : canActivate
+                ? "ACTIVATE HARDCORE · 2 COINS"
+                : "HARDCORE · YOUR TURN ONLY";
+    }
+
     function showUnitTooltip(entity, team, x, y, ownerKey) {
         if (!entity) return;
         tooltipOwner = ownerKey;
@@ -128,6 +158,7 @@
         elements.tooltipRange.textContent = entity.range ?? "—";
         elements.tooltipCost.textContent = entity.cost ?? "—";
         elements.tooltipDescription.textContent = entity.description || "No description available.";
+        updateTooltipAbilityButton(entity, ownerKey);
         if (tooltipHideTimer) {
             window.clearTimeout(tooltipHideTimer);
             tooltipHideTimer = null;
@@ -154,7 +185,9 @@
         });
 
         elements.board.addEventListener("pointermove", event => {
-            if (!elements.tooltip.hidden && tooltipOwner?.startsWith("board:")) {
+            // Freeze Raes' tooltip so the pointer can move onto its interactive ability button.
+            const hasInteractiveAbility = elements.tooltipAbilityButton && !elements.tooltipAbilityButton.hidden;
+            if (!elements.tooltip.hidden && tooltipOwner?.startsWith("board:") && !hasInteractiveAbility) {
                 positionUnitTooltip(event.clientX, event.clientY);
             }
         });
@@ -164,6 +197,7 @@
             if (!fromSquare) return;
             const toSquare = event.relatedTarget?.closest?.(".board-square");
             if (toSquare && elements.board.contains(toSquare)) return;
+            if (elements.tooltip.contains(event.relatedTarget)) return;
             if (tooltipOwner?.startsWith("board:")) hideUnitTooltip();
         });
 
@@ -185,10 +219,47 @@
                 if (!fromButton) return;
                 const toButton = event.relatedTarget?.closest?.(".summon-button");
                 if (toButton && list.contains(toButton)) return;
+                if (elements.tooltip.contains(event.relatedTarget)) return;
                 if (tooltipOwner?.startsWith("summon:")) hideUnitTooltip();
             });
         }
     }
+
+    elements.tooltip.addEventListener("pointerout", event => {
+        if (elements.tooltip.contains(event.relatedTarget)) return;
+        const nextSquare = event.relatedTarget?.closest?.(".board-square");
+        const nextSummonButton = event.relatedTarget?.closest?.(".summon-button");
+        if (nextSquare && elements.board.contains(nextSquare)) return;
+        if (nextSummonButton) return;
+        if (tooltipOwner) hideUnitTooltip();
+    });
+
+    elements.tooltipAbilityButton?.addEventListener("click", event => {
+        event.preventDefault();
+        event.stopPropagation();
+
+        const unitId = Number(elements.tooltipAbilityButton.dataset.unitId);
+        const unit = gameState.units.find(candidate => candidate.id === unitId);
+        if (!unit || unit.pieceId !== "raes" || unit.hardcoreArmed) return;
+
+        if (gameState.phase !== "PLAY" || unit.team !== gameState.currentTurn || !canUseAction("move", unit.team)) {
+            setBoardHint("HARDCORE can only be activated for your Raes during your turn.");
+            updateTooltipAbilityButton(unit, `board:${unit.id}`);
+            return;
+        }
+        if (gameState.coins[unit.team] < 2 || !spendCoins(unit.team, 2)) {
+            setBoardHint("HARDCORE requires 2 coins.");
+            updateTooltipAbilityButton(unit, `board:${unit.id}`);
+            return;
+        }
+
+        unit.hardcoreArmed = true;
+        updateTooltipAbilityButton(unit, `board:${unit.id}`);
+        setBoardHint(`${unit.team} Raes activated HARDCORE. Its next move will deal 1 damage to enemy units directly beside the landing square.`);
+        window.dispatchEvent(new CustomEvent("nullfield:abilityactivated", {
+            detail: { unit: { ...unit }, ability: "HARDCORE", coinCost: 2 }
+        }));
+    });
 
     // ---------- Board creation and rendering ----------
     function createBoard() {
@@ -265,6 +336,15 @@
                         { transform: "translateX(0) scale(1)", filter: "brightness(1)" }
                     ], { duration: 290, easing: "ease-out" });
                 }
+            }
+
+            if (animation?.hitUnitIds?.includes(unit.id) && typeof image.animate === "function") {
+                image.animate([
+                    { transform: "translateX(0) scale(1)", filter: "brightness(1)" },
+                    { transform: "translateX(-4px) rotate(-3deg) scale(.94)", filter: "brightness(1.8)", offset: .35 },
+                    { transform: "translateX(3px) rotate(2deg) scale(1.02)", filter: "brightness(1.35)", offset: .62 },
+                    { transform: "translateX(0) scale(1)", filter: "brightness(1)" }
+                ], { duration: 290, easing: "ease-out" });
             }
         }
         updateBoardHighlights();
@@ -783,6 +863,65 @@
         return list.some(pos => pos.row === row && pos.col === col);
     }
 
+    function resolveHardcoreOnLanding(unit) {
+        if (!unit?.hardcoreArmed) return null;
+
+        // HARDCORE is a one-use charge: the next successful landing consumes it.
+        unit.hardcoreArmed = false;
+        const sideSquares = [
+            { row: unit.row, col: unit.col - 1 },
+            { row: unit.row, col: unit.col + 1 }
+        ];
+        const hitUnitIds = [];
+        const affected = [];
+        let coinReward = 0;
+
+        for (const position of sideSquares) {
+            if (!inBounds(position.row, position.col)) continue;
+            const target = getUnitAt(position.row, position.col);
+            if (!target || target.team === unit.team) continue;
+
+            const targetSquare = elements.board.querySelector(
+                `.board-square[data-row="${target.row}"][data-col="${target.col}"]`
+            );
+            const before = { ...target };
+            target.health -= 1;
+            const destroyed = target.health <= 0;
+
+            if (destroyed) {
+                animateCapturedPiece(targetSquare);
+                gameState.units = gameState.units.filter(candidate => candidate.id !== target.id);
+                coinReward += 1;
+            } else {
+                hitUnitIds.push(target.id);
+            }
+
+            affected.push({
+                target: before,
+                healthAfter: destroyed ? 0 : target.health,
+                destroyed
+            });
+        }
+
+        if (coinReward > 0) addCoins(unit.team, coinReward);
+
+        const names = affected.map(item => `${item.target.name} (${item.target.coordinate})`);
+        const message = affected.length
+            ? `HARDCORE hit ${names.join(" and ")} for 1 damage${coinReward ? `; +${coinReward} coin${coinReward === 1 ? "" : "s"} for capture${coinReward === 1 ? "" : "s"}` : ""}.`
+            : "HARDCORE triggered, but there were no enemy units directly beside the landing square.";
+
+        window.dispatchEvent(new CustomEvent("nullfield:hardcore", {
+            detail: {
+                unit: { ...unit },
+                affected,
+                coinReward,
+                landing: { row: unit.row, col: unit.col, coordinate: unit.coordinate }
+            }
+        }));
+
+        return { hitUnitIds, affected, coinReward, message };
+    }
+
     function performMoveOrAttack(unit, row, col) {
         if (!unit || unit.team !== gameState.currentTurn || !canUseAction("move", unit.team)) return false;
         const target = getUnitAt(row, col);
@@ -800,10 +939,21 @@
             unit.row = row;
             unit.col = col;
             unit.coordinate = getCoordinate(row, col);
-            renderUnits({ type: "move", unitId: unit.id, fromRow, fromCol, fromRect });
-            setBoardHint(`${unit.team} ${unit.name} moved from ${from} to ${unit.coordinate}.`);
-            window.dispatchEvent(new CustomEvent("nullfield:unitmoved", { detail: { unit: { ...unit }, from, to: unit.coordinate } }));
-            finishTurnIfReady();
+            const hardcoreResult = resolveHardcoreOnLanding(unit);
+            renderUnits({
+                type: "move",
+                unitId: unit.id,
+                fromRow,
+                fromCol,
+                fromRect,
+                hitUnitIds: hardcoreResult?.hitUnitIds || []
+            });
+            hideUnitTooltip();
+            setBoardHint(`${unit.team} ${unit.name} moved from ${from} to ${unit.coordinate}.${hardcoreResult ? ` ${hardcoreResult.message}` : ""}`);
+            window.dispatchEvent(new CustomEvent("nullfield:unitmoved", {
+                detail: { unit: { ...unit }, from, to: unit.coordinate, hardcore: hardcoreResult }
+            }));
+            if (!checkGameOver()) finishTurnIfReady();
             return true;
         }
 
@@ -836,19 +986,26 @@
                 unit.coordinate = getCoordinate(row, col);
                 gameState.selectedUnitId = unit.id;
                 addCoins(unit.team, 1);
+                const hardcoreResult = resolveHardcoreOnLanding(unit);
                 renderUnits({
                     type: "move",
                     unitId: unit.id,
                     fromRow: attackerFromRow,
                     fromCol: attackerFromCol,
                     fromRect: attackerFromRect,
-                    duration: 330
+                    duration: 330,
+                    hitUnitIds: hardcoreResult?.hitUnitIds || []
                 });
+                hideUnitTooltip();
+                targetSnapshot.hardcore = hardcoreResult;
             } else {
                 renderUnits({ type: "hit", unitId: target.id });
             }
 
-            setBoardHint(`${unit.team} ${unit.name} attacked ${target.team} ${target.name} at ${target.coordinate} for ${damage} damage${wasDestroyed ? ` — unit captured, attacker advanced to ${unit.coordinate}, +1 coin` : ` — ${target.health} HP left`}.`);
+            const hardcoreMessage = wasDestroyed && targetSnapshot.hardcore
+                ? ` ${targetSnapshot.hardcore.message}`
+                : "";
+            setBoardHint(`${unit.team} ${unit.name} attacked ${target.team} ${target.name} at ${target.coordinate} for ${damage} damage${wasDestroyed ? ` — unit captured, attacker advanced to ${unit.coordinate}, +1 coin` : ` — ${target.health} HP left`}.${hardcoreMessage}`);
             window.dispatchEvent(new CustomEvent("nullfield:unitattacked", {
                 detail: {
                     attacker: { ...unit },
@@ -857,7 +1014,8 @@
                     destroyed: wasDestroyed,
                     coinReward: wasDestroyed ? 1 : 0,
                     attackerFrom,
-                    attackerTo: wasDestroyed ? unit.coordinate : attackerFrom
+                    attackerTo: wasDestroyed ? unit.coordinate : attackerFrom,
+                    hardcore: wasDestroyed ? targetSnapshot.hardcore || null : null
                 }
             }));
 
