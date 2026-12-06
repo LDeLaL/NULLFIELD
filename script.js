@@ -91,31 +91,15 @@
         return false;
     }
 
-    // ---------- Pointer-following unit information ----------
+    // ---------- Click-to-open unit information ----------
     function hideUnitTooltip() {
-        // Allow enough time to move from the hovered unit/summon button to the
-        // floating tooltip, even when the browser reports a null relatedTarget.
-        if (tooltipHideTimer) window.clearTimeout(tooltipHideTimer);
-        tooltipHideTimer = window.setTimeout(() => {
+        if (tooltipHideTimer) {
+            window.clearTimeout(tooltipHideTimer);
             tooltipHideTimer = null;
-
-            // Keep every tooltip open while the pointer is over any part of it.
-            if (elements.tooltip.matches(":hover")) return;
-
-            const closingOwner = tooltipOwner;
-            elements.tooltip.classList.remove("is-visible");
-            tooltipHideTimer = window.setTimeout(() => {
-                tooltipHideTimer = null;
-                if (tooltipOwner === closingOwner && !elements.tooltip.matches(":hover")) {
-                    tooltipOwner = null;
-                    elements.tooltip.hidden = true;
-                } else if (tooltipOwner) {
-                    // The pointer returned or another unit took ownership during
-                    // the fade-out. Restore visibility instead of hiding it.
-                    elements.tooltip.classList.add("is-visible");
-                }
-            }, 140);
-        }, 400);
+        }
+        tooltipOwner = null;
+        elements.tooltip.classList.remove("is-visible");
+        elements.tooltip.hidden = true;
     }
 
     function positionUnitTooltip(clientX, clientY) {
@@ -180,86 +164,20 @@
             tooltipHideTimer = null;
         }
         elements.tooltip.hidden = false;
-        requestAnimationFrame(() => {
-            if (tooltipOwner === ownerKey) elements.tooltip.classList.add("is-visible");
-        });
+        elements.tooltip.classList.add("is-visible");
         positionUnitTooltip(x, y);
     }
 
     function bindBoardHover() {
-        elements.board.addEventListener("pointerover", event => {
-            const square = event.target.closest(".board-square");
-            if (!square) return;
-            const row = Number(square.dataset.row);
-            const col = Number(square.dataset.col);
-            const unit = getUnitAt(row, col);
-            if (!unit) {
-                if (tooltipOwner?.startsWith("board:")) hideUnitTooltip();
-                return;
-            }
-            showUnitTooltip(unit, unit.team, event.clientX, event.clientY, `board:${unit.id}`);
+        // Tooltips are intentionally click-triggered, never hover-triggered.
+        // The popup remains open until another board square or the outside area is clicked.
+        document.addEventListener("click", event => {
+            if (elements.tooltip.hidden) return;
+            if (elements.tooltip.contains(event.target)) return;
+            if (elements.board.contains(event.target)) return;
+            hideUnitTooltip();
         });
-
-        // Do not move the tooltip with pointermove. Keeping it anchored at the
-        // initial hover position lets the pointer enter and interact with it.
-
-        elements.board.addEventListener("pointerout", event => {
-            const fromSquare = event.target.closest(".board-square");
-            if (!fromSquare) return;
-            const toSquare = event.relatedTarget?.closest?.(".board-square");
-            if (toSquare && elements.board.contains(toSquare)) return;
-            if (elements.tooltip.contains(event.relatedTarget)) return;
-            if (tooltipOwner?.startsWith("board:")) hideUnitTooltip();
-        });
-
-        for (const list of [elements.whitePieceList, elements.blackPieceList]) {
-            list.addEventListener("pointerover", event => {
-                const button = event.target.closest(".summon-button");
-                if (!button || !list.contains(button)) return;
-                const piece = getPieceById(button.dataset.pieceId);
-                if (!piece) return;
-                showUnitTooltip(piece, button.dataset.team, event.clientX, event.clientY, `summon:${button.dataset.team}:${piece.id}`);
-            });
-            // Summon tooltips are also anchored where they first appeared so
-            // they can be entered with the pointer without chasing it.
-            list.addEventListener("pointerout", event => {
-                const fromButton = event.target.closest(".summon-button");
-                if (!fromButton) return;
-                const toButton = event.relatedTarget?.closest?.(".summon-button");
-                if (toButton && list.contains(toButton)) return;
-                if (elements.tooltip.contains(event.relatedTarget)) return;
-                if (tooltipOwner?.startsWith("summon:")) hideUnitTooltip();
-            });
-        }
     }
-
-    elements.tooltip.addEventListener("pointerenter", () => {
-        // Cancel either stage of a pending close as soon as the pointer reaches
-        // the popup. This applies to every unit tooltip, not only Raes.
-        if (tooltipHideTimer) {
-            window.clearTimeout(tooltipHideTimer);
-            tooltipHideTimer = null;
-        }
-        if (tooltipOwner && !elements.tooltip.hidden) {
-            elements.tooltip.classList.add("is-visible");
-        }
-    });
-
-    // Close as soon as the pointer leaves the tooltip itself. Do not exempt
-    // board squares or summon buttons here: those exemptions caused the popup
-    // to remain open after the pointer had already left it.
-    elements.tooltip.addEventListener("pointerleave", () => {
-        // Leaving the popup itself always closes it. In particular, do not
-        // keep it open just because the pointer entered another board square
-        // or summon button; those are outside the popup boundary.
-        if (tooltipHideTimer) {
-            window.clearTimeout(tooltipHideTimer);
-            tooltipHideTimer = null;
-        }
-        tooltipOwner = null;
-        elements.tooltip.classList.remove("is-visible");
-        elements.tooltip.hidden = true;
-    });
 
     elements.tooltipAbilityButton?.addEventListener("click", event => {
         event.preventDefault();
@@ -491,9 +409,6 @@
         elements.board.style.setProperty("--pan-y", `${gameState.panY}px`);
         // Keep the unit tooltip visually in step with the board's zoom level.
         elements.tooltip.style.setProperty("--tooltip-scale", String(gameState.zoom));
-        if (!elements.tooltip.hidden && !elements.tooltip.matches(":hover")) {
-            positionUnitTooltip(tooltipPointer.x, tooltipPointer.y);
-        }
     }
 
     function zoomAt(nextZoom, clientX, clientY) {
@@ -1076,6 +991,12 @@
 
         const clickedUnit = getUnitAt(row, col);
         if (clickedUnit) {
+            const ownerKey = `board:${clickedUnit.id}`;
+            if (tooltipOwner === ownerKey && !elements.tooltip.hidden) {
+                hideUnitTooltip();
+            } else {
+                showUnitTooltip(clickedUnit, clickedUnit.team, event.clientX, event.clientY, ownerKey);
+            }
             if (clickedUnit.team === gameState.currentTurn || !selected) {
                 selectUnit(clickedUnit);
             } else if (selected.team === gameState.currentTurn && clickedUnit.team !== selected.team) {
@@ -1084,10 +1005,12 @@
                 selectUnit(clickedUnit);
             }
         } else if (selected) {
+            hideUnitTooltip();
             gameState.selectedUnitId = null;
             renderUnits();
             setBoardHint(`${coordinate} is empty. Select another unit or summon from a side panel.`);
         } else {
+            hideUnitTooltip();
             setBoardHint(`${coordinate} is empty.`);
         }
 
