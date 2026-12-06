@@ -98,8 +98,8 @@
     }
 
     function isDeploymentSquare(team, row) {
-        // Cheat mode expands the initial deployment zone to the entire board.
-        if (gameState.cheatEnabled && gameState.phase === "SETUP") return true;
+        // Cheat mode removes placement restrictions for every summon, including during play.
+        if (gameState.cheatEnabled) return true;
         if (team === "WHITE") return row >= BOARD_SIZE - DEPLOYMENT_DEPTH;
         if (team === "BLACK") return row < DEPLOYMENT_DEPTH;
         return false;
@@ -1045,7 +1045,7 @@
         gameState.pendingSummon = { pieceId, team };
         renderSummonLists();
         updateBoardHighlights();
-        setBoardHint(gameState.cheatEnabled && gameState.phase === "SETUP"
+        setBoardHint(gameState.cheatEnabled
             ? `${team}: ${piece.name} selected. Cheat mode allows placement anywhere on the board.`
             : `${team}: ${piece.name} selected. Place it within your first 7 rows from your side.`);
         window.dispatchEvent(new CustomEvent("nullfield:summonstart", { detail: { pieceId, team, cost: piece.cost } }));
@@ -1107,6 +1107,15 @@
         window.dispatchEvent(new CustomEvent("nullfield:unitsummoned", { detail: { ...unit } }));
         if (isInitialDeployment) advanceDeploymentIfExhausted();
         else finishTurnIfReady();
+
+        // Keep the newly deployed unit selected even if this summon automatically
+        // advanced deployment or ended the current turn.
+        const deployedUnit = gameState.units.find(candidate => candidate.id === unit.id);
+        if (deployedUnit && gameState.phase !== "GAME_OVER") {
+            gameState.selectedUnitId = deployedUnit.id;
+            showUnitInfo(deployedUnit);
+            renderUnits();
+        }
         return true;
     }
 
