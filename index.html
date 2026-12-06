@@ -5,6 +5,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#100D16">
+
     <title>NULLFIELD</title>
 
     <link rel="stylesheet" href="style.css">
@@ -27,7 +28,9 @@
                  aria-live="polite">
 
                 <span class="turn-dot"></span>
+
                 <strong id="current-turn">WHITE TURN</strong>
+
                 <span id="turn-actions">SUMMON + MOVE</span>
 
             </div>
@@ -56,13 +59,16 @@
     <!-- WHITE TEAM PANEL -->
     <aside id="white-panel"
           class="team-panel team-panel-left"
-          aria-label="White team panel">
+          aria-label="White team panel"
+          aria-hidden="false">
 
         <div class="drawer-heading">
+
             <div>
                 <span class="eyebrow">TEAM</span>
                 <h2 class="white-title">WHITE</h2>
             </div>
+
         </div>
 
         <div class="coin-display">
@@ -71,11 +77,18 @@
         </div>
 
         <section class="summon-section">
+
             <h3>SUMMON UNITS</h3>
-            <div id="white-piece-list" class="piece-list"></div>
+
+            <div id="white-piece-list"
+                 class="piece-list">
+            </div>
+
         </section>
 
-        <div class="drawer-footer">WHITE TEAM</div>
+        <div class="drawer-footer">
+            WHITE TEAM
+        </div>
 
     </aside>
 
@@ -83,13 +96,16 @@
     <!-- BLACK TEAM PANEL -->
     <aside id="black-panel"
           class="team-panel team-panel-right"
-          aria-label="Black team panel">
+          aria-label="Black team panel"
+          aria-hidden="false">
 
         <div class="drawer-heading">
+
             <div>
                 <span class="eyebrow">TEAM</span>
                 <h2 class="black-title">BLACK</h2>
             </div>
+
         </div>
 
         <div class="coin-display">
@@ -98,11 +114,18 @@
         </div>
 
         <section class="summon-section">
+
             <h3>SUMMON UNITS</h3>
-            <div id="black-piece-list" class="piece-list"></div>
+
+            <div id="black-piece-list"
+                 class="piece-list">
+            </div>
+
         </section>
 
-        <div class="drawer-footer">BLACK TEAM</div>
+        <div class="drawer-footer">
+            BLACK TEAM
+        </div>
 
     </aside>
 
@@ -114,13 +137,24 @@
              aria-label="Selected unit information"
              aria-live="polite">
 
+        <!-- UNIT IMAGE -->
+        <div class="unit-info-portrait" aria-hidden="true">
+            <img id="info-image" alt="">
+        </div>
+
+        <!-- UNIT INFORMATION -->
         <div class="unit-info-main">
 
             <div class="unit-info-heading">
 
                 <div class="unit-info-name-group">
-                    <span class="info-eyebrow">SELECTED UNIT</span>
+
+                    <span class="info-eyebrow">
+                        SELECTED UNIT
+                    </span>
+
                     <strong id="info-name"></strong>
+
                 </div>
 
                 <span id="info-team" class="info-team"></span>
@@ -130,16 +164,24 @@
 
             </div>
 
+
+            <!-- UNIT STATS -->
             <div class="unit-info-stats">
 
                 <div>HP <b id="info-health"></b></div>
+
                 <div>ATK <b id="info-attack"></b></div>
+
                 <div>MOVE <b id="info-movement"></b></div>
+
                 <div>RANGE <b id="info-range"></b></div>
+
                 <div>COST <b id="info-cost"></b></div>
 
             </div>
 
+
+            <!-- UNIT DESCRIPTION -->
             <p id="info-description"
                class="unit-info-description"></p>
 
@@ -147,15 +189,19 @@
 
 
         <!-- TACTICAL ABILITY AREA -->
-        <div class="unit-info-actions">
+        <div class="unit-info-actions" hidden>
 
-            <span class="info-eyebrow">TACTICAL ABILITY</span>
+            <span class="info-eyebrow">
+                TACTICAL ABILITY
+            </span>
 
             <button id="info-ability-button"
                     class="info-ability-button"
                     type="button"
                     hidden>
+
                 ACTIVATE HARDCORE · 2 COINS
+
             </button>
 
         </div>
