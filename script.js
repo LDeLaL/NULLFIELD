@@ -93,13 +93,29 @@
 
     // ---------- Pointer-following unit information ----------
     function hideUnitTooltip() {
-        tooltipOwner = null;
-        elements.tooltip.classList.remove("is-visible");
+        // Allow enough time to move from the hovered unit/summon button to the
+        // floating tooltip, even when the browser reports a null relatedTarget.
         if (tooltipHideTimer) window.clearTimeout(tooltipHideTimer);
         tooltipHideTimer = window.setTimeout(() => {
-            if (!tooltipOwner) elements.tooltip.hidden = true;
             tooltipHideTimer = null;
-        }, 140);
+
+            // Keep every tooltip open while the pointer is over any part of it.
+            if (elements.tooltip.matches(":hover")) return;
+
+            const closingOwner = tooltipOwner;
+            elements.tooltip.classList.remove("is-visible");
+            tooltipHideTimer = window.setTimeout(() => {
+                tooltipHideTimer = null;
+                if (tooltipOwner === closingOwner && !elements.tooltip.matches(":hover")) {
+                    tooltipOwner = null;
+                    elements.tooltip.hidden = true;
+                } else if (tooltipOwner) {
+                    // The pointer returned or another unit took ownership during
+                    // the fade-out. Restore visibility instead of hiding it.
+                    elements.tooltip.classList.add("is-visible");
+                }
+            }, 140);
+        }, 400);
     }
 
     function positionUnitTooltip(clientX, clientY) {
@@ -184,13 +200,8 @@
             showUnitTooltip(unit, unit.team, event.clientX, event.clientY, `board:${unit.id}`);
         });
 
-        elements.board.addEventListener("pointermove", event => {
-            // Freeze Raes' tooltip so the pointer can move onto its interactive ability button.
-            const hasInteractiveAbility = elements.tooltipAbilityButton && !elements.tooltipAbilityButton.hidden;
-            if (!elements.tooltip.hidden && tooltipOwner?.startsWith("board:") && !hasInteractiveAbility) {
-                positionUnitTooltip(event.clientX, event.clientY);
-            }
-        });
+        // Do not move the tooltip with pointermove. Keeping it anchored at the
+        // initial hover position lets the pointer enter and interact with it.
 
         elements.board.addEventListener("pointerout", event => {
             const fromSquare = event.target.closest(".board-square");
@@ -209,11 +220,8 @@
                 if (!piece) return;
                 showUnitTooltip(piece, button.dataset.team, event.clientX, event.clientY, `summon:${button.dataset.team}:${piece.id}`);
             });
-            list.addEventListener("pointermove", event => {
-                if (!elements.tooltip.hidden && tooltipOwner?.startsWith("summon:")) {
-                    positionUnitTooltip(event.clientX, event.clientY);
-                }
-            });
+            // Summon tooltips are also anchored where they first appeared so
+            // they can be entered with the pointer without chasing it.
             list.addEventListener("pointerout", event => {
                 const fromButton = event.target.closest(".summon-button");
                 if (!fromButton) return;
@@ -224,6 +232,18 @@
             });
         }
     }
+
+    elements.tooltip.addEventListener("pointerenter", () => {
+        // Cancel either stage of a pending close as soon as the pointer reaches
+        // the popup. This applies to every unit tooltip, not only Raes.
+        if (tooltipHideTimer) {
+            window.clearTimeout(tooltipHideTimer);
+            tooltipHideTimer = null;
+        }
+        if (tooltipOwner && !elements.tooltip.hidden) {
+            elements.tooltip.classList.add("is-visible");
+        }
+    });
 
     elements.tooltip.addEventListener("pointerout", event => {
         if (elements.tooltip.contains(event.relatedTarget)) return;
@@ -464,7 +484,7 @@
         elements.board.style.setProperty("--pan-y", `${gameState.panY}px`);
         // Keep the unit tooltip visually in step with the board's zoom level.
         elements.tooltip.style.setProperty("--tooltip-scale", String(gameState.zoom));
-        if (!elements.tooltip.hidden) {
+        if (!elements.tooltip.hidden && !elements.tooltip.matches(":hover")) {
             positionUnitTooltip(tooltipPointer.x, tooltipPointer.y);
         }
     }
