@@ -1,99 +1,171 @@
+
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="theme-color" content="#100D16">
+
     <title>NULLFIELD</title>
+
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="pieces/Inn.css">
 </head>
+
 <body>
+
 <main id="game-container">
-    <!-- The board is the only permanent part of the screen. -->
+
+    <!-- GAME BOARD -->
     <section id="board-viewport" aria-label="Game board viewport">
-        <div id="chessboard" aria-label="20 by 20 game board"></div>
+
+        <div id="top-bar">
+
+            <div id="turn-indicator"
+                 class="turn-indicator"
+                 aria-live="polite">
+
+                <span class="turn-dot"></span>
+
+                <strong id="current-turn">WHITE TURN</strong>
+
+                <span id="turn-actions">SUMMON + MOVE</span>
+
+            </div>
+
+            <button id="restart-button"
+                    type="button"
+                    title="Restart game">
+                RESTART
+            </button>
+
+        </div>
+
+        <div id="chessboard"
+             aria-label="20 by 20 game board">
+        </div>
+
+        <div id="board-status"
+             role="status"
+             aria-live="polite">
+            Select a unit or summon one from either side panel.
+        </div>
+
     </section>
 
-    <!-- Edge controls open the three game panels. -->
-    <button id="white-panel-toggle" class="edge-toggle edge-left" type="button"
-            aria-controls="white-panel" aria-expanded="false" title="Open White panel">W</button>
-    <button id="black-panel-toggle" class="edge-toggle edge-right" type="button"
-            aria-controls="black-panel" aria-expanded="false" title="Open Black panel">B</button>
-    <button id="bottom-panel-toggle" class="edge-toggle edge-bottom" type="button"
-            aria-controls="lower-panel" aria-expanded="false" title="Open system and unit panel">SYSTEM</button>
 
-    <aside id="white-panel" class="drawer drawer-left" aria-label="White team panel" aria-hidden="true">
+    <!-- WHITE TEAM PANEL -->
+    <aside id="white-panel"
+          class="team-panel team-panel-left"
+          aria-label="White team panel"
+          aria-hidden="false">
+
         <div class="drawer-heading">
-            <div><span class="eyebrow">TEAM</span><h2 class="white-title">WHITE</h2></div>
-            <button class="drawer-close" type="button" data-close-panel="white" aria-label="Close White panel">×</button>
+
+            <div>
+                <span class="eyebrow">TEAM</span>
+                <h2 class="white-title">WHITE</h2>
+            </div>
+
         </div>
-        <div class="coin-display"><span class="coin-label">COINS</span><strong id="white-coins">5</strong></div>
+
+        <div class="coin-display">
+            <span class="coin-label">COINS</span>
+            <strong id="white-coins">5</strong>
+        </div>
+
         <section class="summon-section">
+
             <h3>SUMMON UNITS</h3>
-            <div id="white-piece-list" class="piece-list"></div>
+
+            <div id="white-piece-list"
+                 class="piece-list">
+            </div>
+
         </section>
-        <div class="drawer-footer">WHITE TEAM</div>
+
+        <div class="drawer-footer">
+            WHITE TEAM
+        </div>
+
     </aside>
 
-    <aside id="black-panel" class="drawer drawer-right" aria-label="Black team panel" aria-hidden="true">
+
+    <!-- BLACK TEAM PANEL -->
+    <aside id="black-panel"
+          class="team-panel team-panel-right"
+          aria-label="Black team panel"
+          aria-hidden="false">
+
         <div class="drawer-heading">
-            <div><span class="eyebrow">TEAM</span><h2 class="black-title">BLACK</h2></div>
-            <button class="drawer-close" type="button" data-close-panel="black" aria-label="Close Black panel">×</button>
+
+            <div>
+                <span class="eyebrow">TEAM</span>
+                <h2 class="black-title">BLACK</h2>
+            </div>
+
         </div>
-        <div class="coin-display"><span class="coin-label">COINS</span><strong id="black-coins">5</strong></div>
+
+        <div class="coin-display">
+            <span class="coin-label">COINS</span>
+            <strong id="black-coins">5</strong>
+        </div>
+
         <section class="summon-section">
+
             <h3>SUMMON UNITS</h3>
-            <div id="black-piece-list" class="piece-list"></div>
+
+            <div id="black-piece-list"
+                 class="piece-list">
+            </div>
+
         </section>
-        <div class="drawer-footer">BLACK TEAM</div>
+
+        <div class="drawer-footer">
+            BLACK TEAM
+        </div>
+
     </aside>
 
-    <section id="lower-panel" class="drawer drawer-bottom" aria-label="Unit information and game controls" aria-hidden="true">
-        <div class="bottom-drawer-heading">
-            <div class="turn-block"><span class="eyebrow">CURRENT TURN</span><strong id="current-turn">WHITE TURN</strong></div>
-            <button class="drawer-close" type="button" data-close-panel="bottom" aria-label="Close system panel">×</button>
+
+    <!-- UNIT TOOLTIP -->
+    <div id="unit-tooltip"
+         class="unit-tooltip"
+         role="tooltip"
+         hidden>
+
+        <div class="tooltip-heading">
+
+            <strong id="tooltip-name">Inn</strong>
+
+            <span id="tooltip-team">WHITE</span>
+
         </div>
-        <div class="bottom-panel-content">
-            <section id="unit-information">
-                <div class="info-heading">
-                    <h2>UNIT INFORMATION</h2>
-                    <span id="unit-team">NO UNIT SELECTED</span>
-                </div>
-                <div id="unit-details">
-                    <div id="unit-image"></div>
-                    <div id="unit-stats">
-                        <div class="stat"><span>NAME</span><strong id="unit-name">---</strong></div>
-                        <div class="stat"><span>HEALTH</span><strong id="unit-health">---</strong></div>
-                        <div class="stat"><span>ATTACK</span><strong id="unit-attack">---</strong></div>
-                        <div class="stat"><span>MOVEMENT</span><strong id="unit-movement">---</strong></div>
-                        <div class="stat"><span>RANGE</span><strong id="unit-range">---</strong></div>
-                        <div class="stat"><span>COST</span><strong id="unit-cost">---</strong></div>
-                    </div>
-                </div>
-                <p id="unit-description">Select a unit to view its information.</p>
-            </section>
-            <section id="game-controls">
-                <div class="control-status">
-                    <span id="summon-status">SUMMON: AVAILABLE</span>
-                    <span id="move-status">MOVE: AVAILABLE</span>
-                    <span id="board-hint" role="status" aria-live="polite">Select a unit or open a team panel.</span>
-                </div>
-                <div class="control-buttons">
-                    <div class="zoom-controls" aria-label="Board zoom controls">
-                        <button id="zoom-out" type="button" title="Zoom out">−</button>
-                        <span id="zoom-level">100%</span>
-                        <button id="zoom-in" type="button" title="Zoom in">+</button>
-                        <button id="zoom-fit" type="button" title="Fit board to screen">FIT</button>
-                    </div>
-                    <button id="end-turn-button" type="button">END TURN</button>
-                    <button id="restart-button" type="button">RESTART</button>
-                </div>
-            </section>
+
+        <div class="tooltip-stats">
+
+            <span>HP <b id="tooltip-health">1</b></span>
+
+            <span>ATK <b id="tooltip-attack">1</b></span>
+
+            <span>MOVE <b id="tooltip-movement">1</b></span>
+
+            <span>RANGE <b id="tooltip-range">1</b></span>
+
+            <span>COST <b id="tooltip-cost">1</b></span>
+
         </div>
-    </section>
+
+        <p id="tooltip-description"></p>
+
+    </div>
+
 </main>
+
+
+<!-- GAME SCRIPTS -->
 <script src="pieces/Inn.js"></script>
 <script src="script.js"></script>
+
 </body>
 </html>
