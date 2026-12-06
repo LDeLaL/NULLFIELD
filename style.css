@@ -605,3 +605,109 @@ button:focus-visible { outline: 2px solid var(--purple-light); outline-offset: 2
     .info-ability-button { min-height: 38px; padding: 4px 3px; font-size: 7px; letter-spacing: 0; }
     .tactical-popup { padding: 11px; }
 }
+
+/* Cheat mode controls: stacked directly below Restart. */
+#top-bar-tools {
+    position: absolute;
+    z-index: 12;
+    top: 2px;
+    right: 10px;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+    width: 132px;
+    pointer-events: auto;
+}
+#restart-button,
+#cheat-toggle-button {
+    position: static;
+    width: 100%;
+    min-height: 32px;
+    padding: 0 11px;
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    color: var(--text-main);
+    background: rgba(33,26,45,.96);
+    font-size: 9px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    cursor: pointer;
+    pointer-events: auto;
+}
+#restart-button:hover { border-color: var(--danger); color: var(--danger); }
+#cheat-toggle-button { border-color: rgba(197,167,242,.48); }
+#cheat-toggle-button:hover { border-color: var(--purple-light); color: var(--purple-light); }
+#cheat-toggle-button.cheat-active {
+    color: #F0D9FF;
+    border-color: #B88AF2;
+    background: linear-gradient(135deg, rgba(105,68,151,.96), rgba(62,43,91,.98));
+    box-shadow: 0 0 14px rgba(174,125,240,.28), inset 0 0 0 1px rgba(221,190,255,.12);
+}
+#cheat-controls {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    padding: 8px;
+    border: 1px solid rgba(184,138,242,.5);
+    border-radius: 8px;
+    color: var(--text-main);
+    background: rgba(24,18,34,.97);
+    box-shadow: 0 8px 24px rgba(0,0,0,.38);
+    backdrop-filter: blur(10px);
+}
+#cheat-controls[hidden],
+#cheat-finish-setup[hidden] { display: none; }
+#cheat-controls label {
+    color: var(--text-secondary);
+    font-size: 8px;
+    font-weight: 800;
+    letter-spacing: 1.1px;
+}
+#cheat-turn-select {
+    width: 100%;
+    min-height: 29px;
+    padding: 4px 7px;
+    border: 1px solid rgba(197,167,242,.35);
+    border-radius: 5px;
+    color: var(--text-main);
+    background: #211A2D;
+    font-size: 9px;
+    font-weight: 800;
+    cursor: pointer;
+}
+#cheat-turn-select:focus-visible { outline: 2px solid var(--purple-light); outline-offset: 2px; }
+#cheat-finish-setup {
+    width: 100%;
+    min-height: 30px;
+    padding: 5px 7px;
+    border: 1px solid rgba(121,201,155,.55);
+    border-radius: 5px;
+    color: #D8FFE7;
+    background: rgba(45,111,76,.35);
+    font-size: 8px;
+    font-weight: 900;
+    letter-spacing: .7px;
+    cursor: pointer;
+}
+#cheat-finish-setup:hover { background: rgba(45,111,76,.58); border-color: var(--success); }
+.coin-display.coins-infinite strong {
+    color: #DCC2FF;
+    text-shadow: 0 0 13px rgba(190,143,255,.42);
+    font-size: 31px;
+}
+
+@media (max-width: 650px) {
+    #top-bar-tools { top: 2px; right: 6px; width: 94px; gap: 5px; }
+    #restart-button, #cheat-toggle-button { min-height: 29px; padding: 0 6px; font-size: 8px; }
+    #cheat-controls { padding: 6px; gap: 4px; }
+    #cheat-controls label { font-size: 7px; }
+    #cheat-turn-select { min-height: 26px; font-size: 8px; }
+    #cheat-finish-setup { min-height: 27px; font-size: 7px; }
+    .coin-display.coins-infinite strong { font-size: 25px; }
+}
+/* Keep the centered status toast clear of the right-side tool stack. */
+#board-status {
+    max-width: calc(100% - 160px);
+    left: calc((100% - 160px) / 2);
+}
