@@ -148,7 +148,7 @@
         const canActivate = gameState.phase === "PLAY" &&
             entity.team === gameState.currentTurn &&
             canUseAction("move", entity.team);
-        const hasCoins = gameState.cheatEnabled || gameState.coins[entity.team] >= 2;
+        const hasCoins = gameState.coins[entity.team] >= 2;
         const text = !hasCoins
             ? "NEED 2 COINS"
             : canActivate
@@ -173,7 +173,7 @@
         const canActivate = gameState.phase === "PLAY" &&
             entity.team === gameState.currentTurn &&
             canUseAction("move", entity.team);
-        const hasCoins = gameState.cheatEnabled || gameState.coins[entity.team] >= 3;
+        const hasCoins = gameState.coins[entity.team] >= 3;
         const text = !hasCoins
             ? "NEED 3 COINS"
             : canActivate
@@ -292,7 +292,7 @@
             updateTacticalPopupContent(unit);
             return false;
         }
-        if ((!gameState.cheatEnabled && gameState.coins[unit.team] < 2) || !spendCoins(unit.team, 2)) {
+        if (gameState.coins[unit.team] < 2 || !spendCoins(unit.team, 2)) {
             setBoardHint("HARDCORE requires 2 coins.");
             showUnitInfo(unit);
             updateTacticalPopupContent(unit);
@@ -322,7 +322,7 @@
             updateTacticalPopupContent(unit);
             return false;
         }
-        if ((!gameState.cheatEnabled && gameState.coins[unit.team] < 3) || !spendCoins(unit.team, 3)) {
+        if (gameState.coins[unit.team] < 3 || !spendCoins(unit.team, 3)) {
             setBoardHint("KILLUST requires 3 coins.");
             showUnitInfo(unit);
             updateTacticalPopupContent(unit);
@@ -674,13 +674,6 @@
             const col = Number(square.dataset.col);
             const key = `${row},${col}`;
             const validSummonSquare = pending && canPlaceSummonAt(pending.team, row, col);
-
-            // Keep the selected marker in sync with gameState in one place.
-            // This also removes stale highlights when a summon is started or cancelled.
-            square.classList.toggle(
-                "selected-unit",
-                Boolean(selected && selected.row === row && selected.col === col)
-            );
             square.classList.toggle("summon-target", Boolean(validSummonSquare));
             square.classList.toggle("move-target", !pending && moveKeys.has(key));
             square.classList.toggle("attack-target", !pending && attackKeys.has(key));
@@ -1067,22 +1060,6 @@
         window.dispatchEvent(new CustomEvent("nullfield:summonstart", { detail: { pieceId, team, cost: piece.cost } }));
     }
 
-    function keepSummonedUnitSelected(unit) {
-        if (!unit || gameState.phase === "GAME_OVER") return;
-        const liveUnit = gameState.units.find(candidate => candidate.id === unit.id);
-        if (!liveUnit) return;
-
-        gameState.pendingSummon = null;
-        gameState.selectedUnitId = liveUnit.id;
-        renderSummonLists();
-        showUnitInfo(liveUnit);
-
-        // Do not call renderUnits() here: it recreates every piece image and
-        // immediately interrupts the summon-in animation. The highlight and
-        // legal targets can be refreshed independently.
-        updateBoardHighlights();
-    }
-
     function performSummon(row, col) {
         const pending = gameState.pendingSummon;
         if (!pending) return false;
@@ -1128,31 +1105,41 @@
             movementOffsets: piece.movementOffsets || []
         };
         gameState.units.push(unit);
-        gameState.pendingSummon = null;
-        gameState.selectedUnitId = unit.id;
+
+        // Keep the SUMMON PALETTE selection active after placement. The selected
+        // piece type lives in pendingSummon; selecting the newly placed board unit
+        // here would cancel repeat placement and force the player to pick it again.
+        gameState.selectedUnitId = null;
         renderUnits({ type: "summon", unitId: unit.id });
-        showUnitInfo(unit);
         renderSummonLists();
         setBoardHint(isInitialDeployment
             ? `${unit.team} ${unit.name} deployed at ${unit.coordinate}. ${gameState.cheatEnabled ? "Cheat mode: place as many units as you like anywhere on the board." : "Keep placing units while you have enough coins."}`
             : `${unit.team} ${unit.name} summoned at ${unit.coordinate}. Actions ${gameState.actions.totalCount}/${MAX_ACTIONS_PER_TURN}.`);
         window.dispatchEvent(new CustomEvent("nullfield:unitsummoned", { detail: { ...unit } }));
+
+        // Normal setup/turn transitions clear pendingSummon only when this team
+        // can no longer deploy, the action limit is reached, or the game ends.
         if (isInitialDeployment) advanceDeploymentIfExhausted();
         else finishTurnIfReady();
 
-        // Keep the newly summoned unit selected after all automatic setup/turn
-        // transitions. It remains selected until another unit/summon is chosen.
-        keepSummonedUnitSelected(unit);
+        // Restore the preview after the automatic UI refresh only while this
+        // exact piece/team remains the active summon choice. This lets the next
+        // empty square receive another copy with one click, without reselecting.
+        const stillSelected = gameState.pendingSummon?.pieceId === pending.pieceId &&
+            gameState.pendingSummon?.team === pending.team;
+        if (stillSelected) {
+            showPiecePreview(piece, pending.team);
+            renderSummonLists();
+            updateBoardHighlights();
+        }
         return true;
     }
 
     // ---------- Unit selection, movement and attacks ----------
     function selectUnit(unit) {
-        if (!unit) return;
         gameState.pendingSummon = null;
         gameState.selectedUnitId = unit.id;
         renderSummonLists();
-        showUnitInfo(unit);
         renderUnits();
         if (unit.team === gameState.currentTurn && canUseAction("move", unit.team)) {
             const targets = getLegalTargets(unit);
@@ -1523,7 +1510,6 @@
                 actions: { ...gameState.actions },
                 units: gameState.units.map(unit => ({ ...unit })),
                 pendingSummon: gameState.pendingSummon ? { ...gameState.pendingSummon } : null,
-                selectedUnitId: gameState.selectedUnitId,
                 zoom: gameState.zoom,
                 pan: { x: gameState.panX, y: gameState.panY }
             };
