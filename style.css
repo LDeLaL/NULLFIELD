@@ -711,3 +711,9 @@ button:focus-visible { outline: 2px solid var(--purple-light); outline-offset: 2
     max-width: calc(100% - 160px);
     left: calc((100% - 160px) / 2);
 }
+
+/* 전체 기물 이미지 크기 통일 */
+#chessboard .board-piece-image {
+    width: 90% !important;
+    height: 90% !important;
+}
