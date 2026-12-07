@@ -187,14 +187,38 @@
         return { text, disabled: !canActivate || !hasCoins, armed: false, status };
     }
 
+    function getSolvernButtonState(entity) {
+        if (entity.isPreview) {
+            return { text: "AVAILABLE AFTER SUMMON", disabled: true, armed: false, status: "Deploy Lumin before activating SOLVERN." };
+        }
+
+        const canActivate = gameState.phase === "PLAY" &&
+            entity.team === gameState.currentTurn &&
+            canUseAction("move", entity.team);
+        const hasCoins = gameState.coins[entity.team] >= 8;
+        const text = !hasCoins
+            ? "NEED 8 COINS"
+            : canActivate
+                ? "ACTIVATE SOLVERN · 8 COINS"
+                : "YOUR TURN ONLY";
+        const status = !hasCoins
+            ? "You need 8 coins to activate SOLVERN."
+            : canActivate
+                ? "Costs 8 coins. Deals 3 damage to every other unit on Lumin's horizontal row, including allied units. Does not consume a turn action."
+                : `Available during ${entity.team}'s turn when a move action is available.`;
+        return { text, disabled: !canActivate || !hasCoins, armed: false, status };
+    }
+
     function hasTacticalAbility(entity) {
-        return entity?.pieceId === "raes" || entity?.pieceId === "kilikal";
+        return entity?.pieceId === "raes" ||
+            entity?.pieceId === "kilikal" ||
+            entity?.pieceId === "lumin";
     }
 
     function getTacticalAbilityState(entity) {
-        return entity.pieceId === "kilikal"
-            ? getKillustButtonState(entity)
-            : getHardcoreButtonState(entity);
+        if (entity.pieceId === "kilikal") return getKillustButtonState(entity);
+        if (entity.pieceId === "lumin") return getSolvernButtonState(entity);
+        return getHardcoreButtonState(entity);
     }
 
     function applyTacticalAbilityButtonState(button, entity) {
@@ -341,11 +365,104 @@
         return true;
     }
 
+    function activateSolvern(unitId) {
+        const unit = gameState.units.find(candidate => candidate.id === unitId);
+        if (!unit || unit.pieceId !== "lumin") return false;
+
+        if (gameState.phase !== "PLAY" || unit.team !== gameState.currentTurn || !canUseAction("move", unit.team)) {
+            setBoardHint("SOLVERN can only be activated for your Lumin during your turn when a move action is available.");
+            showUnitInfo(unit);
+            updateTacticalPopupContent(unit);
+            return false;
+        }
+        const targets = gameState.units.filter(candidate =>
+            candidate.id !== unit.id && candidate.row === unit.row
+        );
+        if (targets.length === 0) {
+            setBoardHint("SOLVERN cannot be activated because there are no other units on Lumin's horizontal row.");
+            showUnitInfo(unit);
+            updateTacticalPopupContent(unit);
+            return false;
+        }
+
+        if (gameState.coins[unit.team] < 8 || !spendCoins(unit.team, 8)) {
+            setBoardHint("SOLVERN requires 8 coins.");
+            showUnitInfo(unit);
+            updateTacticalPopupContent(unit);
+            return false;
+        }
+
+        const captured = [];
+        const survivingHitIds = [];
+        const impactSquares = [];
+
+        for (const target of targets) {
+            const targetSquare = elements.board.querySelector(
+                `.board-square[data-row="${target.row}"][data-col="${target.col}"]`
+            );
+            impactSquares.push({ row: target.row, col: target.col });
+            target.health -= 3;
+
+            if (target.health <= 0) {
+                animateCapturedPiece(targetSquare);
+                captured.push({ ...target });
+            } else {
+                survivingHitIds.push(target.id);
+            }
+        }
+
+        if (captured.length) {
+            const capturedIds = new Set(captured.map(target => target.id));
+            gameState.units = gameState.units.filter(candidate => !capturedIds.has(candidate.id));
+        }
+
+        // Enemy captures grant the standard +1 coin reward; allied losses do not.
+        const enemyCaptures = captured.filter(target => target.team !== unit.team).length;
+        if (enemyCaptures > 0) addCoins(unit.team, enemyCaptures);
+
+        gameState.selectedUnitId = unit.id;
+        renderUnits({
+            type: "solvern",
+            unitId: unit.id,
+            hitUnitIds: survivingHitIds
+        });
+        for (const pos of impactSquares) {
+            const square = elements.board.querySelector(
+                `.board-square[data-row="${pos.row}"][data-col="${pos.col}"]`
+            );
+            animateDamageImpact(square, 3);
+        }
+
+        const affectedCount = targets.length;
+        const destroyedCount = captured.length;
+        const message = `SOLVERN dealt 3 damage to ${affectedCount} unit${affectedCount === 1 ? "" : "s"} on row ${BOARD_SIZE - unit.row}. ${destroyedCount} unit${destroyedCount === 1 ? " was" : "s were"} removed${enemyCaptures ? `; +${enemyCaptures} coin${enemyCaptures === 1 ? "" : "s"} for enemy capture${enemyCaptures === 1 ? "" : "s"}` : ""}.`;
+
+        window.dispatchEvent(new CustomEvent("nullfield:abilityactivated", {
+            detail: {
+                unit: { ...unit },
+                ability: "SOLVERN",
+                coinCost: 8,
+                damage: 3,
+                affected: targets.map(target => ({ ...target })),
+                captured,
+                enemyCaptureReward: enemyCaptures
+            }
+        }));
+
+        if (checkGameOver()) return true;
+
+        showUnitInfo(unit);
+        updateTacticalPopupContent(unit);
+        setBoardHint(`${unit.team} Lumin activated SOLVERN. ${message}`);
+        return true;
+    }
+
     function activateTacticalAbility(unitId) {
         const unit = gameState.units.find(candidate => candidate.id === unitId);
         if (!unit) return false;
         if (unit.pieceId === "kilikal") return activateKillust(unitId);
         if (unit.pieceId === "raes") return activateHardcore(unitId);
+        if (unit.pieceId === "lumin") return activateSolvern(unitId);
         return false;
     }
 
@@ -356,6 +473,9 @@
         if (unit.pieceId === "kilikal") {
             elements.tacticalPopupTitle.textContent = `${unit.team} KILIKAL · KILLUST`;
             elements.tacticalPopupDescription.textContent = "Spend 3 coins to extend Kilikal's movement and attack range to two squares in the four orthogonal directions. The effect lasts until the end of this turn.";
+        } else if (unit.pieceId === "lumin") {
+            elements.tacticalPopupTitle.textContent = `${unit.team} LUMIN · SOLVERN`;
+            elements.tacticalPopupDescription.textContent = "Spend 8 coins to deal 3 damage to every other unit on Lumin's horizontal row, including allied units. SOLVERN does not consume a turn action.";
         } else {
             elements.tacticalPopupTitle.textContent = `${unit.team} RAES · HARDCORE`;
             elements.tacticalPopupDescription.textContent = "Arms the next successful move or capture. On landing, deals 1 damage to every enemy unit in the surrounding 8 squares.";
@@ -498,6 +618,13 @@
                         { transform: "scale(.96)", filter: "brightness(1.55) drop-shadow(0 0 12px rgba(255,55,82,.82))", offset: .68 },
                         { transform: "scale(1)", filter: "brightness(1) drop-shadow(0 1px 1px rgba(0,0,0,.28))" }
                     ], { duration: 650, easing: "cubic-bezier(.18,.82,.25,1)" });
+                } else if (animation.type === "solvern" && typeof image.animate === "function") {
+                    image.animate([
+                        { transform: "scale(.72)", filter: "brightness(1) drop-shadow(0 0 0 rgba(190,143,255,0))", offset: 0 },
+                        { transform: "scale(1.24)", filter: "brightness(2.1) drop-shadow(0 0 20px rgba(190,143,255,.98))", offset: .42 },
+                        { transform: "scale(.94)", filter: "brightness(1.55) drop-shadow(0 0 12px rgba(190,143,255,.82))", offset: .72 },
+                        { transform: "scale(1)", filter: "brightness(1) drop-shadow(0 1px 1px rgba(0,0,0,.28))" }
+                    ], { duration: 720, easing: "cubic-bezier(.18,.82,.25,1)" });
                 } else if (animation.type === "move" && typeof image.animate === "function") {
                     const fromSquare = elements.board.querySelector(
                         `.board-square[data-row="${animation.fromRow}"][data-col="${animation.fromCol}"]`
