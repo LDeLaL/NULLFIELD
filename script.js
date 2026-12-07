@@ -148,7 +148,7 @@
         const canActivate = gameState.phase === "PLAY" &&
             entity.team === gameState.currentTurn &&
             canUseAction("move", entity.team);
-        const hasCoins = gameState.coins[entity.team] >= 2;
+        const hasCoins = gameState.cheatEnabled || gameState.coins[entity.team] >= 2;
         const text = !hasCoins
             ? "NEED 2 COINS"
             : canActivate
@@ -173,7 +173,7 @@
         const canActivate = gameState.phase === "PLAY" &&
             entity.team === gameState.currentTurn &&
             canUseAction("move", entity.team);
-        const hasCoins = gameState.coins[entity.team] >= 3;
+        const hasCoins = gameState.cheatEnabled || gameState.coins[entity.team] >= 3;
         const text = !hasCoins
             ? "NEED 3 COINS"
             : canActivate
@@ -292,7 +292,7 @@
             updateTacticalPopupContent(unit);
             return false;
         }
-        if (gameState.coins[unit.team] < 2 || !spendCoins(unit.team, 2)) {
+        if ((!gameState.cheatEnabled && gameState.coins[unit.team] < 2) || !spendCoins(unit.team, 2)) {
             setBoardHint("HARDCORE requires 2 coins.");
             showUnitInfo(unit);
             updateTacticalPopupContent(unit);
@@ -322,7 +322,7 @@
             updateTacticalPopupContent(unit);
             return false;
         }
-        if (gameState.coins[unit.team] < 3 || !spendCoins(unit.team, 3)) {
+        if ((!gameState.cheatEnabled && gameState.coins[unit.team] < 3) || !spendCoins(unit.team, 3)) {
             setBoardHint("KILLUST requires 3 coins.");
             showUnitInfo(unit);
             updateTacticalPopupContent(unit);
@@ -674,6 +674,13 @@
             const col = Number(square.dataset.col);
             const key = `${row},${col}`;
             const validSummonSquare = pending && canPlaceSummonAt(pending.team, row, col);
+
+            // Keep the selected marker in sync with gameState in one place.
+            // This also removes stale highlights when a summon is started or cancelled.
+            square.classList.toggle(
+                "selected-unit",
+                Boolean(selected && selected.row === row && selected.col === col)
+            );
             square.classList.toggle("summon-target", Boolean(validSummonSquare));
             square.classList.toggle("move-target", !pending && moveKeys.has(key));
             square.classList.toggle("attack-target", !pending && attackKeys.has(key));
@@ -1069,7 +1076,11 @@
         gameState.selectedUnitId = liveUnit.id;
         renderSummonLists();
         showUnitInfo(liveUnit);
-        renderUnits();
+
+        // Do not call renderUnits() here: it recreates every piece image and
+        // immediately interrupts the summon-in animation. The highlight and
+        // legal targets can be refreshed independently.
+        updateBoardHighlights();
     }
 
     function performSummon(row, col) {
@@ -1137,9 +1148,11 @@
 
     // ---------- Unit selection, movement and attacks ----------
     function selectUnit(unit) {
+        if (!unit) return;
         gameState.pendingSummon = null;
         gameState.selectedUnitId = unit.id;
         renderSummonLists();
+        showUnitInfo(unit);
         renderUnits();
         if (unit.team === gameState.currentTurn && canUseAction("move", unit.team)) {
             const targets = getLegalTargets(unit);
@@ -1510,6 +1523,7 @@
                 actions: { ...gameState.actions },
                 units: gameState.units.map(unit => ({ ...unit })),
                 pendingSummon: gameState.pendingSummon ? { ...gameState.pendingSummon } : null,
+                selectedUnitId: gameState.selectedUnitId,
                 zoom: gameState.zoom,
                 pan: { x: gameState.panX, y: gameState.panY }
             };
