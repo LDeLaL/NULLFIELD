@@ -16,6 +16,8 @@
     <link rel="stylesheet" href="pieces/Raes.css">
     <link rel="stylesheet" href="pieces/Kilikal.css">
     <link rel="stylesheet" href="pieces/PifeR.css">
+    <link rel="stylesheet" href="pieces/Y.css">
+
 </head>
 
 <body>
@@ -38,7 +40,6 @@
 
             </div>
 
-            <!-- GAME TOOLS -->
             <div id="top-bar-tools" aria-label="Game tools">
 
                 <button id="restart-button"
@@ -54,7 +55,6 @@
                     CHEAT
                 </button>
 
-                <!-- CHEAT CONTROLS -->
                 <div id="cheat-controls" hidden>
 
                     <label for="cheat-turn-select">
@@ -62,10 +62,8 @@
                     </label>
 
                     <select id="cheat-turn-select">
-
                         <option value="WHITE">WHITE</option>
                         <option value="BLACK">BLACK</option>
-
                     </select>
 
                     <button id="cheat-finish-setup"
@@ -80,12 +78,10 @@
 
         </div>
 
-
         <!-- BOARD -->
         <div id="chessboard"
              aria-label="20 by 20 game board">
         </div>
-
 
         <div id="board-status"
              role="status"
@@ -95,37 +91,29 @@
 
     </section>
 
-
     <!-- WHITE TEAM -->
     <aside id="white-panel"
           class="team-panel team-panel-left"
           aria-label="White team panel">
 
         <div class="drawer-heading">
-
             <div>
                 <span class="eyebrow">TEAM</span>
                 <h2 class="white-title">WHITE</h2>
             </div>
-
         </div>
 
         <div class="coin-display">
-
             <span class="coin-label">COINS</span>
-
             <strong id="white-coins">5</strong>
-
         </div>
 
         <section class="summon-section">
-
             <h3>SUMMON UNITS</h3>
 
             <div id="white-piece-list"
                  class="piece-list">
             </div>
-
         </section>
 
         <div class="drawer-footer">
@@ -134,37 +122,29 @@
 
     </aside>
 
-
     <!-- BLACK TEAM -->
     <aside id="black-panel"
           class="team-panel team-panel-right"
           aria-label="Black team panel">
 
         <div class="drawer-heading">
-
             <div>
                 <span class="eyebrow">TEAM</span>
                 <h2 class="black-title">BLACK</h2>
             </div>
-
         </div>
 
         <div class="coin-display">
-
             <span class="coin-label">COINS</span>
-
             <strong id="black-coins">5</strong>
-
         </div>
 
         <section class="summon-section">
-
             <h3>SUMMON UNITS</h3>
 
             <div id="black-piece-list"
                  class="piece-list">
             </div>
-
         </section>
 
         <div class="drawer-footer">
@@ -172,7 +152,6 @@
         </div>
 
     </aside>
-
 
     <!-- UNIT INFORMATION PANEL -->
     <section id="unit-info-panel"
@@ -182,24 +161,19 @@
              aria-live="polite">
 
         <div class="unit-info-portrait" aria-hidden="true">
-
             <img id="info-image" alt="">
-
         </div>
-
 
         <div class="unit-info-main">
 
             <div class="unit-info-heading">
 
                 <div class="unit-info-name-group">
-
                     <span class="info-eyebrow">
                         SELECTED UNIT
                     </span>
 
                     <strong id="info-name"></strong>
-
                 </div>
 
                 <span id="info-team"
@@ -212,28 +186,19 @@
 
             </div>
 
-
             <div class="unit-info-stats">
-
                 <div>HP <b id="info-health"></b></div>
-
                 <div>ATK <b id="info-attack"></b></div>
-
                 <div>MOVE <b id="info-movement"></b></div>
-
                 <div>RANGE <b id="info-range"></b></div>
-
                 <div>COST <b id="info-cost"></b></div>
-
             </div>
-
 
             <p id="info-description"
                class="unit-info-description">
             </p>
 
         </div>
-
 
         <!-- TACTICAL ABILITY -->
         <div class="unit-info-actions" hidden>
@@ -246,15 +211,12 @@
                     class="info-ability-button"
                     type="button"
                     hidden>
-
                 ACTIVATE HARDCORE · 2 COINS
-
             </button>
 
         </div>
 
     </section>
-
 
     <!-- TACTICAL POPUP -->
     <aside id="tactical-popup"
@@ -265,7 +227,6 @@
            hidden>
 
         <div class="tactical-popup-header">
-
             <span>TACTICAL COMMAND</span>
 
             <button id="tactical-popup-close"
@@ -273,9 +234,7 @@
                     aria-label="Close tactical command">
                 ×
             </button>
-
         </div>
-
 
         <div class="tactical-popup-title-wrap">
 
@@ -289,9 +248,7 @@
 
         </div>
 
-
         <p id="tactical-popup-description"></p>
-
 
         <div class="tactical-popup-footer">
 
@@ -300,9 +257,7 @@
             <button id="tactical-popup-button"
                     class="info-ability-button tactical-popup-button"
                     type="button">
-
                 ACTIVATE HARDCORE · 2 COINS
-
             </button>
 
         </div>
@@ -311,13 +266,13 @@
 
 </main>
 
-
 <!-- GAME SCRIPTS -->
 <script src="pieces/Inn.js"></script>
 <script src="pieces/Oert.js"></script>
 <script src="pieces/Raes.js"></script>
 <script src="pieces/Kilikal.js"></script>
 <script src="pieces/PifeR.js"></script>
+<script src="pieces/Y.js"></script>
 
 <script src="script.js"></script>
 
