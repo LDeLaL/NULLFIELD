@@ -195,16 +195,21 @@
         const canActivate = gameState.phase === "PLAY" &&
             entity.team === gameState.currentTurn &&
             canUseAction("move", entity.team);
-        const hasCoins = gameState.coins[entity.team] >= 8;
+        // CHEAT mode bypasses coin costs for summons and tactical abilities.
+        // Keep the button state consistent with spendCoins(), which already
+        // treats CHEAT mode as having an unlimited coin supply.
+        const hasCoins = gameState.cheatEnabled || gameState.coins[entity.team] >= 8;
         const text = !hasCoins
             ? "NEED 8 COINS"
             : canActivate
-                ? "ACTIVATE SOLVERN · 8 COINS"
+                ? gameState.cheatEnabled
+                    ? "ACTIVATE SOLVERN · FREE"
+                    : "ACTIVATE SOLVERN · 8 COINS"
                 : "YOUR TURN ONLY";
         const status = !hasCoins
             ? "You need 8 coins to activate SOLVERN."
             : canActivate
-                ? "Costs 8 coins. Deals 3 damage to every other unit on Lumin's horizontal row, including allied units. Does not consume a turn action."
+                ? `${gameState.cheatEnabled ? "CHEAT MODE: no coins will be spent. " : "Costs 8 coins. "}Deals 3 damage to every other unit on Lumin's horizontal row, including allied units. Does not consume a turn action.`
                 : `Available during ${entity.team}'s turn when a move action is available.`;
         return { text, disabled: !canActivate || !hasCoins, armed: false, status };
     }
@@ -385,7 +390,9 @@
             return false;
         }
 
-        if (gameState.coins[unit.team] < 8 || !spendCoins(unit.team, 8)) {
+        // spendCoins() already handles the CHEAT-mode cost bypass.
+        // A separate balance check here would incorrectly block SOLVERN in CHEAT.
+        if (!spendCoins(unit.team, 8)) {
             setBoardHint("SOLVERN requires 8 coins.");
             showUnitInfo(unit);
             updateTacticalPopupContent(unit);
