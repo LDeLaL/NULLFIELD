@@ -1,0 +1,28 @@
+/* =========================================
+   NULLFIELD - Y
+   Piece image styling
+   ========================================= */
+
+/* Y uses the same clean, contained artwork treatment as the other units. */
+.board-piece-image[src*="/Y-"],
+.summon-piece-image[src*="/Y-"] {
+    display: block;
+    object-fit: contain;
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-drag: none;
+}
+
+.board-piece-image[src*="/Y-"] {
+    width: 84%;
+    height: 84%;
+    position: relative;
+    z-index: 2;
+    filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.28));
+}
+
+.summon-piece-image[src*="/Y-"] {
+    width: 42px;
+    height: 42px;
+    flex: 0 0 42px;
+}
