@@ -1027,7 +1027,20 @@
         const targetingLagaxy = Boolean(lagaxyPendingUnit);
         const targets = getLegalTargets(selected);
         const moveKeys = new Set((targetingLagaxy ? [] : targets.moves).map(pos => `${pos.row},${pos.col}`));
-        const attackKeys = new Set((targetingLagaxy ? [] : targets.attacks).map(pos => `${pos.row},${pos.col}`));
+
+        // Lagaxy's attack range is a visual lane, not only a list of occupied
+        // enemy squares. Keep the real attack validation in getLegalTargets(),
+        // but show every square in its three columns while it can act.
+        const canShowLagaxyRange = selected?.pieceId === "lagaxy" &&
+            selected.team === gameState.currentTurn &&
+            canUseAction("move", selected.team);
+        const visibleAttackTargets = canShowLagaxyRange
+            ? getPieceTargets(selected, "attack").filter(pos => {
+                const occupant = getUnitAt(pos.row, pos.col);
+                return !occupant || occupant.team !== selected.team;
+            })
+            : targets.attacks;
+        const attackKeys = new Set((targetingLagaxy ? [] : visibleAttackTargets).map(pos => `${pos.row},${pos.col}`));
         const hardcoreKeys = new Set(getHardcorePreviewTargets(selected, targets).map(pos => `${pos.row},${pos.col}`));
         const lagaxyKeys = new Set(getLagaxyTeleportTargets(lagaxyPendingUnit).map(pos => `${pos.row},${pos.col}`));
         const pending = gameState.pendingSummon;
