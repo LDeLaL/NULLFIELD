@@ -22,6 +22,7 @@
         units: [],
         nextUnitId: 1,
         pendingSummon: null,
+        pendingLagaxyTeleportUnitId: null,
         selectedUnitId: null,
         zoom: 1,
         panX: 0,
@@ -41,6 +42,7 @@
         whitePieceList: document.getElementById("white-piece-list"),
         blackPieceList: document.getElementById("black-piece-list"),
         restartButton: document.getElementById("restart-button"),
+        boardThemeToggleButton: document.getElementById("board-theme-toggle-button"),
         cheatToggleButton: document.getElementById("cheat-toggle-button"),
         cheatControls: document.getElementById("cheat-controls"),
         cheatTurnSelect: document.getElementById("cheat-turn-select"),
@@ -66,6 +68,25 @@
     };
 
     const pieceRegistry = window.NULLFIELD_PIECES || {};
+
+    function setBoardTheme(theme) {
+        const isWhite = theme === "white";
+        document.body.dataset.boardTheme = isWhite ? "white" : "dark";
+        if (elements.boardThemeToggleButton) {
+            const nextMode = isWhite ? "dark" : "white";
+            elements.boardThemeToggleButton.textContent = `${nextMode.toUpperCase()} MODE`;
+            elements.boardThemeToggleButton.title = `Switch to ${nextMode} board mode`;
+            elements.boardThemeToggleButton.setAttribute("aria-label", `Switch to ${nextMode} board mode`);
+            elements.boardThemeToggleButton.setAttribute("aria-pressed", String(isWhite));
+        }
+    }
+
+    elements.boardThemeToggleButton?.addEventListener("click", () => {
+        const nextTheme = document.body.dataset.boardTheme === "white" ? "dark" : "white";
+        setBoardTheme(nextTheme);
+    });
+    setBoardTheme("dark");
+
     let dragState = null;
     let suppressNextClick = false;
     let infoUnitId = null;
@@ -214,15 +235,50 @@
         return { text, disabled: !canActivate || !hasCoins, armed: false, status };
     }
 
+    function getLagaxyTeleportTargets(unit) {
+        if (!unit || unit.pieceId !== "lagaxy") return [];
+        const piece = getPieceById("lagaxy");
+        if (typeof piece?.getAttackTargets !== "function") return [];
+        return piece.getAttackTargets(unit.row, unit.col, getUnitAt, unit)
+            .filter(pos => inBounds(pos.row, pos.col) && !getUnitAt(pos.row, pos.col));
+    }
+
+    function getLagaxyButtonState(entity) {
+        if (entity.isPreview) {
+            return { text: "AVAILABLE AFTER SUMMON", disabled: true, armed: false, status: "Deploy Lagaxy before activating its tactical ability." };
+        }
+        if (gameState.pendingLagaxyTeleportUnitId === entity.id) {
+            return { text: "CANCEL TELEPORT", disabled: false, armed: true, status: "Choose an empty highlighted square in the three vertical attack columns. Canceling does not spend coins or an action." };
+        }
+
+        const canActivate = gameState.phase === "PLAY" &&
+            entity.team === gameState.currentTurn &&
+            canUseAction("move", entity.team);
+        const hasCoins = gameState.cheatEnabled || gameState.coins[entity.team] >= 10;
+        const text = !hasCoins
+            ? "NEED 10 COINS"
+            : canActivate
+                ? gameState.cheatEnabled ? "SELECT TELEPORT · FREE" : "SELECT TELEPORT · 10 COINS"
+                : "YOUR TURN ONLY";
+        const status = !hasCoins
+            ? "You need 10 coins to activate LAGAXY."
+            : canActivate
+                ? `${gameState.cheatEnabled ? "CHEAT MODE: no coins will be spent. " : "Costs 10 coins. "}Choose an empty square in the three vertical attack columns. Teleporting uses one move action and deals 8 damage to every unit in the surrounding eight squares, including allies.`
+                : `Available during ${entity.team}'s turn when a move action is available.`;
+        return { text, disabled: !canActivate || !hasCoins, armed: false, status };
+    }
+
     function hasTacticalAbility(entity) {
         return entity?.pieceId === "raes" ||
             entity?.pieceId === "kilikal" ||
-            entity?.pieceId === "lumin";
+            entity?.pieceId === "lumin" ||
+            entity?.pieceId === "lagaxy";
     }
 
     function getTacticalAbilityState(entity) {
         if (entity.pieceId === "kilikal") return getKillustButtonState(entity);
         if (entity.pieceId === "lumin") return getSolvernButtonState(entity);
+        if (entity.pieceId === "lagaxy") return getLagaxyButtonState(entity);
         return getHardcoreButtonState(entity);
     }
 
@@ -464,12 +520,179 @@
         return true;
     }
 
+    function activateLagaxyTeleport(unitId) {
+        const unit = gameState.units.find(candidate => candidate.id === unitId);
+        if (!unit || unit.pieceId !== "lagaxy") return false;
+
+        // Pressing the button again cancels target selection without charging anything.
+        if (gameState.pendingLagaxyTeleportUnitId === unit.id) {
+            gameState.pendingLagaxyTeleportUnitId = null;
+            updateBoardHighlights();
+            showUnitInfo(unit);
+            updateTacticalPopupContent(unit);
+            setBoardHint("LAGAXY teleport canceled. No coins or move action were spent.");
+            return true;
+        }
+
+        if (gameState.phase !== "PLAY" || unit.team !== gameState.currentTurn || !canUseAction("move", unit.team)) {
+            setBoardHint("LAGAXY's tactical ability can only be used by your Lagaxy during your turn when a move action is available.");
+            showUnitInfo(unit);
+            updateTacticalPopupContent(unit);
+            return false;
+        }
+        if (!gameState.cheatEnabled && gameState.coins[unit.team] < 10) {
+            setBoardHint("LAGAXY's tactical ability requires 10 coins.");
+            showUnitInfo(unit);
+            updateTacticalPopupContent(unit);
+            return false;
+        }
+        if (getLagaxyTeleportTargets(unit).length === 0) {
+            setBoardHint("LAGAXY has no empty square available in its three vertical attack columns.");
+            showUnitInfo(unit);
+            updateTacticalPopupContent(unit);
+            return false;
+        }
+
+        gameState.pendingSummon = null;
+        gameState.selectedUnitId = unit.id;
+        gameState.pendingLagaxyTeleportUnitId = unit.id;
+        hideTacticalPopup();
+        renderSummonLists();
+        renderUnits();
+        showUnitInfo(unit);
+        setBoardHint("LAGAXY TELEPORT: choose an empty highlighted square in the three vertical attack columns. The landing uses one move action and triggers an 8-damage blast in all eight surrounding squares.");
+        return true;
+    }
+
+    function performLagaxyTeleport(unit, row, col) {
+        if (!unit || unit.pieceId !== "lagaxy" || gameState.pendingLagaxyTeleportUnitId !== unit.id) return false;
+        if (unit.team !== gameState.currentTurn || !canUseAction("move", unit.team)) return false;
+        if (!containsPosition(getLagaxyTeleportTargets(unit), row, col)) {
+            setBoardHint("Choose an empty highlighted square within Lagaxy's three vertical attack columns.");
+            return false;
+        }
+
+        const fromRow = unit.row;
+        const fromCol = unit.col;
+        const fromCoordinate = unit.coordinate;
+        const fromSquare = elements.board.querySelector(
+            `.board-square[data-row="${fromRow}"][data-col="${fromCol}"]`
+        );
+        const fromRect = fromSquare?.getBoundingClientRect();
+
+        // The move is checked before charging; CHEAT mode bypasses only the coin cost.
+        if (!gameState.cheatEnabled && gameState.coins[unit.team] < 10) {
+            gameState.pendingLagaxyTeleportUnitId = null;
+            updateBoardHighlights();
+            showUnitInfo(unit);
+            setBoardHint("LAGAXY's tactical ability requires 10 coins.");
+            return false;
+        }
+        if (!useAction("move", unit.team)) return false;
+        if (!spendCoins(unit.team, 10)) {
+            // This should only be reachable if the balance changed between validation and payment.
+            gameState.actions.moveCount = Math.max(0, gameState.actions.moveCount - 1);
+            gameState.actions.totalCount = Math.max(0, gameState.actions.totalCount - 1);
+            updateTurnUI();
+            return false;
+        }
+
+        unit.row = row;
+        unit.col = col;
+        unit.coordinate = getCoordinate(row, col);
+        gameState.pendingLagaxyTeleportUnitId = null;
+
+        const adjacentOffsets = [
+            [-1, -1], [-1, 0], [-1, 1],
+            [0, -1],           [0, 1],
+            [1, -1],  [1, 0],  [1, 1]
+        ];
+        const affected = [];
+        const captured = [];
+        const hitUnitIds = [];
+        const impactSquares = [];
+
+        for (const [dr, dc] of adjacentOffsets) {
+            const targetRow = row + dr;
+            const targetCol = col + dc;
+            if (!inBounds(targetRow, targetCol)) continue;
+            const target = getUnitAt(targetRow, targetCol);
+            if (!target || target.id === unit.id) continue;
+
+            const targetSquare = elements.board.querySelector(
+                `.board-square[data-row="${targetRow}"][data-col="${targetCol}"]`
+            );
+            const before = { ...target };
+            target.health = Math.max(0, (Number(target.health) || 0) - 8);
+            const destroyed = target.health <= 0;
+            impactSquares.push({ row: targetRow, col: targetCol, destroyed });
+
+            if (destroyed) {
+                animateCapturedPiece(targetSquare);
+                captured.push(before);
+            } else {
+                hitUnitIds.push(target.id);
+            }
+            affected.push({ target: before, damage: 8, healthAfter: target.health, destroyed });
+        }
+
+        if (captured.length) {
+            const capturedIds = new Set(captured.map(target => target.id));
+            gameState.units = gameState.units.filter(candidate => !capturedIds.has(candidate.id));
+        }
+
+        const enemyCaptures = captured.filter(target => target.team !== unit.team).length;
+        if (enemyCaptures > 0) addCoins(unit.team, enemyCaptures);
+
+        renderUnits({
+            type: "move",
+            unitId: unit.id,
+            fromRow,
+            fromCol,
+            fromRect,
+            duration: 430,
+            hitUnitIds
+        });
+        for (const impact of impactSquares) {
+            if (!impact.destroyed) {
+                const square = elements.board.querySelector(
+                    `.board-square[data-row="${impact.row}"][data-col="${impact.col}"]`
+                );
+                animateDamageImpact(square, 8);
+            }
+        }
+
+        showUnitInfo(unit);
+        updateTacticalPopupContent(unit);
+        const message = affected.length
+            ? `The blast dealt 8 damage to ${affected.length} unit${affected.length === 1 ? "" : "s"}${captured.length ? ` and removed ${captured.length}` : ""}${enemyCaptures ? `; +${enemyCaptures} coin${enemyCaptures === 1 ? "" : "s"} for enemy capture` : ""}.`
+            : "No units were in the eight surrounding squares, so the blast hit nothing.";
+        setBoardHint(`${unit.team} Lagaxy teleported from ${fromCoordinate} to ${unit.coordinate}. ${message}`);
+
+        window.dispatchEvent(new CustomEvent("nullfield:abilityactivated", {
+            detail: {
+                unit: { ...unit },
+                ability: "LAGAXY",
+                coinCost: 10,
+                damage: 8,
+                landing: { row, col, coordinate: unit.coordinate },
+                affected,
+                captured,
+                enemyCaptureReward: enemyCaptures
+            }
+        }));
+
+        if (!checkGameOver()) finishTurnIfReady();
+        return true;
+    }
+
     function activateTacticalAbility(unitId) {
         const unit = gameState.units.find(candidate => candidate.id === unitId);
         if (!unit) return false;
         if (unit.pieceId === "kilikal") return activateKillust(unitId);
         if (unit.pieceId === "raes") return activateHardcore(unitId);
         if (unit.pieceId === "lumin") return activateSolvern(unitId);
+        if (unit.pieceId === "lagaxy") return activateLagaxyTeleport(unitId);
         return false;
     }
 
@@ -483,6 +706,9 @@
         } else if (unit.pieceId === "lumin") {
             elements.tacticalPopupTitle.textContent = `${unit.team} LUMIN · SOLVERN`;
             elements.tacticalPopupDescription.textContent = "Spend 8 coins to deal 3 damage to every other unit on Lumin's horizontal row, including allied units. SOLVERN does not consume a turn action.";
+        } else if (unit.pieceId === "lagaxy") {
+            elements.tacticalPopupTitle.textContent = `${unit.team} LAGAXY · TELEPORT BLAST`;
+            elements.tacticalPopupDescription.textContent = "Spend 10 coins, then choose an empty square in Lagaxy's three vertical attack columns. Teleporting consumes one move action and deals 8 damage to every unit in the eight surrounding squares, including allies.";
         } else {
             elements.tacticalPopupTitle.textContent = `${unit.team} RAES · HARDCORE`;
             elements.tacticalPopupDescription.textContent = "Arms the next successful move or capture. On landing, deals 1 damage to every enemy unit in the surrounding 8 squares.";
@@ -590,7 +816,7 @@
     function renderUnits(animation = null) {
         elements.board.querySelectorAll(".board-piece-image").forEach(image => image.remove());
         elements.board.querySelectorAll(".board-square").forEach(square => {
-            square.classList.remove("occupied", "selected-unit", "hardcore-armed", "killust-armed");
+            square.classList.remove("occupied", "selected-unit", "hardcore-armed", "killust-armed", "lagaxy-teleport-target");
             square.setAttribute("aria-label", `${square.dataset.coordinate}, empty square`);
         });
 
@@ -797,10 +1023,13 @@
 
     function updateBoardHighlights() {
         const selected = getSelectedUnit();
+        const lagaxyPendingUnit = gameState.units.find(unit => unit.id === gameState.pendingLagaxyTeleportUnitId) || null;
+        const targetingLagaxy = Boolean(lagaxyPendingUnit);
         const targets = getLegalTargets(selected);
-        const moveKeys = new Set(targets.moves.map(pos => `${pos.row},${pos.col}`));
-        const attackKeys = new Set(targets.attacks.map(pos => `${pos.row},${pos.col}`));
+        const moveKeys = new Set((targetingLagaxy ? [] : targets.moves).map(pos => `${pos.row},${pos.col}`));
+        const attackKeys = new Set((targetingLagaxy ? [] : targets.attacks).map(pos => `${pos.row},${pos.col}`));
         const hardcoreKeys = new Set(getHardcorePreviewTargets(selected, targets).map(pos => `${pos.row},${pos.col}`));
+        const lagaxyKeys = new Set(getLagaxyTeleportTargets(lagaxyPendingUnit).map(pos => `${pos.row},${pos.col}`));
         const pending = gameState.pendingSummon;
 
         elements.board.querySelectorAll(".board-square").forEach(square => {
@@ -812,6 +1041,7 @@
             square.classList.toggle("move-target", !pending && moveKeys.has(key));
             square.classList.toggle("attack-target", !pending && attackKeys.has(key));
             square.classList.toggle("hardcore-target", !pending && hardcoreKeys.has(key));
+            square.classList.toggle("lagaxy-teleport-target", !pending && targetingLagaxy && lagaxyKeys.has(key));
         });
     }
 
@@ -1016,6 +1246,7 @@
         if (gameState.phase !== "SETUP" || hasAffordablePiece(gameState.currentTurn)) return false;
         const completedTeam = gameState.currentTurn;
         gameState.pendingSummon = null;
+        gameState.pendingLagaxyTeleportUnitId = null;
         gameState.selectedUnitId = null;
         clearUnitInfo();
         hideTacticalPopup();
@@ -1092,6 +1323,7 @@
         gameState.actions.moveCount = 0;
         gameState.actions.totalCount = 0;
         gameState.pendingSummon = null;
+        gameState.pendingLagaxyTeleportUnitId = null;
         gameState.selectedUnitId = null;
         clearUnitInfo();
         hideTacticalPopup();
@@ -1162,6 +1394,8 @@
     function beginSummon(pieceId, team) {
         const piece = getPieceById(pieceId);
         if (!piece || !isValidTeam(team)) return;
+        gameState.pendingLagaxyTeleportUnitId = null;
+        updateBoardHighlights();
         showPiecePreview(piece, team);
         if (team !== gameState.currentTurn) {
             setBoardHint(`It is ${gameState.currentTurn}'s turn.`);
@@ -1272,6 +1506,7 @@
     // ---------- Unit selection, movement and attacks ----------
     function selectUnit(unit) {
         gameState.pendingSummon = null;
+        gameState.pendingLagaxyTeleportUnitId = null;
         gameState.selectedUnitId = unit.id;
         renderSummonLists();
         renderUnits();
@@ -1412,27 +1647,32 @@
             const targetSnapshot = { ...target };
 
             if (wasDestroyed) {
-                // Show the defeated unit fading out while the attacker advances
-                // into the captured square.
+                // Lagaxy's ranged column attacks never move it, even when they capture.
+                // Other units retain the standard capture-and-advance behavior.
                 animateCapturedPiece(targetSquare);
                 gameState.units = gameState.units.filter(candidate => candidate.id !== target.id);
-                unit.row = row;
-                unit.col = col;
-                unit.coordinate = getCoordinate(row, col);
                 gameState.selectedUnitId = unit.id;
                 addCoins(unit.team, 1);
-                const hardcoreResult = resolveHardcoreOnLanding(unit);
-                renderUnits({
-                    type: "move",
-                    unitId: unit.id,
-                    fromRow: attackerFromRow,
-                    fromCol: attackerFromCol,
-                    fromRect: attackerFromRect,
-                    duration: 330,
-                    hitUnitIds: hardcoreResult?.hitUnitIds || []
-                });
+
+                if (unit.pieceId === "lagaxy") {
+                    renderUnits({ type: "hit", unitId: unit.id });
+                } else {
+                    unit.row = row;
+                    unit.col = col;
+                    unit.coordinate = getCoordinate(row, col);
+                    const hardcoreResult = resolveHardcoreOnLanding(unit);
+                    renderUnits({
+                        type: "move",
+                        unitId: unit.id,
+                        fromRow: attackerFromRow,
+                        fromCol: attackerFromCol,
+                        fromRect: attackerFromRect,
+                        duration: 330,
+                        hitUnitIds: hardcoreResult?.hitUnitIds || []
+                    });
+                    targetSnapshot.hardcore = hardcoreResult;
+                }
                 showUnitInfo(unit);
-                targetSnapshot.hardcore = hardcoreResult;
             } else {
                 animateDamageImpact(targetSquare, damage);
                 renderUnits({ type: "hit", unitId: target.id });
@@ -1441,7 +1681,12 @@
             const hardcoreMessage = wasDestroyed && targetSnapshot.hardcore
                 ? ` ${targetSnapshot.hardcore.message}`
                 : "";
-            setBoardHint(`${unit.team} ${unit.name} attacked ${target.team} ${target.name} at ${target.coordinate} for ${damage} damage${wasDestroyed ? ` — unit captured, attacker advanced to ${unit.coordinate}, +1 coin` : ` — ${target.health} HP left`}.${hardcoreMessage}`);
+            const captureMessage = wasDestroyed
+                ? unit.pieceId === "lagaxy"
+                    ? " — unit captured, Lagaxy held position, +1 coin"
+                    : ` — unit captured, attacker advanced to ${unit.coordinate}, +1 coin`
+                : ` — ${target.health} HP left`;
+            setBoardHint(`${unit.team} ${unit.name} attacked ${target.team} ${target.name} at ${target.coordinate} for ${damage} damage${captureMessage}.${hardcoreMessage}`);
             window.dispatchEvent(new CustomEvent("nullfield:unitattacked", {
                 detail: {
                     attacker: { ...unit },
@@ -1472,6 +1717,12 @@
 
         if (gameState.pendingSummon) {
             performSummon(row, col);
+            return;
+        }
+
+        if (gameState.pendingLagaxyTeleportUnitId !== null) {
+            const lagaxy = gameState.units.find(unit => unit.id === gameState.pendingLagaxyTeleportUnitId);
+            if (lagaxy) performLagaxyTeleport(lagaxy, row, col);
             return;
         }
 
@@ -1526,6 +1777,7 @@
     // ---------- Cheat mode controls ----------
     function clearTurnSelection() {
         gameState.pendingSummon = null;
+        gameState.pendingLagaxyTeleportUnitId = null;
         gameState.selectedUnitId = null;
         clearUnitInfo();
         hideTacticalPopup();
@@ -1616,6 +1868,7 @@
         gameState.units = [];
         gameState.nextUnitId = 1;
         gameState.pendingSummon = null;
+        gameState.pendingLagaxyTeleportUnitId = null;
         gameState.selectedUnitId = null;
         hideTacticalPopup();
         gameState.zoom = 1;
@@ -1644,6 +1897,7 @@
                 actions: { ...gameState.actions },
                 units: gameState.units.map(unit => ({ ...unit })),
                 pendingSummon: gameState.pendingSummon ? { ...gameState.pendingSummon } : null,
+                pendingLagaxyTeleportUnitId: gameState.pendingLagaxyTeleportUnitId,
                 zoom: gameState.zoom,
                 pan: { x: gameState.panX, y: gameState.panY }
             };
