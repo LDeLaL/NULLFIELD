@@ -474,6 +474,18 @@
             }
         }
 
+        // The tactical blast emits a blue pulse over the full eight-square area,
+        // including empty squares, not only squares containing enemy units.
+        for (const [dr, dc] of adjacentOffsets) {
+            const flashRow = row + dr;
+            const flashCol = col + dc;
+            if (!inBounds(flashRow, flashCol)) continue;
+            const flashSquare = elements.board.querySelector(
+                `.board-square[data-row="${flashRow}"][data-col="${flashCol}"]`
+            );
+            animateLagaxyTacticalFlash(flashSquare);
+        }
+
         if (captured.length) {
             const capturedIds = new Set(captured.map(target => target.id));
             gameState.units = gameState.units.filter(candidate => !capturedIds.has(candidate.id));
@@ -969,6 +981,11 @@
     // Kilikal: a sharp red burst marks the unit struck by its attack.
     function animateKilikalHitBurst(square) {
         addTimedSquareEffect(square, "kilikal-hit-burst", 620);
+    }
+
+    // Blue pulse across each square touched by Lagaxy's tactical blast.
+    function animateLagaxyTacticalFlash(square) {
+        addTimedSquareEffect(square, "lagaxy-tactical-flash", 620);
     }
 
     // Lagaxy leaves a luminous silhouette behind whenever it moves.
