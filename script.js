@@ -897,6 +897,56 @@
         ], { duration: 370, easing: "cubic-bezier(.2,.75,.25,1)" });
     }
 
+    // ---------- Piece-specific square effects ----------
+    function addTimedSquareEffect(square, className, fallbackDuration = 700) {
+        if (!square) return null;
+        const effect = document.createElement("div");
+        effect.className = className;
+        effect.setAttribute("aria-hidden", "true");
+        square.appendChild(effect);
+
+        const cleanup = () => {
+            if (effect.isConnected) effect.remove();
+        };
+        effect.addEventListener("animationend", cleanup, { once: true });
+        window.setTimeout(cleanup, fallbackDuration);
+        return effect;
+    }
+
+    function animateOertAfterimage(square) {
+        const original = square?.querySelector(".board-piece-image");
+        if (!original) return;
+
+        const afterimage = original.cloneNode(true);
+        afterimage.className = "oert-afterimage";
+        afterimage.removeAttribute("alt");
+        afterimage.setAttribute("aria-hidden", "true");
+        afterimage.draggable = false;
+        square.appendChild(afterimage);
+
+        const cleanup = () => {
+            if (afterimage.isConnected) afterimage.remove();
+        };
+        afterimage.addEventListener("animationend", cleanup, { once: true });
+        window.setTimeout(cleanup, 360);
+    }
+
+    function animateOertAttackFlash(square) {
+        addTimedSquareEffect(square, "oert-attack-flash", 460);
+    }
+
+    function animateRaesMoveFlash(square) {
+        addTimedSquareEffect(square, "raes-move-flash", 480);
+    }
+
+    function animateRaesHardcoreFlash(square) {
+        addTimedSquareEffect(square, "raes-hardcore-flash", 560);
+    }
+
+    function animatePifeRAimReticle(square) {
+        addTimedSquareEffect(square, "pifer-aim-reticle", 640);
+    }
+
     function animateDamageImpact(square, damage = 1) {
         if (!square || !(damage > 0)) return;
 
@@ -1560,11 +1610,14 @@
             if (!inBounds(row, col)) continue;
 
             const target = getUnitAt(row, col);
-            if (!target || target.team === unit.team) continue;
+            if (target && target.team === unit.team) continue;
 
             const targetSquare = elements.board.querySelector(
-                `.board-square[data-row="${target.row}"][data-col="${target.col}"]`
+                `.board-square[data-row="${row}"][data-col="${col}"]`
             );
+            animateRaesHardcoreFlash(targetSquare);
+            if (!target) continue;
+
             const before = { ...target };
             target.health = Math.max(0, (Number(target.health) || 0) - 1);
             const destroyed = target.health <= 0;
@@ -1619,6 +1672,7 @@
                 `.board-square[data-row="${fromRow}"][data-col="${fromCol}"]`
             );
             const fromRect = fromSquare?.getBoundingClientRect();
+            if (unit.pieceId === "oert") animateOertAfterimage(fromSquare);
             unit.row = row;
             unit.col = col;
             unit.coordinate = getCoordinate(row, col);
@@ -1631,6 +1685,12 @@
                 fromRect,
                 hitUnitIds: hardcoreResult?.hitUnitIds || []
             });
+            if (unit.pieceId === "raes") {
+                const destinationSquare = elements.board.querySelector(
+                    `.board-square[data-row="${row}"][data-col="${col}"]`
+                );
+                animateRaesMoveFlash(destinationSquare);
+            }
             showUnitInfo(unit);
             setBoardHint(`${unit.team} ${unit.name} moved from ${from} to ${unit.coordinate}.${hardcoreResult ? ` ${hardcoreResult.message}` : ""}`);
             window.dispatchEvent(new CustomEvent("nullfield:unitmoved", {
@@ -1653,6 +1713,12 @@
             const targetSquare = elements.board.querySelector(
                 `.board-square[data-row="${row}"][data-col="${col}"]`
             );
+            if (unit.pieceId === "oert") {
+                animateOertAttackFlash(attackerSquare);
+                animateOertAttackFlash(targetSquare);
+            } else if (unit.pieceId === "pifer") {
+                animatePifeRAimReticle(targetSquare);
+            }
             const targetSnapshotBefore = { ...target };
 
             target.health -= damage;
@@ -1670,6 +1736,7 @@
                 if (unit.pieceId === "lagaxy") {
                     renderUnits({ type: "hit", unitId: unit.id });
                 } else {
+                    if (unit.pieceId === "oert") animateOertAfterimage(attackerSquare);
                     unit.row = row;
                     unit.col = col;
                     unit.coordinate = getCoordinate(row, col);
@@ -1683,6 +1750,7 @@
                         duration: 330,
                         hitUnitIds: hardcoreResult?.hitUnitIds || []
                     });
+                    if (unit.pieceId === "raes") animateRaesMoveFlash(targetSquare);
                     targetSnapshot.hardcore = hardcoreResult;
                 }
                 showUnitInfo(unit);
