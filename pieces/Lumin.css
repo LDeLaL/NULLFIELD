@@ -25,3 +25,91 @@
     height: 42px;
     flex: 0 0 42px;
 }
+
+
+/* Lumin movement: its own silhouette briefly blooms with bright light. */
+.board-piece-image.lumin-move-glow {
+    animation: lumin-self-glow 560ms ease-in-out both;
+}
+
+@keyframes lumin-self-glow {
+    0% { filter: brightness(1) drop-shadow(0 1px 1px rgba(0,0,0,.28)); }
+    28% { filter: brightness(1.85) drop-shadow(0 0 7px rgba(239, 222, 255, .98)) drop-shadow(0 0 15px rgba(175, 125, 255, .8)); }
+    62% { filter: brightness(1.45) drop-shadow(0 0 11px rgba(226, 205, 255, .88)) drop-shadow(0 0 20px rgba(163, 106, 255, .6)); }
+    100% { filter: brightness(1) drop-shadow(0 1px 1px rgba(0,0,0,.28)); }
+}
+
+/* Lumin attack: a concentrated white-violet flash expands over the target. */
+.lumin-hit-flare {
+    position: absolute;
+    z-index: 9;
+    inset: -2%;
+    pointer-events: none;
+    background: radial-gradient(circle, rgba(255,255,255,.98) 0 9%, rgba(235,220,255,.78) 19%, rgba(174,126,255,.38) 43%, transparent 74%);
+    filter: drop-shadow(0 0 9px rgba(198, 155, 255, .95));
+    animation: lumin-hit-light 620ms cubic-bezier(.15, .72, .2, 1) both;
+}
+
+.lumin-hit-flare::before,
+.lumin-solvern-flare::before {
+    content: "";
+    position: absolute;
+    inset: 14%;
+    background:
+        linear-gradient(90deg, transparent 47.8%, rgba(255,255,255,.98) 49.5%, rgba(255,255,255,.98) 50.5%, transparent 52.2%),
+        linear-gradient(0deg, transparent 47.8%, rgba(255,255,255,.98) 49.5%, rgba(255,255,255,.98) 50.5%, transparent 52.2%);
+    filter: drop-shadow(0 0 5px rgba(222, 194, 255, .98));
+}
+
+.lumin-hit-flare::after {
+    content: "";
+    position: absolute;
+    inset: 23%;
+    border: 1.5px solid rgba(255,255,255,.92);
+    border-radius: 50%;
+    box-shadow: 0 0 12px rgba(214, 184, 255, .9), inset 0 0 8px rgba(255,255,255,.62);
+    animation: lumin-hit-ring 560ms ease-out both;
+}
+
+@keyframes lumin-hit-light {
+    0% { opacity: 0; transform: scale(.22); }
+    24% { opacity: 1; transform: scale(.92); }
+    100% { opacity: 0; transform: scale(1.48); }
+}
+
+@keyframes lumin-hit-ring {
+    0% { opacity: 0; transform: scale(.35); }
+    30% { opacity: 1; }
+    100% { opacity: 0; transform: scale(1.7); }
+}
+
+/* SOLVERN: a radiant pulse travels outward over the full horizontal attack row. */
+.lumin-solvern-flare {
+    position: absolute;
+    z-index: 6;
+    inset: 0;
+    pointer-events: none;
+    background: radial-gradient(circle, rgba(255,255,255,.92) 0 5%, rgba(234,218,255,.72) 20%, rgba(169,119,255,.34) 48%, transparent 76%);
+    box-shadow: inset 0 0 14px rgba(232, 211, 255, .7), 0 0 13px rgba(176, 128, 255, .8);
+    animation: lumin-solvern-radiance 650ms cubic-bezier(.16, .72, .2, 1) both;
+}
+
+.lumin-solvern-flare::before {
+    inset: 8%;
+    opacity: .94;
+}
+
+.lumin-solvern-flare::after {
+    content: "";
+    position: absolute;
+    inset: 8% 0;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,.82), rgba(221,195,255,.94), rgba(255,255,255,.82), transparent);
+    filter: blur(2px);
+    opacity: .86;
+}
+
+@keyframes lumin-solvern-radiance {
+    0% { opacity: 0; transform: scale(.72); }
+    28% { opacity: 1; transform: scale(1); }
+    100% { opacity: 0; transform: scale(1.22); }
+}
