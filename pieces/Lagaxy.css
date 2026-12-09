@@ -25,3 +25,141 @@
     height: 42px;
     flex: 0 0 42px;
 }
+
+
+/* =========================================
+   LAGAXY LIGHT EFFECTS
+   ========================================= */
+.lagaxy-afterimage {
+    position: absolute;
+    z-index: 4;
+    left: 8%;
+    top: 8%;
+    width: 84%;
+    height: 84%;
+    object-fit: contain;
+    pointer-events: none;
+    user-select: none;
+    filter:
+        brightness(0) saturate(100%) invert(83%) sepia(20%) saturate(1000%) hue-rotate(210deg)
+        drop-shadow(0 0 5px rgba(190, 158, 255, .95))
+        drop-shadow(0 0 13px rgba(139, 91, 255, .78));
+    animation: lagaxy-afterimage-fade 480ms cubic-bezier(.18,.72,.25,1) both;
+}
+
+.lagaxy-light-beam {
+    position: absolute;
+    z-index: 30;
+    width: var(--lagaxy-distance, 0px);
+    height: 12px;
+    pointer-events: none;
+    transform: rotate(var(--lagaxy-angle, 0deg)) scaleX(0);
+    transform-origin: 0 50%;
+    animation: lagaxy-beam-flight 235ms cubic-bezier(.12,.82,.22,1) both;
+}
+.lagaxy-light-beam::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: 100%;
+    height: 5px;
+    border-radius: 999px;
+    transform: translateY(-50%);
+    background: linear-gradient(90deg,
+        rgba(142, 105, 255, .08) 0%,
+        rgba(177, 144, 255, .68) 48%,
+        rgba(223, 211, 255, .98) 88%,
+        #fff 100%);
+    box-shadow: 0 0 6px rgba(188, 157, 255, .95), 0 0 15px rgba(133, 91, 255, .8);
+}
+.lagaxy-light-beam::after {
+    content: "";
+    position: absolute;
+    left: 100%;
+    top: 50%;
+    width: 17px;
+    height: 17px;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    background: radial-gradient(circle, #fff 0 18%, #e8ddff 30%, rgba(172, 131, 255, .5) 62%, transparent 76%);
+    box-shadow: 0 0 9px 3px rgba(224, 210, 255, .9), 0 0 22px 6px rgba(141, 93, 255, .7);
+}
+
+.lagaxy-source-flash {
+    position: absolute;
+    z-index: 5;
+    inset: 13%;
+    border: 2px solid rgba(210, 190, 255, .85);
+    border-radius: 50%;
+    pointer-events: none;
+    box-shadow: 0 0 12px rgba(174, 137, 255, .8), inset 0 0 9px rgba(174, 137, 255, .55);
+    animation: lagaxy-source-flash 380ms ease-out both;
+}
+
+.lagaxy-impact-burst {
+    position: absolute;
+    z-index: 12;
+    inset: 3%;
+    border-radius: 50%;
+    pointer-events: none;
+    background: radial-gradient(circle, rgba(255,255,255,.98) 0 7%, rgba(226,210,255,.88) 15%, rgba(164,122,255,.4) 38%, transparent 72%);
+    filter: drop-shadow(0 0 8px rgba(200, 176, 255, .95));
+    animation: lagaxy-impact-flash 560ms cubic-bezier(.12,.8,.2,1) both;
+}
+.lagaxy-impact-burst::before,
+.lagaxy-impact-burst::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 72%;
+    height: 72%;
+    border: 2px solid rgba(235, 224, 255, .95);
+    border-radius: 50%;
+    box-shadow: 0 0 11px rgba(176, 137, 255, .9), inset 0 0 7px rgba(176, 137, 255, .45);
+    transform: translate(-50%, -50%) scale(.2);
+    animation: lagaxy-impact-ring 470ms cubic-bezier(.1,.7,.2,1) both;
+}
+.lagaxy-impact-burst::after {
+    width: 43%;
+    height: 43%;
+    border-color: rgba(255,255,255,.98);
+    animation-delay: 45ms;
+}
+
+@keyframes lagaxy-afterimage-fade {
+    0% { opacity: .92; transform: scale(1.04); filter: brightness(0) saturate(100%) invert(90%) sepia(22%) saturate(1100%) hue-rotate(205deg) drop-shadow(0 0 13px rgba(198,171,255,1)); }
+    100% { opacity: 0; transform: scale(.82); filter: brightness(0) saturate(100%) invert(83%) sepia(20%) saturate(1000%) hue-rotate(210deg) drop-shadow(0 0 1px rgba(190,158,255,0)); }
+}
+@keyframes lagaxy-beam-flight {
+    0% { opacity: 0; transform: rotate(var(--lagaxy-angle, 0deg)) scaleX(0); }
+    12% { opacity: 1; }
+    75% { opacity: 1; transform: rotate(var(--lagaxy-angle, 0deg)) scaleX(1.04); }
+    100% { opacity: 0; transform: rotate(var(--lagaxy-angle, 0deg)) scaleX(1); }
+}
+@keyframes lagaxy-source-flash {
+    0% { opacity: .9; transform: scale(.55); }
+    100% { opacity: 0; transform: scale(1.45); }
+}
+@keyframes lagaxy-impact-flash {
+    0% { opacity: 0; transform: scale(.36); }
+    20% { opacity: 1; transform: scale(1.08); }
+    58% { opacity: .86; transform: scale(.95); }
+    100% { opacity: 0; transform: scale(1.42); }
+}
+@keyframes lagaxy-impact-ring {
+    0% { opacity: 1; transform: translate(-50%, -50%) scale(.2); }
+    100% { opacity: 0; transform: translate(-50%, -50%) scale(1.42); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .lagaxy-afterimage,
+    .lagaxy-light-beam,
+    .lagaxy-source-flash,
+    .lagaxy-impact-burst,
+    .lagaxy-impact-burst::before,
+    .lagaxy-impact-burst::after {
+        animation-duration: 1ms !important;
+    }
+}
