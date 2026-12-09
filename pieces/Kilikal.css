@@ -51,3 +51,101 @@
 
 .image-missing { opacity: .25; }
 .unit-info-image { width: 100%; height: 100%; padding: 4px; object-fit: contain; }
+
+
+/* Kilikal movement: stylized crimson streaks flow around the piece (non-graphic). */
+.kilikal-move-blood {
+    position: absolute;
+    z-index: 6;
+    inset: 5%;
+    pointer-events: none;
+    border-radius: 48%;
+    background:
+        radial-gradient(ellipse 8% 25% at 26% 21%, rgba(255, 45, 75, .96) 0 48%, transparent 76%),
+        radial-gradient(ellipse 7% 31% at 70% 17%, rgba(220, 22, 54, .92) 0 46%, transparent 76%),
+        radial-gradient(ellipse 7% 23% at 82% 56%, rgba(255, 65, 91, .9) 0 44%, transparent 76%),
+        radial-gradient(ellipse 6% 22% at 18% 65%, rgba(210, 20, 53, .9) 0 44%, transparent 76%);
+    filter: drop-shadow(0 0 5px rgba(255, 25, 61, .55));
+    animation: kilikal-crimson-flow 590ms ease-out both;
+}
+
+.kilikal-move-blood::before,
+.kilikal-move-blood::after {
+    content: "";
+    position: absolute;
+    inset: 12%;
+    border: 1.5px solid rgba(255, 49, 79, .78);
+    border-radius: 42% 58% 48% 52%;
+    transform: rotate(-28deg) scale(.72);
+    opacity: 0;
+}
+
+.kilikal-move-blood::before {
+    border-left-color: transparent;
+    border-bottom-color: rgba(255, 49, 79, .3);
+    animation: kilikal-flow-ring 590ms ease-out both;
+}
+
+.kilikal-move-blood::after {
+    inset: 22%;
+    border-top-color: transparent;
+    border-right-color: rgba(255, 49, 79, .35);
+    transform: rotate(34deg) scale(.6);
+    animation: kilikal-flow-ring 590ms 45ms ease-out both;
+}
+
+/* Kilikal attack: a crimson angular burst appears on the struck tile. */
+.kilikal-hit-burst {
+    position: absolute;
+    z-index: 9;
+    inset: 4%;
+    pointer-events: none;
+    background: radial-gradient(circle, rgba(255, 35, 69, .38) 0 13%, rgba(255, 35, 69, .12) 34%, transparent 70%);
+    filter: drop-shadow(0 0 8px rgba(255, 20, 55, .7));
+    animation: kilikal-hit-bloom 540ms cubic-bezier(.16, .72, .2, 1) both;
+}
+
+.kilikal-hit-burst::before {
+    content: "";
+    position: absolute;
+    inset: 8%;
+    background: rgba(255, 43, 75, .16);
+    border: 2px solid rgba(255, 58, 88, .96);
+    clip-path: polygon(50% 0, 59% 34%, 100% 50%, 62% 60%, 50% 100%, 39% 63%, 0 50%, 39% 39%);
+    box-shadow: 0 0 10px rgba(255, 30, 65, .75);
+}
+
+.kilikal-hit-burst::after {
+    content: "";
+    position: absolute;
+    inset: 19%;
+    border: 1.5px solid rgba(255, 225, 231, .95);
+    transform: rotate(45deg) scale(.7);
+    opacity: 0;
+    animation: kilikal-hit-ring 500ms ease-out both;
+}
+
+@keyframes kilikal-crimson-flow {
+    0% { opacity: 0; transform: translateY(-5%) scale(.82); }
+    24% { opacity: .98; }
+    68% { opacity: .78; transform: translateY(3%) scale(1.04); }
+    100% { opacity: 0; transform: translateY(9%) scale(1.1); }
+}
+
+@keyframes kilikal-flow-ring {
+    0% { opacity: 0; transform: rotate(-28deg) scale(.65); }
+    35% { opacity: .9; }
+    100% { opacity: 0; transform: rotate(18deg) scale(1.12); }
+}
+
+@keyframes kilikal-hit-bloom {
+    0% { opacity: 0; transform: scale(.28) rotate(-12deg); }
+    28% { opacity: 1; transform: scale(1) rotate(0deg); }
+    100% { opacity: 0; transform: scale(1.28) rotate(12deg); }
+}
+
+@keyframes kilikal-hit-ring {
+    0% { opacity: 0; transform: rotate(45deg) scale(.3); }
+    34% { opacity: .96; }
+    100% { opacity: 0; transform: rotate(90deg) scale(1.4); }
+}
