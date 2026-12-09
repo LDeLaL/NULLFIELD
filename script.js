@@ -474,18 +474,6 @@
             }
         }
 
-        // The tactical blast emits a blue pulse over the full eight-square area,
-        // including empty squares, not only squares containing enemy units.
-        for (const [dr, dc] of adjacentOffsets) {
-            const flashRow = row + dr;
-            const flashCol = col + dc;
-            if (!inBounds(flashRow, flashCol)) continue;
-            const flashSquare = elements.board.querySelector(
-                `.board-square[data-row="${flashRow}"][data-col="${flashCol}"]`
-            );
-            animateLagaxyTacticalFlash(flashSquare);
-        }
-
         if (captured.length) {
             const capturedIds = new Set(captured.map(target => target.id));
             gameState.units = gameState.units.filter(candidate => !capturedIds.has(candidate.id));
@@ -646,12 +634,24 @@
             impactSquares.push({ row: targetRow, col: targetCol, destroyed });
 
             if (destroyed) {
-                animateCapturedPiece(targetSquare);
+                animateLagaxyTacticalCapture(targetSquare);
                 captured.push(before);
             } else {
                 hitUnitIds.push(target.id);
             }
             affected.push({ target: before, damage: 8, healthAfter: target.health, destroyed });
+        }
+
+        // The tactical blast emits a blue pulse over all eight surrounding
+        // squares, including empty squares, not only squares containing units.
+        for (const [dr, dc] of adjacentOffsets) {
+            const flashRow = row + dr;
+            const flashCol = col + dc;
+            if (!inBounds(flashRow, flashCol)) continue;
+            const flashSquare = elements.board.querySelector(
+                `.board-square[data-row="${flashRow}"][data-col="${flashCol}"]`
+            );
+            animateLagaxyTacticalFlash(flashSquare);
         }
 
         if (captured.length) {
@@ -986,6 +986,43 @@
     // Blue pulse across each square touched by Lagaxy's tactical blast.
     function animateLagaxyTacticalFlash(square) {
         addTimedSquareEffect(square, "lagaxy-tactical-flash", 620);
+    }
+
+    // A captured unit in Lagaxy's tactical blast is wrapped in a blue-violet
+    // energy burst. The effect is viewport-fixed so it survives board rerenders.
+    function animateLagaxyTacticalCapture(square) {
+        const original = square?.querySelector(".board-piece-image");
+        if (!original) return;
+
+        const rect = original.getBoundingClientRect();
+        const effect = document.createElement("div");
+        effect.className = "lagaxy-tactical-capture-effect";
+        effect.setAttribute("aria-hidden", "true");
+        effect.style.left = `${rect.left}px`;
+        effect.style.top = `${rect.top}px`;
+        effect.style.width = `${rect.width}px`;
+        effect.style.height = `${rect.height}px`;
+
+        const ghost = original.cloneNode(true);
+        ghost.className = "lagaxy-tactical-capture-piece";
+        ghost.removeAttribute("alt");
+        ghost.setAttribute("aria-hidden", "true");
+        ghost.draggable = false;
+        effect.appendChild(ghost);
+
+        // Jagged energy fragments shoot out from the center as the piece fades.
+        for (let index = 0; index < 8; index += 1) {
+            const shard = document.createElement("span");
+            shard.className = "lagaxy-tactical-capture-shard";
+            shard.style.setProperty("--shard-angle", `${index * 45 + 12}deg`);
+            shard.style.setProperty("--shard-delay", `${(index % 4) * 18}ms`);
+            effect.appendChild(shard);
+        }
+
+        document.body.appendChild(effect);
+        window.setTimeout(() => {
+            if (effect.isConnected) effect.remove();
+        }, 900);
     }
 
     // Lagaxy leaves a luminous silhouette behind whenever it moves.
