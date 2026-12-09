@@ -169,16 +169,16 @@
         const canActivate = gameState.phase === "PLAY" &&
             entity.team === gameState.currentTurn &&
             canUseAction("move", entity.team);
-        const hasCoins = gameState.coins[entity.team] >= 2;
+        const hasCoins = gameState.cheatEnabled || gameState.coins[entity.team] >= 2;
         const text = !hasCoins
             ? "NEED 2 COINS"
             : canActivate
-                ? "ACTIVATE HARDCORE · 2 COINS"
+                ? gameState.cheatEnabled ? "ACTIVATE HARDCORE · FREE" : "ACTIVATE HARDCORE · 2 COINS"
                 : "YOUR TURN ONLY";
         const status = !hasCoins
             ? "You need 2 coins to activate this ability."
             : canActivate
-                ? "Costs 2 coins. Does not consume a turn action."
+                ? `${gameState.cheatEnabled ? "CHEAT MODE: no coins will be spent. " : "Costs 2 coins. "}Does not consume a turn action.`
                 : `Available during ${entity.team}'s turn when a move action is available.`;
         return { text, disabled: !canActivate || !hasCoins, armed: false, status };
     }
@@ -194,16 +194,16 @@
         const canActivate = gameState.phase === "PLAY" &&
             entity.team === gameState.currentTurn &&
             canUseAction("move", entity.team);
-        const hasCoins = gameState.coins[entity.team] >= 3;
+        const hasCoins = gameState.cheatEnabled || gameState.coins[entity.team] >= 3;
         const text = !hasCoins
             ? "NEED 3 COINS"
             : canActivate
-                ? "ACTIVATE KILLUST · 3 COINS"
+                ? gameState.cheatEnabled ? "ACTIVATE KILLUST · FREE" : "ACTIVATE KILLUST · 3 COINS"
                 : "YOUR TURN ONLY";
         const status = !hasCoins
             ? "You need 3 coins to activate KILLUST."
             : canActivate
-                ? "Costs 3 coins. Does not consume a turn action. Active until your current turn ends."
+                ? `${gameState.cheatEnabled ? "CHEAT MODE: no coins will be spent. " : "Costs 3 coins. "}Does not consume a turn action. Active until your current turn ends.`
                 : `Available during ${entity.team}'s turn when a move action is available.`;
         return { text, disabled: !canActivate || !hasCoins, armed: false, status };
     }
@@ -230,7 +230,7 @@
         const status = !hasCoins
             ? "You need 8 coins to activate SOLVERN."
             : canActivate
-                ? `${gameState.cheatEnabled ? "CHEAT MODE: no coins will be spent. " : "Costs 8 coins. "}Deals 3 damage to every other unit on Lumin's horizontal row, including allied units. Does not consume a turn action.`
+                ? `${gameState.cheatEnabled ? "CHEAT MODE: no coins will be spent. " : "Costs 8 coins. "}Deals 3 damage to enemy units on Lumin's horizontal row. Does not consume a turn action.`
                 : `Available during ${entity.team}'s turn when a move action is available.`;
         return { text, disabled: !canActivate || !hasCoins, armed: false, status };
     }
@@ -263,7 +263,7 @@
         const status = !hasCoins
             ? "You need 10 coins to activate LAGAXY."
             : canActivate
-                ? `${gameState.cheatEnabled ? "CHEAT MODE: no coins will be spent. " : "Costs 10 coins. "}Choose an empty square in the three vertical attack columns. Teleporting uses one move action and deals 8 damage to every unit in the surrounding eight squares, including allies.`
+                ? `${gameState.cheatEnabled ? "CHEAT MODE: no coins will be spent. " : "Costs 10 coins. "}Choose an empty square in the three vertical attack columns. Teleporting uses one move action and deals 8 damage to enemy units in the surrounding eight squares.`
                 : `Available during ${entity.team}'s turn when a move action is available.`;
         return { text, disabled: !canActivate || !hasCoins, armed: false, status };
     }
@@ -377,7 +377,7 @@
             updateTacticalPopupContent(unit);
             return false;
         }
-        if (gameState.coins[unit.team] < 2 || !spendCoins(unit.team, 2)) {
+        if ((!gameState.cheatEnabled && gameState.coins[unit.team] < 2) || !spendCoins(unit.team, 2)) {
             setBoardHint("HARDCORE requires 2 coins.");
             showUnitInfo(unit);
             updateTacticalPopupContent(unit);
@@ -407,7 +407,7 @@
             updateTacticalPopupContent(unit);
             return false;
         }
-        if (gameState.coins[unit.team] < 3 || !spendCoins(unit.team, 3)) {
+        if ((!gameState.cheatEnabled && gameState.coins[unit.team] < 3) || !spendCoins(unit.team, 3)) {
             setBoardHint("KILLUST requires 3 coins.");
             showUnitInfo(unit);
             updateTacticalPopupContent(unit);
@@ -437,10 +437,10 @@
             return false;
         }
         const targets = gameState.units.filter(candidate =>
-            candidate.id !== unit.id && candidate.row === unit.row
+            candidate.team === enemyOf(unit.team) && candidate.row === unit.row
         );
         if (targets.length === 0) {
-            setBoardHint("SOLVERN cannot be activated because there are no other units on Lumin's horizontal row.");
+            setBoardHint("SOLVERN cannot be activated because there are no enemy units on Lumin's horizontal row.");
             showUnitInfo(unit);
             updateTacticalPopupContent(unit);
             return false;
@@ -479,7 +479,7 @@
             gameState.units = gameState.units.filter(candidate => !capturedIds.has(candidate.id));
         }
 
-        // Enemy captures grant the standard +1 coin reward; allied losses do not.
+        // Only enemy units can be affected; each captured enemy grants +1 coin.
         const enemyCaptures = captured.filter(target => target.team !== unit.team).length;
         if (enemyCaptures > 0) addCoins(unit.team, enemyCaptures);
 
@@ -566,7 +566,7 @@
         renderSummonLists();
         renderUnits();
         showUnitInfo(unit);
-        setBoardHint("LAGAXY TELEPORT: choose an empty highlighted square in the three vertical attack columns. The landing uses one move action and triggers an 8-damage blast in all eight surrounding squares.");
+        setBoardHint("LAGAXY TELEPORT: choose an empty highlighted square in the three vertical attack columns. The landing uses one move action and deals 8 damage to enemy units in the eight surrounding squares.");
         return true;
     }
 
@@ -623,7 +623,7 @@
             const targetCol = col + dc;
             if (!inBounds(targetRow, targetCol)) continue;
             const target = getUnitAt(targetRow, targetCol);
-            if (!target || target.id === unit.id) continue;
+            if (!target || target.team !== enemyOf(unit.team)) continue;
 
             const targetSquare = elements.board.querySelector(
                 `.board-square[data-row="${targetRow}"][data-col="${targetCol}"]`
@@ -711,10 +711,10 @@
             elements.tacticalPopupDescription.textContent = "Spend 3 coins to extend Kilikal's movement and attack range to two squares in the four orthogonal directions. The effect lasts until the end of this turn.";
         } else if (unit.pieceId === "lumin") {
             elements.tacticalPopupTitle.textContent = `${unit.team} LUMIN · SOLVERN`;
-            elements.tacticalPopupDescription.textContent = "Spend 8 coins to deal 3 damage to every other unit on Lumin's horizontal row, including allied units. SOLVERN does not consume a turn action.";
+            elements.tacticalPopupDescription.textContent = "Spend 8 coins to deal 3 damage to enemy units on Lumin's horizontal row. SOLVERN does not consume a turn action.";
         } else if (unit.pieceId === "lagaxy") {
             elements.tacticalPopupTitle.textContent = `${unit.team} LAGAXY · TELEPORT BLAST`;
-            elements.tacticalPopupDescription.textContent = "Spend 10 coins, then choose an empty square in Lagaxy's three vertical attack columns. Teleporting consumes one move action and deals 8 damage to every unit in the eight surrounding squares, including allies.";
+            elements.tacticalPopupDescription.textContent = "Spend 10 coins, then choose an empty square in Lagaxy's three vertical attack columns. Teleporting consumes one move action and deals 8 damage to enemy units in the eight surrounding squares.";
         } else {
             elements.tacticalPopupTitle.textContent = `${unit.team} RAES · HARDCORE`;
             elements.tacticalPopupDescription.textContent = "Arms the next successful move or capture. On landing, deals 1 damage to every enemy unit in the surrounding 8 squares.";
@@ -946,7 +946,11 @@
     }
 
     function animateRaesMoveFlash(square) {
-        addTimedSquareEffect(square, "raes-move-flash", 480);
+        addTimedSquareEffect(square, "raes-move-flash", 620);
+    }
+
+    function animateRaesAttackFlash(square) {
+        addTimedSquareEffect(square, "raes-attack-flash", 620);
     }
 
     function animateRaesHardcoreFlash(square) {
@@ -1145,22 +1149,26 @@
         const selected = getSelectedUnit();
         const lagaxyPendingUnit = gameState.units.find(unit => unit.id === gameState.pendingLagaxyTeleportUnitId) || null;
         const targetingLagaxy = Boolean(lagaxyPendingUnit);
+        const canShowRanges = Boolean(selected &&
+            selected.team === gameState.currentTurn &&
+            canUseAction("move", selected.team) &&
+            !targetingLagaxy);
         const targets = getLegalTargets(selected);
         const moveKeys = new Set((targetingLagaxy ? [] : targets.moves).map(pos => `${pos.row},${pos.col}`));
+        const attackKeys = new Set((targetingLagaxy ? [] : targets.attacks).map(pos => `${pos.row},${pos.col}`));
+        const attackPreviewKeys = new Set();
 
-        // Lagaxy's attack range is a visual lane, not only a list of occupied
-        // enemy squares. Keep the real attack validation in getLegalTargets(),
-        // but show every square in its three columns while it can act.
-        const canShowLagaxyRange = selected?.pieceId === "lagaxy" &&
-            selected.team === gameState.currentTurn &&
-            canUseAction("move", selected.team);
-        const visibleAttackTargets = canShowLagaxyRange
-            ? getPieceTargets(selected, "attack").filter(pos => {
+        // Show the theoretical attack-only area faintly, but don't paint an
+        // empty square as an attack when it is also a valid move destination.
+        // Actual enemy targets remain fully marked (and split when movable).
+        if (canShowRanges) {
+            for (const pos of getPieceTargets(selected, "attack")) {
+                const key = `${pos.row},${pos.col}`;
                 const occupant = getUnitAt(pos.row, pos.col);
-                return !occupant || occupant.team !== selected.team;
-            })
-            : targets.attacks;
-        const attackKeys = new Set((targetingLagaxy ? [] : visibleAttackTargets).map(pos => `${pos.row},${pos.col}`));
+                if (!occupant && !moveKeys.has(key)) attackPreviewKeys.add(key);
+            }
+        }
+
         const hardcoreKeys = new Set(getHardcorePreviewTargets(selected, targets).map(pos => `${pos.row},${pos.col}`));
         const lagaxyKeys = new Set(getLagaxyTeleportTargets(lagaxyPendingUnit).map(pos => `${pos.row},${pos.col}`));
         const pending = gameState.pendingSummon;
@@ -1173,6 +1181,7 @@
             square.classList.toggle("summon-target", Boolean(validSummonSquare));
             square.classList.toggle("move-target", !pending && moveKeys.has(key));
             square.classList.toggle("attack-target", !pending && attackKeys.has(key));
+            square.classList.toggle("attack-preview", !pending && attackPreviewKeys.has(key));
             square.classList.toggle("hardcore-target", !pending && hardcoreKeys.has(key));
             square.classList.toggle("lagaxy-teleport-target", !pending && targetingLagaxy && lagaxyKeys.has(key));
         });
@@ -1792,6 +1801,9 @@
             if (unit.pieceId === "oert") {
                 animateOertAttackFlash(attackerSquare);
                 animateOertAttackFlash(targetSquare);
+            } else if (unit.pieceId === "raes") {
+                animateRaesAttackFlash(attackerSquare);
+                animateRaesAttackFlash(targetSquare);
             } else if (unit.pieceId === "pifer") {
                 animatePifeRAimReticle(targetSquare);
             } else if (unit.pieceId === "kilikal") {
