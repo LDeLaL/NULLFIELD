@@ -971,6 +971,66 @@
         addTimedSquareEffect(square, "kilikal-hit-burst", 620);
     }
 
+    // Lagaxy leaves a luminous silhouette behind whenever it moves.
+    function animateLagaxyAfterimage(square) {
+        const original = square?.querySelector(".board-piece-image");
+        if (!original) return;
+
+        const afterimage = original.cloneNode(true);
+        afterimage.className = "lagaxy-afterimage";
+        afterimage.removeAttribute("alt");
+        afterimage.setAttribute("aria-hidden", "true");
+        afterimage.draggable = false;
+        square.appendChild(afterimage);
+
+        const cleanup = () => {
+            if (afterimage.isConnected) afterimage.remove();
+        };
+        afterimage.addEventListener("animationend", cleanup, { once: true });
+        window.setTimeout(cleanup, 520);
+    }
+
+    // A fast beam travels from Lagaxy's current square to the struck unit,
+    // then a bright burst marks the impact point. Coordinates are converted
+    // back from viewport pixels so board zoom and panning do not offset it.
+    function animateLagaxyAttackBeam(sourceSquare, targetSquare) {
+        if (!sourceSquare || !targetSquare || !elements.board) return;
+
+        const sourceRect = sourceSquare.getBoundingClientRect();
+        const targetRect = targetSquare.getBoundingClientRect();
+        const boardRect = elements.board.getBoundingClientRect();
+        const zoom = Math.max(0.01, Number(gameState.zoom) || 1);
+        const sourceX = (sourceRect.left + sourceRect.width / 2 - boardRect.left) / zoom;
+        const sourceY = (sourceRect.top + sourceRect.height / 2 - boardRect.top) / zoom;
+        const dx = (targetRect.left + targetRect.width / 2 - sourceRect.left - sourceRect.width / 2) / zoom;
+        const dy = (targetRect.top + targetRect.height / 2 - sourceRect.top - sourceRect.height / 2) / zoom;
+        const distance = Math.hypot(dx, dy);
+        const angle = Math.atan2(dy, dx) * 180 / Math.PI;
+
+        const beam = document.createElement("div");
+        beam.className = "lagaxy-light-beam";
+        beam.setAttribute("aria-hidden", "true");
+        beam.style.left = `${sourceX}px`;
+        beam.style.top = `${sourceY}px`;
+        beam.style.setProperty("--lagaxy-distance", `${distance}px`);
+        beam.style.setProperty("--lagaxy-angle", `${angle}deg`);
+        elements.board.appendChild(beam);
+
+        const cleanupBeam = () => {
+            if (beam.isConnected) beam.remove();
+        };
+        beam.addEventListener("animationend", cleanupBeam, { once: true });
+        window.setTimeout(cleanupBeam, 420);
+
+        // The short delay makes the impact feel synchronized with the beam.
+        window.setTimeout(() => {
+            if (targetSquare.isConnected) {
+                addTimedSquareEffect(targetSquare, "lagaxy-impact-burst", 760);
+            }
+        }, 145);
+        addTimedSquareEffect(sourceSquare, "lagaxy-source-flash", 420);
+    }
+
     // Y: leave a short image trail on every tile crossed by its straight path.
     function animateYPathAfterimages(fromRow, fromCol, toRow, toCol) {
         const rowDelta = toRow - fromRow;
@@ -1752,6 +1812,7 @@
             );
             const fromRect = fromSquare?.getBoundingClientRect();
             if (unit.pieceId === "oert") animateOertAfterimage(fromSquare);
+            if (unit.pieceId === "lagaxy") animateLagaxyAfterimage(fromSquare);
             if (unit.pieceId === "y") animateYPathAfterimages(fromRow, fromCol, row, col);
             unit.row = row;
             unit.col = col;
@@ -1798,7 +1859,9 @@
             const targetSquare = elements.board.querySelector(
                 `.board-square[data-row="${row}"][data-col="${col}"]`
             );
-            if (unit.pieceId === "oert") {
+            if (unit.pieceId === "lagaxy") {
+                animateLagaxyAttackBeam(attackerSquare, targetSquare);
+            } else if (unit.pieceId === "oert") {
                 animateOertAttackFlash(attackerSquare);
                 animateOertAttackFlash(targetSquare);
             } else if (unit.pieceId === "raes") {
@@ -1812,23 +1875,28 @@
                 animateLuminHitFlare(targetSquare);
             }
             const targetSnapshotBefore = { ...target };
+            const lagaxyCanAdvanceOnCapture = unit.pieceId === "lagaxy" &&
+                containsPosition(getPieceTargets(unit, "move"), row, col);
 
             target.health -= damage;
             const wasDestroyed = target.health <= 0;
             const targetSnapshot = { ...target };
 
             if (wasDestroyed) {
-                // Lagaxy's ranged column attacks never move it, even when they capture.
-                // Other units retain the standard capture-and-advance behavior.
+                // Captures normally advance the attacker. Lagaxy only stays put
+                // when the target was reached by its long-range column attack.
                 animateCapturedPiece(targetSquare);
                 gameState.units = gameState.units.filter(candidate => candidate.id !== target.id);
                 gameState.selectedUnitId = unit.id;
                 addCoins(unit.team, 1);
 
-                if (unit.pieceId === "lagaxy") {
+                const lagaxyRangedCapture = unit.pieceId === "lagaxy" && !lagaxyCanAdvanceOnCapture;
+                if (lagaxyRangedCapture) {
+                    // A long-range column attack captures from a distance; Lagaxy stays put.
                     renderUnits({ type: "hit", unitId: unit.id });
                 } else {
                     if (unit.pieceId === "oert") animateOertAfterimage(attackerSquare);
+                    if (unit.pieceId === "lagaxy") animateLagaxyAfterimage(attackerSquare);
                     if (unit.pieceId === "y") animateYPathAfterimages(attackerFromRow, attackerFromCol, row, col);
                     unit.row = row;
                     unit.col = col;
@@ -1857,8 +1925,8 @@
                 ? ` ${targetSnapshot.hardcore.message}`
                 : "";
             const captureMessage = wasDestroyed
-                ? unit.pieceId === "lagaxy"
-                    ? " — unit captured, Lagaxy held position, +1 coin"
+                ? unit.pieceId === "lagaxy" && !lagaxyCanAdvanceOnCapture
+                    ? " — ranged unit captured, Lagaxy held position, +1 coin"
                     : ` — unit captured, attacker advanced to ${unit.coordinate}, +1 coin`
                 : ` — ${target.health} HP left`;
             setBoardHint(`${unit.team} ${unit.name} attacked ${target.team} ${target.name} at ${target.coordinate} for ${damage} damage${captureMessage}.${hardcoreMessage}`);
