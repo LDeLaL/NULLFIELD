@@ -108,10 +108,22 @@ button:focus-visible { outline: 2px solid var(--purple-light); outline-offset: 2
     opacity: 1; transform: scale(1);
 }
 .board-square.lagaxy-teleport-target::after {
-    width: 58%; height: 58%; border: 2px solid rgba(255, 218, 112, .78);
-    border-radius: 16%; background: rgba(255, 205, 82, .13);
-    box-shadow: 0 0 0 1px rgba(41, 31, 13, .18), 0 0 10px rgba(255, 205, 82, .32);
+    /* A faceted, slightly irregular violet sigil instead of a plain square. */
+    width: 66%; height: 66%;
+    border: 2px solid rgba(190, 145, 255, .88);
+    border-radius: 0;
+    clip-path: polygon(50% 0%, 68% 15%, 100% 34%, 84% 55%, 92% 82%, 62% 87%, 50% 100%, 35% 86%, 7% 82%, 16% 54%, 0% 34%, 32% 15%);
+    background: linear-gradient(135deg, rgba(178, 116, 255, .28), rgba(111, 67, 202, .23));
+    box-shadow: 0 0 0 1px rgba(220, 196, 255, .16), 0 0 12px rgba(155, 102, 255, .34);
     opacity: 1; transform: scale(1);
+}
+.board-square.lagaxy-teleport-target::before {
+    content: ""; position: absolute; z-index: 2; pointer-events: none;
+    width: 34%; height: 34%;
+    border: 1px solid rgba(220, 198, 255, .62);
+    transform: rotate(45deg);
+    background: rgba(184, 139, 255, .12);
+    box-shadow: 0 0 8px rgba(164, 111, 255, .28);
 }
 .board-square.move-target.attack-target::after {
     inset: 10%; width: auto; height: auto; border: 1.5px solid rgba(255,255,255,.48);
