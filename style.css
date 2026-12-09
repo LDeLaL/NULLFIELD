@@ -77,52 +77,59 @@ button:focus-visible { outline: 2px solid var(--purple-light); outline-offset: 2
 .board-square.summon-target::after,
 .board-square.move-target::after,
 .board-square.attack-target::after,
+.board-square.attack-preview::after,
 .board-square.lagaxy-teleport-target::after {
     content: ""; position: absolute; z-index: 3; pointer-events: none;
     opacity: 0; transform: scale(.58);
     transition: opacity 170ms ease, transform 220ms cubic-bezier(.2,.75,.25,1), box-shadow 180ms ease;
 }
 .board-square.summon-target::after {
-    width: 42%; height: 42%; border: 2px solid rgba(157,95,226,.96); border-radius: 50%;
-    background: rgba(157,95,226,.42); box-shadow: 0 0 0 2px rgba(255,255,255,.42), 0 0 14px rgba(157,95,226,.58);
+    width: 42%; height: 42%; border: 2px solid rgba(157,95,226,.72); border-radius: 50%;
+    background: rgba(157,95,226,.24); box-shadow: 0 0 0 1px rgba(255,255,255,.24), 0 0 9px rgba(157,95,226,.32);
     opacity: 1; transform: scale(1);
 }
 /* Summon markers use the overlay below and never replace the active board theme. */
 .board-square.summon-target { box-shadow: inset 0 0 0 2px rgba(157,95,226,.65); }
 .board-square.move-target::after {
     width: 31%; height: 31%; border-radius: 50%;
-    background: rgba(157,95,226,.86);
-    box-shadow: 0 0 0 2px rgba(255,255,255,.62), 0 0 12px rgba(157,95,226,.48);
+    background: rgba(157,95,226,.58);
+    box-shadow: 0 0 0 1px rgba(255,255,255,.36), 0 0 7px rgba(157,95,226,.30);
     opacity: 1; transform: scale(1);
 }
 .board-square.attack-target::after {
-    inset: 11%; border: 3px solid rgba(235,65,91,.98); border-radius: 50%;
-    background: rgba(235,65,91,.24); box-shadow: 0 0 10px rgba(235,65,91,.28);
+    inset: 11%; border: 2px solid rgba(235,65,91,.76); border-radius: 50%;
+    background: rgba(235,65,91,.15); box-shadow: 0 0 7px rgba(235,65,91,.18);
+    opacity: 1; transform: scale(1);
+}
+.board-square.attack-preview::after {
+    inset: 17%; width: auto; height: auto; border: 1.5px solid rgba(235,65,91,.38);
+    border-radius: 50%; background: rgba(235,65,91,.055);
+    box-shadow: 0 0 4px rgba(235,65,91,.08);
     opacity: 1; transform: scale(1);
 }
 .board-square.lagaxy-teleport-target::after {
-    width: 58%; height: 58%; border: 3px solid rgba(255, 218, 112, .98);
-    border-radius: 16%; background: rgba(255, 205, 82, .2);
-    box-shadow: 0 0 0 2px rgba(41, 31, 13, .28), 0 0 16px rgba(255, 205, 82, .52);
+    width: 58%; height: 58%; border: 2px solid rgba(255, 218, 112, .78);
+    border-radius: 16%; background: rgba(255, 205, 82, .13);
+    box-shadow: 0 0 0 1px rgba(41, 31, 13, .18), 0 0 10px rgba(255, 205, 82, .32);
     opacity: 1; transform: scale(1);
 }
 .board-square.move-target.attack-target::after {
-    inset: 10%; width: auto; height: auto; border: 2px solid rgba(255,255,255,.72);
+    inset: 10%; width: auto; height: auto; border: 1.5px solid rgba(255,255,255,.48);
     border-radius: 50%;
-    background: linear-gradient(135deg, rgba(235,65,91,.82) 0 50%, rgba(157,95,226,.86) 50% 100%);
-    box-shadow: 0 0 12px rgba(190,90,185,.42);
+    background: linear-gradient(135deg, rgba(235,65,91,.62) 0 50%, rgba(157,95,226,.62) 50% 100%);
+    box-shadow: 0 0 8px rgba(190,90,185,.24);
     opacity: 1; transform: scale(1);
 }
 /* HARDCORE's red preview marks every square that could be caught by its next-landing blast. */
 .board-square.hardcore-target::after {
-    inset: 12%; width: auto; height: auto; border: 3px solid rgba(235,65,91,.98);
+    inset: 12%; width: auto; height: auto; border: 2px solid rgba(235,65,91,.72);
     border-radius: 50%;
-    background: radial-gradient(circle, rgba(235,65,91,.34) 0 34%, rgba(235,65,91,.13) 36% 100%);
-    box-shadow: inset 0 0 9px rgba(235,65,91,.24), 0 0 12px rgba(235,65,91,.48);
+    background: radial-gradient(circle, rgba(235,65,91,.22) 0 34%, rgba(235,65,91,.08) 36% 100%);
+    box-shadow: inset 0 0 7px rgba(235,65,91,.16), 0 0 8px rgba(235,65,91,.28);
     opacity: 1; transform: scale(1);
 }
 .board-square.move-target.hardcore-target::after {
-    background: radial-gradient(circle, rgba(157,95,226,.9) 0 17%, rgba(235,65,91,.22) 20% 100%);
+    background: radial-gradient(circle, rgba(157,95,226,.64) 0 17%, rgba(235,65,91,.14) 20% 100%);
 }
 
 /* The armed Raes keeps a soft violet charge aura until its next landing. */
