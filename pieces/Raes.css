@@ -34,36 +34,47 @@
 
 /* Raes: blue square pulse on each movement destination. */
 .raes-move-flash,
+.raes-attack-flash,
 .raes-hardcore-flash {
     position: absolute;
     z-index: 7;
-    inset: 12%;
+    inset: 7%;
     pointer-events: none;
 }
 
 .raes-move-flash {
-    border: 2px solid rgba(92, 177, 255, .94);
-    background: rgba(72, 159, 255, .18);
-    box-shadow: inset 0 0 8px rgba(72, 159, 255, .2), 0 0 9px rgba(72, 159, 255, .42);
-    animation: raes-blue-square-pulse 410ms cubic-bezier(.16, .72, .24, 1) both;
+    border: 3px solid rgba(112, 194, 255, .98);
+    background: rgba(72, 159, 255, .28);
+    box-shadow: inset 0 0 12px rgba(72, 159, 255, .38), 0 0 15px rgba(72, 159, 255, .72);
+    animation: raes-blue-square-pulse 620ms cubic-bezier(.16, .72, .24, 1) both;
+}
+
+/* Direct attacks get a blue-white lock-on flash on the attacker and target. */
+.raes-attack-flash {
+    border: 3px solid rgba(126, 202, 255, .98);
+    background: radial-gradient(circle, rgba(109, 190, 255, .36), rgba(72, 159, 255, .08) 68%, transparent 100%);
+    box-shadow: inset 0 0 13px rgba(117, 194, 255, .42), 0 0 16px rgba(72, 159, 255, .76);
+    animation: raes-blue-square-pulse 620ms cubic-bezier(.16, .72, .24, 1) both;
 }
 
 /* HARDCORE: red square pulses mark the eight-square blast area on detonation. */
 .raes-hardcore-flash {
-    border: 2px solid rgba(255, 68, 91, .96);
-    background: rgba(255, 55, 82, .16);
-    box-shadow: inset 0 0 8px rgba(255, 55, 82, .2), 0 0 10px rgba(255, 55, 82, .48);
-    animation: raes-red-square-pulse 500ms cubic-bezier(.16, .72, .24, 1) both;
+    border: 3px solid rgba(255, 78, 104, .98);
+    background: rgba(255, 55, 82, .24);
+    box-shadow: inset 0 0 12px rgba(255, 55, 82, .32), 0 0 15px rgba(255, 55, 82, .66);
+    animation: raes-red-square-pulse 640ms cubic-bezier(.16, .72, .24, 1) both;
 }
 
 @keyframes raes-blue-square-pulse {
-    0% { opacity: 0; transform: scale(.62); }
-    32% { opacity: .95; transform: scale(.96); }
-    100% { opacity: 0; transform: scale(1.2); }
+    0% { opacity: 0; transform: scale(.52); }
+    25% { opacity: 1; transform: scale(1); }
+    58% { opacity: .88; transform: scale(1.04); }
+    100% { opacity: 0; transform: scale(1.28); }
 }
 
 @keyframes raes-red-square-pulse {
-    0% { opacity: 0; transform: scale(.68); }
-    24% { opacity: 1; transform: scale(1); }
-    100% { opacity: 0; transform: scale(1.22); }
+    0% { opacity: 0; transform: scale(.5); }
+    22% { opacity: 1; transform: scale(1); }
+    58% { opacity: .92; transform: scale(1.05); }
+    100% { opacity: 0; transform: scale(1.3); }
 }
