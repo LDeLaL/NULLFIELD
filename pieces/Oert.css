@@ -31,3 +31,40 @@
 
 .image-missing { opacity: .25; }
 .unit-info-image { width: 100%; height: 100%; padding: 4px; object-fit: contain; }
+
+/* Oert: a faint copy remains on the departure tile while it moves. */
+.oert-afterimage {
+    position: absolute;
+    z-index: 4;
+    top: 8%;
+    left: 8%;
+    width: 84%;
+    height: 84%;
+    object-fit: contain;
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-drag: none;
+    animation: oert-afterimage-fade 300ms ease-out both;
+}
+
+/* Oert: a soft square pulse appears under both the attacker and its target. */
+.oert-attack-flash {
+    position: absolute;
+    z-index: 7;
+    inset: 14%;
+    border: 2px solid rgba(244, 239, 251, .72);
+    background: rgba(244, 239, 251, .12);
+    pointer-events: none;
+    animation: oert-attack-square 380ms cubic-bezier(.18, .72, .25, 1) both;
+}
+
+@keyframes oert-afterimage-fade {
+    0% { opacity: .34; transform: scale(.94); }
+    100% { opacity: 0; transform: scale(1.06); }
+}
+
+@keyframes oert-attack-square {
+    0% { opacity: 0; transform: scale(.72); }
+    28% { opacity: .86; transform: scale(.96); }
+    100% { opacity: 0; transform: scale(1.2); }
+}
