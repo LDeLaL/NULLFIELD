@@ -195,3 +195,120 @@
     0% { opacity: 1; transform: translate(-50%, -50%) rotate(45deg) scale(.2); }
     100% { opacity: 0; transform: translate(-50%, -50%) rotate(45deg) scale(1.45); }
 }
+
+/* =========================================
+   LAGAXY TACTICAL CAPTURE: BLUE-VIOLET BURST
+   Used only when the teleport blast destroys a unit.
+   ========================================= */
+.lagaxy-tactical-capture-effect {
+    position: fixed;
+    z-index: 10060;
+    pointer-events: none;
+    isolation: isolate;
+    overflow: visible;
+    animation: lagaxy-tactical-capture-presence 780ms ease-out both;
+}
+
+.lagaxy-tactical-capture-effect::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 138%;
+    height: 138%;
+    border-radius: 50%;
+    background: radial-gradient(circle,
+        rgba(255,255,255,.98) 0 7%,
+        rgba(170,229,255,.94) 18%,
+        rgba(74,160,255,.62) 39%,
+        rgba(128,86,255,.28) 59%,
+        transparent 74%);
+    filter: drop-shadow(0 0 11px rgba(84,179,255,.95));
+    transform: translate(-50%, -50%) scale(.12);
+    animation: lagaxy-tactical-capture-core 720ms cubic-bezier(.12,.78,.18,1) both;
+}
+
+.lagaxy-tactical-capture-effect::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 112%;
+    height: 112%;
+    border: 2px solid rgba(190,232,255,.98);
+    background: rgba(71,155,255,.08);
+    clip-path: polygon(50% 0%, 61% 13%, 84% 4%, 87% 28%, 100% 50%, 85% 64%, 94% 88%, 66% 86%, 50% 100%, 34% 86%, 7% 94%, 14% 66%, 0% 50%, 15% 34%, 6% 10%, 38% 14%);
+    box-shadow: 0 0 12px rgba(126,205,255,.95), inset 0 0 10px rgba(126,205,255,.55);
+    transform: translate(-50%, -50%) rotate(0deg) scale(.18);
+    animation: lagaxy-tactical-capture-shock 650ms cubic-bezier(.1,.72,.2,1) both;
+}
+
+.lagaxy-tactical-capture-piece {
+    position: absolute;
+    z-index: 2;
+    left: 6%;
+    top: 6%;
+    width: 88%;
+    height: 88%;
+    object-fit: contain;
+    filter:
+        brightness(1.8) saturate(.78)
+        drop-shadow(0 0 5px rgba(210,244,255,.98))
+        drop-shadow(0 0 13px rgba(66,165,255,.98))
+        drop-shadow(0 0 21px rgba(139,91,255,.72));
+    animation: lagaxy-tactical-capture-piece 720ms cubic-bezier(.14,.78,.2,1) both;
+}
+
+.lagaxy-tactical-capture-shard {
+    position: absolute;
+    z-index: 3;
+    left: 50%;
+    top: 50%;
+    width: 8px;
+    height: 17px;
+    margin-left: -4px;
+    margin-top: -8px;
+    background: linear-gradient(180deg, #fff 0%, #a8e5ff 38%, #8d72ff 100%);
+    clip-path: polygon(50% 0%, 100% 72%, 54% 100%, 0% 62%);
+    filter: drop-shadow(0 0 5px rgba(116,198,255,.98));
+    transform: rotate(var(--shard-angle)) translateY(-8px) scale(.35);
+    opacity: 0;
+    animation: lagaxy-tactical-capture-shard 610ms cubic-bezier(.12,.72,.18,1) var(--shard-delay) both;
+}
+
+@keyframes lagaxy-tactical-capture-presence {
+    0%, 100% { opacity: 1; }
+    85% { opacity: 1; }
+}
+@keyframes lagaxy-tactical-capture-core {
+    0% { opacity: 0; transform: translate(-50%, -50%) scale(.12); }
+    22% { opacity: 1; transform: translate(-50%, -50%) scale(1.02); }
+    58% { opacity: .86; transform: translate(-50%, -50%) scale(.88); }
+    100% { opacity: 0; transform: translate(-50%, -50%) scale(1.55); }
+}
+@keyframes lagaxy-tactical-capture-shock {
+    0% { opacity: 0; transform: translate(-50%, -50%) rotate(-12deg) scale(.18); }
+    25% { opacity: 1; }
+    100% { opacity: 0; transform: translate(-50%, -50%) rotate(32deg) scale(1.34); }
+}
+@keyframes lagaxy-tactical-capture-piece {
+    0% { opacity: 1; transform: scale(.92) rotate(0deg); filter: brightness(1.5) drop-shadow(0 0 6px rgba(210,244,255,.98)) drop-shadow(0 0 13px rgba(66,165,255,.98)); }
+    24% { opacity: 1; transform: scale(1.18) rotate(-4deg); }
+    58% { opacity: .82; transform: scale(.96) rotate(8deg); }
+    100% { opacity: 0; transform: scale(.28) rotate(24deg); filter: brightness(2.2) blur(5px) drop-shadow(0 0 18px rgba(139,91,255,.95)); }
+}
+@keyframes lagaxy-tactical-capture-shard {
+    0% { opacity: 0; transform: rotate(var(--shard-angle)) translateY(-8px) scale(.35); }
+    22% { opacity: 1; transform: rotate(var(--shard-angle)) translateY(-19px) scale(1); }
+    100% { opacity: 0; transform: rotate(var(--shard-angle)) translateY(-49px) scale(.12); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .lagaxy-tactical-capture-effect,
+    .lagaxy-tactical-capture-effect::before,
+    .lagaxy-tactical-capture-effect::after,
+    .lagaxy-tactical-capture-piece,
+    .lagaxy-tactical-capture-shard {
+        animation-duration: 1ms !important;
+    }
+}
