@@ -495,6 +495,12 @@
             );
             animateDamageImpact(square, 3);
         }
+        for (let col = 0; col < BOARD_SIZE; col += 1) {
+            const square = elements.board.querySelector(
+                `.board-square[data-row="${unit.row}"][data-col="${col}"]`
+            );
+            animateLuminSolvernFlare(square, Math.abs(col - unit.col) * 18);
+        }
 
         const affectedCount = targets.length;
         const destroyedCount = captured.length;
@@ -859,6 +865,10 @@
                         { transform: "scale(1)", filter: "brightness(1) drop-shadow(0 1px 1px rgba(0,0,0,.28))" }
                     ], { duration: 720, easing: "cubic-bezier(.18,.82,.25,1)" });
                 } else if (animation.type === "move" && typeof image.animate === "function") {
+                    if (unit.pieceId === "lumin") {
+                        image.classList.add("lumin-move-glow");
+                        image.addEventListener("animationend", () => image.classList.remove("lumin-move-glow"), { once: true });
+                    }
                     const fromSquare = elements.board.querySelector(
                         `.board-square[data-row="${animation.fromRow}"][data-col="${animation.fromCol}"]`
                     );
@@ -945,6 +955,66 @@
 
     function animatePifeRAimReticle(square) {
         addTimedSquareEffect(square, "pifer-aim-reticle", 640);
+    }
+
+    // Kilikal: stylized crimson streaks flow around the piece after it moves.
+    function animateKilikalMoveBlood(square) {
+        addTimedSquareEffect(square, "kilikal-move-blood", 680);
+    }
+
+    // Kilikal: a sharp red burst marks the unit struck by its attack.
+    function animateKilikalHitBurst(square) {
+        addTimedSquareEffect(square, "kilikal-hit-burst", 620);
+    }
+
+    // Y: leave a short image trail on every tile crossed by its straight path.
+    function animateYPathAfterimages(fromRow, fromCol, toRow, toCol) {
+        const rowDelta = toRow - fromRow;
+        const colDelta = toCol - fromCol;
+        const steps = Math.max(Math.abs(rowDelta), Math.abs(colDelta));
+        if (steps < 1) return;
+
+        const stepRow = rowDelta / steps;
+        const stepCol = colDelta / steps;
+        const sourceSquare = elements.board.querySelector(
+            `.board-square[data-row="${fromRow}"][data-col="${fromCol}"]`
+        );
+        const original = sourceSquare?.querySelector(".board-piece-image");
+        if (!original) return;
+
+        for (let index = 0; index < steps; index += 1) {
+            const row = fromRow + stepRow * index;
+            const col = fromCol + stepCol * index;
+            const square = elements.board.querySelector(
+                `.board-square[data-row="${row}"][data-col="${col}"]`
+            );
+            if (!square) continue;
+
+            const afterimage = original.cloneNode(true);
+            afterimage.className = "y-afterimage";
+            afterimage.removeAttribute("alt");
+            afterimage.setAttribute("aria-hidden", "true");
+            afterimage.draggable = false;
+            afterimage.style.animationDelay = `${index * 18}ms`;
+            square.appendChild(afterimage);
+
+            const cleanup = () => {
+                if (afterimage.isConnected) afterimage.remove();
+            };
+            afterimage.addEventListener("animationend", cleanup, { once: true });
+            window.setTimeout(cleanup, 470 + index * 18);
+        }
+    }
+
+    // Lumin: a bright flare bursts over an attacked unit.
+    function animateLuminHitFlare(square) {
+        addTimedSquareEffect(square, "lumin-hit-flare", 700);
+    }
+
+    // SOLVERN: light travels outward from Lumin across its entire horizontal row.
+    function animateLuminSolvernFlare(square, delay = 0) {
+        const effect = addTimedSquareEffect(square, "lumin-solvern-flare", 900 + delay);
+        if (effect) effect.style.animationDelay = `${delay}ms`;
     }
 
     function animateDamageImpact(square, damage = 1) {
@@ -1673,6 +1743,7 @@
             );
             const fromRect = fromSquare?.getBoundingClientRect();
             if (unit.pieceId === "oert") animateOertAfterimage(fromSquare);
+            if (unit.pieceId === "y") animateYPathAfterimages(fromRow, fromCol, row, col);
             unit.row = row;
             unit.col = col;
             unit.coordinate = getCoordinate(row, col);
@@ -1690,6 +1761,11 @@
                     `.board-square[data-row="${row}"][data-col="${col}"]`
                 );
                 animateRaesMoveFlash(destinationSquare);
+            } else if (unit.pieceId === "kilikal") {
+                const destinationSquare = elements.board.querySelector(
+                    `.board-square[data-row="${row}"][data-col="${col}"]`
+                );
+                animateKilikalMoveBlood(destinationSquare);
             }
             showUnitInfo(unit);
             setBoardHint(`${unit.team} ${unit.name} moved from ${from} to ${unit.coordinate}.${hardcoreResult ? ` ${hardcoreResult.message}` : ""}`);
@@ -1718,6 +1794,10 @@
                 animateOertAttackFlash(targetSquare);
             } else if (unit.pieceId === "pifer") {
                 animatePifeRAimReticle(targetSquare);
+            } else if (unit.pieceId === "kilikal") {
+                animateKilikalHitBurst(targetSquare);
+            } else if (unit.pieceId === "lumin") {
+                animateLuminHitFlare(targetSquare);
             }
             const targetSnapshotBefore = { ...target };
 
@@ -1737,6 +1817,7 @@
                     renderUnits({ type: "hit", unitId: unit.id });
                 } else {
                     if (unit.pieceId === "oert") animateOertAfterimage(attackerSquare);
+                    if (unit.pieceId === "y") animateYPathAfterimages(attackerFromRow, attackerFromCol, row, col);
                     unit.row = row;
                     unit.col = col;
                     unit.coordinate = getCoordinate(row, col);
@@ -1751,6 +1832,7 @@
                         hitUnitIds: hardcoreResult?.hitUnitIds || []
                     });
                     if (unit.pieceId === "raes") animateRaesMoveFlash(targetSquare);
+                    else if (unit.pieceId === "kilikal") animateKilikalMoveBlood(targetSquare);
                     targetSnapshot.hardcore = hardcoreResult;
                 }
                 showUnitInfo(unit);
