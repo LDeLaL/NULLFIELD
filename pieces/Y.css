@@ -26,3 +26,26 @@
     height: 42px;
     flex: 0 0 42px;
 }
+
+
+/* Y movement: leave the Y silhouette on every tile crossed by its path. */
+.y-afterimage {
+    position: absolute;
+    z-index: 4;
+    top: 8%;
+    left: 8%;
+    width: 84%;
+    height: 84%;
+    object-fit: contain;
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-drag: none;
+    filter: drop-shadow(0 0 4px rgba(178, 145, 220, .42));
+    animation: y-path-afterimage 390ms ease-out both;
+}
+
+@keyframes y-path-afterimage {
+    0% { opacity: 0; transform: scale(.88); }
+    24% { opacity: .38; transform: scale(1); }
+    100% { opacity: 0; transform: scale(1.08); }
+}
