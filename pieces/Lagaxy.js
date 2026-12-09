@@ -22,7 +22,7 @@
         movement: 1,
         range: "3 FULL COLUMNS",
         description:
-            "Moves one square in any of the eight directions. It can attack without moving any enemy unit in its own vertical column or either adjacent column, dealing 3 damage. Its tactical ability costs 10 coins: teleport to an empty square in those columns, then deal 8 damage to enemy units in the surrounding eight squares.",
+            "Moves one square in any of the eight directions. It can attack enemy units in its own vertical column or either adjacent column for 3 damage without moving; however, when it captures an enemy in its one-square movement range, it advances into that square. Its tactical ability costs 10 coins: teleport to an empty square in those columns, then deal 8 damage to enemy units in the surrounding eight squares.",
         images: {
             WHITE: "./assets/pieces/lagaxy-white.png",
             BLACK: "./assets/pieces/lagaxy-black.png"
