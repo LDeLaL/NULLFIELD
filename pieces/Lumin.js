@@ -16,7 +16,7 @@
         movement: "ROW + 1",
         range: "FULL ROW",
         description:
-            "Moves and attacks to any square along its horizontal row, and one square forward or backward in the same column. SOLVERN costs 8 coins and deals 3 damage to every other unit on Lumin's horizontal row, including allied units.",
+            "Moves and attacks to any square along its horizontal row, and one square forward or backward in the same column. SOLVERN costs 8 coins and deals 3 damage to enemy units on Lumin's horizontal row.",
         images: {
             WHITE: "./assets/pieces/lumin-white.png",
             BLACK: "./assets/pieces/lumin-black.png"
