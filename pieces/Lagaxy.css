@@ -312,3 +312,81 @@
         animation-duration: 1ms !important;
     }
 }
+
+
+/* Lagaxy's high-rank signature: a dimensional gate with a violet-blue event horizon. */
+.lagaxy-portal-gate {
+    position: absolute;
+    z-index: 16;
+    inset: -16%;
+    pointer-events: none;
+    isolation: isolate;
+}
+.lagaxy-portal-gate::before {
+    content: "";
+    position: absolute;
+    inset: 7%;
+    border: 2px solid rgba(204, 231, 255, .98);
+    border-radius: 50%;
+    background: conic-gradient(from 0deg,
+        rgba(100, 178, 255, .04), rgba(176, 126, 255, .68),
+        rgba(236, 248, 255, .92), rgba(97, 133, 255, .16),
+        rgba(174, 126, 255, .75), rgba(100, 178, 255, .04));
+    box-shadow: 0 0 12px rgba(113, 185, 255, .96), 0 0 25px rgba(144, 104, 255, .78),
+                inset 0 0 13px rgba(226, 241, 255, .72);
+    animation: lagaxy-gate-spin 850ms cubic-bezier(.12,.78,.18,1) both;
+}
+.lagaxy-portal-gate::after {
+    content: "";
+    position: absolute;
+    inset: 23%;
+    border: 2px solid rgba(230, 245, 255, .98);
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255,255,255,.98) 0 4%, rgba(115, 184, 255, .72) 22%, rgba(120, 82, 255, .34) 52%, transparent 74%);
+    box-shadow: inset 0 0 12px rgba(210, 235, 255, .8), 0 0 16px rgba(106, 172, 255, .86);
+    animation: lagaxy-gate-core 800ms cubic-bezier(.1,.75,.2,1) both;
+}
+.lagaxy-portal-gate[data-phase="out"]::before { animation-name: lagaxy-gate-collapse; }
+.lagaxy-portal-gate[data-phase="out"]::after { animation-name: lagaxy-gate-collapse-core; }
+.lagaxy-portal-gate[data-phase="in"]::before { animation-name: lagaxy-gate-spin; }
+.lagaxy-portal-gate[data-phase="in"]::after { animation-name: lagaxy-gate-core; }
+@keyframes lagaxy-gate-spin {
+    0% { opacity: 0; transform: scale(.18) rotate(-90deg); }
+    28% { opacity: 1; transform: scale(1.06) rotate(24deg); }
+    100% { opacity: 0; transform: scale(1.42) rotate(150deg); }
+}
+@keyframes lagaxy-gate-core {
+    0% { opacity: 0; transform: scale(.08); }
+    25% { opacity: 1; transform: scale(1); }
+    55% { opacity: .94; transform: scale(.74); }
+    100% { opacity: 0; transform: scale(1.72); }
+}
+@keyframes lagaxy-gate-collapse {
+    0% { opacity: 0; transform: scale(1.45) rotate(0deg); }
+    30% { opacity: 1; transform: scale(1) rotate(-35deg); }
+    100% { opacity: 0; transform: scale(.12) rotate(-160deg); }
+}
+@keyframes lagaxy-gate-collapse-core {
+    0% { opacity: 0; transform: scale(1.4); }
+    25% { opacity: 1; transform: scale(.9); }
+    100% { opacity: 0; transform: scale(.02); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .lagaxy-portal-gate, .lagaxy-portal-gate::before, .lagaxy-portal-gate::after {
+        animation-duration: 1ms !important;
+    }
+}
+
+
+/* Make Lagaxy's standard ranged strike feel like a focused spatial discharge. */
+.lagaxy-light-beam { height: 17px; }
+.lagaxy-light-beam::before {
+    height: 7px;
+    box-shadow: 0 0 8px rgba(204, 185, 255, 1), 0 0 21px rgba(117, 162, 255, .9),
+                0 0 32px rgba(132, 91, 255, .56);
+}
+.lagaxy-light-beam::after {
+    width: 21px;
+    height: 21px;
+    box-shadow: 0 0 12px 4px rgba(224, 237, 255, .98), 0 0 28px 8px rgba(106, 157, 255, .82);
+}
