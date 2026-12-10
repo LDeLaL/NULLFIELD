@@ -74,3 +74,304 @@
     24% { opacity: 1; transform: scale(1.08); }
     100% { opacity: 0; transform: scale(1.18); }
 }
+
+/* =========================================
+   FIPLER SNIPER PRESENTATION
+   Fast movement, compact rifle shots, and a
+   long-range HYPER SHOT with a clear firing lane.
+   ========================================= */
+
+.fipler-move-afterimage {
+    position: absolute;
+    z-index: 5;
+    left: 8%;
+    top: 8%;
+    width: 84%;
+    height: 84%;
+    object-fit: contain;
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-drag: none;
+    filter: brightness(1.32) drop-shadow(0 0 5px rgba(217, 191, 255, .9));
+    animation: fipler-afterimage-cut 255ms cubic-bezier(.12, .82, .2, 1) both;
+}
+
+.fipler-move-streak {
+    position: absolute;
+    z-index: 9;
+    inset: 0;
+    overflow: visible;
+    pointer-events: none;
+}
+.fipler-move-streak::before,
+.fipler-move-streak::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 88%;
+    height: 3px;
+    border-radius: 999px;
+    transform: translate(-50%, -50%) rotate(var(--fipler-move-angle, 45deg)) scaleX(0);
+    transform-origin: 0 50%;
+    background: linear-gradient(90deg, transparent, rgba(199, 158, 255, .96) 48%, rgba(255,255,255,.96) 80%, transparent);
+    box-shadow: 0 0 7px rgba(183, 132, 255, .92), 0 0 15px rgba(152, 104, 255, .62);
+    animation: fipler-streak-cut 235ms cubic-bezier(.12, .86, .2, 1) both;
+}
+.fipler-move-streak::after {
+    width: 62%;
+    height: 1.5px;
+    margin-top: 5px;
+    opacity: .72;
+    animation-delay: 24ms;
+}
+
+/* Fixed-position shot beams follow the actual board coordinates even while zoomed. */
+.fipler-basic-shot-beam,
+.fipler-hypershot-beam {
+    position: fixed;
+    z-index: 10080;
+    height: 16px;
+    pointer-events: none;
+    transform: translateY(-50%) rotate(var(--fipler-angle, 0deg)) scaleX(0);
+    transform-origin: 0 50%;
+    animation: fipler-beam-flight var(--fipler-duration, 175ms) cubic-bezier(.08, .82, .16, 1) both;
+    will-change: transform, opacity;
+}
+.fipler-basic-shot-beam::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: 100%;
+    height: 3px;
+    border-radius: 999px;
+    transform: translateY(-50%);
+    background: linear-gradient(90deg,
+        rgba(174, 121, 255, .08) 0%,
+        rgba(196, 158, 255, .78) 52%,
+        rgba(239, 226, 255, .98) 88%,
+        #fff 100%);
+    box-shadow: 0 0 5px rgba(207, 177, 255, .95), 0 0 13px rgba(150, 94, 255, .88);
+}
+.fipler-basic-shot-beam::after {
+    content: "";
+    position: absolute;
+    left: 100%;
+    top: 50%;
+    width: 11px;
+    height: 11px;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    background: radial-gradient(circle, #fff 0 18%, rgba(230, 211, 255, .95) 34%, rgba(160, 105, 255, .44) 68%, transparent 76%);
+    box-shadow: 0 0 7px 2px rgba(229, 211, 255, .9), 0 0 17px 4px rgba(155, 103, 255, .78);
+}
+
+/* The tactical shot is broader and brighter: a single decisive sniper lane. */
+.fipler-hypershot-beam {
+    z-index: 10085;
+    height: 28px;
+    animation-duration: var(--fipler-duration, 470ms);
+}
+.fipler-hypershot-beam::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: 100%;
+    height: 9px;
+    border-radius: 999px;
+    transform: translateY(-50%);
+    background: linear-gradient(90deg,
+        rgba(128, 76, 225, .04) 0%,
+        rgba(163, 111, 255, .5) 12%,
+        rgba(208, 178, 255, .92) 58%,
+        rgba(255,255,255,1) 100%);
+    box-shadow: 0 0 8px 2px rgba(208, 177, 255, .95),
+                0 0 19px 5px rgba(152, 99, 255, .82),
+                0 0 34px 8px rgba(125, 76, 226, .42);
+}
+.fipler-hypershot-beam::after {
+    content: "";
+    position: absolute;
+    left: 100%;
+    top: 50%;
+    width: 24px;
+    height: 24px;
+    border: 2px solid rgba(250, 244, 255, .98);
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    background: radial-gradient(circle, #fff 0 9%, rgba(226, 207, 255, .92) 25%, rgba(156, 100, 255, .44) 58%, transparent 76%);
+    box-shadow: 0 0 13px 4px rgba(218, 194, 255, .96), 0 0 30px 8px rgba(145, 91, 255, .82);
+}
+
+.fipler-muzzle-flash {
+    position: absolute;
+    z-index: 12;
+    inset: 8%;
+    border: 1.5px solid rgba(244, 235, 255, .96);
+    border-radius: 50%;
+    pointer-events: none;
+    background: radial-gradient(circle, rgba(255,255,255,.96) 0 8%, rgba(221,198,255,.8) 19%, rgba(157,103,255,.24) 52%, transparent 73%);
+    box-shadow: 0 0 10px rgba(207, 175, 255, .9), inset 0 0 7px rgba(255,255,255,.62);
+    animation: fipler-muzzle-pop 260ms cubic-bezier(.12,.78,.2,1) both;
+}
+.fipler-muzzle-flash::before,
+.fipler-muzzle-flash::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 130%;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,.96), transparent);
+    transform: translate(-50%, -50%) rotate(45deg) scaleX(.15);
+    animation: fipler-muzzle-cross 230ms ease-out both;
+}
+.fipler-muzzle-flash::after { transform: translate(-50%, -50%) rotate(-45deg) scaleX(.15); }
+
+.fipler-basic-impact {
+    position: absolute;
+    z-index: 13;
+    inset: 5%;
+    border: 2px solid rgba(231, 211, 255, .94);
+    border-radius: 50%;
+    pointer-events: none;
+    background: radial-gradient(circle, rgba(255,255,255,.76) 0 8%, rgba(190,145,255,.36) 26%, transparent 69%);
+    box-shadow: inset 0 0 9px rgba(201, 168, 255, .62), 0 0 12px rgba(174, 122, 255, .78);
+    animation: fipler-basic-hit 390ms cubic-bezier(.12,.78,.2,1) both;
+}
+.fipler-basic-impact::before,
+.fipler-basic-impact::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 70%;
+    height: 70%;
+    border: 1.5px solid rgba(255,255,255,.92);
+    transform: translate(-50%, -50%) rotate(45deg) scale(.2);
+    box-shadow: 0 0 8px rgba(198, 157, 255, .82);
+    animation: fipler-impact-lock 340ms ease-out both;
+}
+.fipler-basic-impact::after {
+    width: 38%;
+    height: 38%;
+    border-color: rgba(196, 151, 255, .96);
+    animation-delay: 32ms;
+}
+
+/* Hyper Shot locks its scope before the beam tears down the diagonal. */
+.fipler-hypershot-lock {
+    position: absolute;
+    z-index: 14;
+    inset: 1%;
+    pointer-events: none;
+    border: 1px solid rgba(240, 225, 255, .88);
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(230, 211, 255, .28) 0 12%, transparent 58%);
+    box-shadow: 0 0 11px rgba(188, 143, 255, .86), inset 0 0 10px rgba(188, 143, 255, .44);
+    animation: fipler-scope-lock 620ms cubic-bezier(.12,.78,.2,1) both;
+}
+.fipler-hypershot-lock::before,
+.fipler-hypershot-lock::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 115%;
+    height: 1.5px;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,.96), transparent);
+    transform: translate(-50%, -50%) rotate(45deg);
+}
+.fipler-hypershot-lock::after { transform: translate(-50%, -50%) rotate(-45deg); }
+
+.fipler-precision-impact {
+    position: absolute;
+    z-index: 14;
+    inset: 2%;
+    border: 2px solid rgba(220, 194, 255, .96);
+    background: radial-gradient(circle, rgba(255,255,255,.8) 0 5%, rgba(188,143,255,.34) 22%, transparent 68%);
+    box-shadow: inset 0 0 12px rgba(196, 153, 255, .7), 0 0 16px rgba(170, 118, 255, .9);
+    clip-path: polygon(50% 0%, 62% 33%, 100% 50%, 62% 67%, 50% 100%, 38% 67%, 0% 50%, 38% 33%);
+    pointer-events: none;
+    animation: fipler-precision-burst 500ms cubic-bezier(.1,.78,.2,1) both;
+}
+.fipler-precision-impact::before {
+    content: "";
+    position: absolute;
+    inset: 15%;
+    border: 1.5px solid rgba(255,255,255,.96);
+    border-radius: 50%;
+    box-shadow: 0 0 10px rgba(221, 202, 255, .94);
+    animation: fipler-precision-ring 420ms ease-out both;
+}
+
+@keyframes fipler-afterimage-cut {
+    0% { opacity: .72; transform: translate(-4%, 3%) scale(.88); filter: brightness(1.6) drop-shadow(0 0 9px rgba(211,185,255,.95)); }
+    100% { opacity: 0; transform: translate(12%, -12%) scale(.7); filter: brightness(1.2) drop-shadow(0 0 0 rgba(211,185,255,0)); }
+}
+@keyframes fipler-streak-cut {
+    0% { opacity: 0; transform: translate(-50%, -50%) rotate(var(--fipler-move-angle, 45deg)) scaleX(.08); }
+    30% { opacity: 1; }
+    100% { opacity: 0; transform: translate(-50%, -50%) rotate(var(--fipler-move-angle, 45deg)) scaleX(1.12); }
+}
+@keyframes fipler-beam-flight {
+    0% { opacity: 0; transform: translateY(-50%) rotate(var(--fipler-angle, 0deg)) scaleX(0); }
+    12% { opacity: 1; }
+    74% { opacity: 1; }
+    100% { opacity: 0; transform: translateY(-50%) rotate(var(--fipler-angle, 0deg)) scaleX(1); }
+}
+@keyframes fipler-muzzle-pop {
+    0% { opacity: 0; transform: scale(.32); }
+    28% { opacity: 1; transform: scale(1.15); }
+    100% { opacity: 0; transform: scale(1.48); }
+}
+@keyframes fipler-muzzle-cross {
+    0% { opacity: 0; transform: translate(-50%, -50%) rotate(45deg) scaleX(.1); }
+    28% { opacity: 1; }
+    100% { opacity: 0; transform: translate(-50%, -50%) rotate(45deg) scaleX(1.1); }
+}
+@keyframes fipler-basic-hit {
+    0% { opacity: 0; transform: scale(.38); }
+    25% { opacity: 1; transform: scale(1.04); }
+    100% { opacity: 0; transform: scale(1.34); }
+}
+@keyframes fipler-impact-lock {
+    0% { opacity: 1; transform: translate(-50%, -50%) rotate(45deg) scale(.18); }
+    100% { opacity: 0; transform: translate(-50%, -50%) rotate(45deg) scale(1.42); }
+}
+@keyframes fipler-scope-lock {
+    0% { opacity: 0; transform: scale(.34) rotate(0deg); }
+    30% { opacity: 1; transform: scale(1.06) rotate(45deg); }
+    64% { opacity: .92; transform: scale(.96) rotate(90deg); }
+    100% { opacity: 0; transform: scale(1.38) rotate(135deg); }
+}
+@keyframes fipler-precision-burst {
+    0% { opacity: 0; transform: scale(.32) rotate(0deg); }
+    24% { opacity: 1; transform: scale(1.06) rotate(12deg); }
+    100% { opacity: 0; transform: scale(1.42) rotate(35deg); }
+}
+@keyframes fipler-precision-ring {
+    0% { opacity: 1; transform: scale(.28); }
+    100% { opacity: 0; transform: scale(1.35); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .fipler-move-afterimage,
+    .fipler-move-streak::before,
+    .fipler-move-streak::after,
+    .fipler-basic-shot-beam,
+    .fipler-hypershot-beam,
+    .fipler-muzzle-flash,
+    .fipler-muzzle-flash::before,
+    .fipler-muzzle-flash::after,
+    .fipler-basic-impact,
+    .fipler-basic-impact::before,
+    .fipler-basic-impact::after,
+    .fipler-hypershot-lock,
+    .fipler-precision-impact,
+    .fipler-precision-impact::before {
+        animation-duration: 1ms !important;
+    }
+}
