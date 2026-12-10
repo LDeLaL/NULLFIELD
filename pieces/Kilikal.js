@@ -22,7 +22,7 @@
         movement: 1,
         range: 1,
         description:
-            "Moves and attacks one square in any orthogonal direction. KILLUST costs 3 coins and increases its movement and attack range to two squares for the rest of the current turn.",
+            "Moves and attacks one square in any orthogonal direction. KILLUST costs 3 coins and increases its movement and attack range to two squares for its next successful move or attack.",
         images: {
             WHITE: "./assets/pieces/kilikal-white.png",
             BLACK: "./assets/pieces/kilikal-black.png"
