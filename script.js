@@ -823,7 +823,94 @@
         return true;
     }
 
-    function animateFiplerHyperShotRay(ray) {
+    function createFiplerScreenBeam(startSquare, endSquare, className, duration = 220) {
+        if (!startSquare || !endSquare) return null;
+        const startRect = startSquare.getBoundingClientRect();
+        const endRect = endSquare.getBoundingClientRect();
+        const startX = startRect.left + startRect.width / 2;
+        const startY = startRect.top + startRect.height / 2;
+        const endX = endRect.left + endRect.width / 2;
+        const endY = endRect.top + endRect.height / 2;
+        const dx = endX - startX;
+        const dy = endY - startY;
+        const beam = document.createElement("div");
+        beam.className = className;
+        beam.style.left = `${startX}px`;
+        beam.style.top = `${startY}px`;
+        beam.style.width = `${Math.max(1, Math.hypot(dx, dy))}px`;
+        beam.style.setProperty("--fipler-angle", `${Math.atan2(dy, dx) * 180 / Math.PI}deg`);
+        beam.style.setProperty("--fipler-duration", `${duration}ms`);
+        beam.setAttribute("aria-hidden", "true");
+        document.body.appendChild(beam);
+        window.setTimeout(() => {
+            if (beam.isConnected) beam.remove();
+        }, duration + 160);
+        return beam;
+    }
+
+    // Fipler's ordinary attack is a compact, high-velocity precision shot.
+    function animateFiplerBasicShot(attackerSquare, targetSquare) {
+        if (!attackerSquare || !targetSquare) return;
+        createFiplerScreenBeam(attackerSquare, targetSquare, "fipler-basic-shot-beam", 175);
+        addTimedSquareEffect(attackerSquare, "fipler-muzzle-flash", 300);
+        addTimedSquareEffect(targetSquare, "fipler-basic-impact", 430);
+    }
+
+    function animateFiplerWeaponRecoil(square) {
+        const image = square?.querySelector(".board-piece-image");
+        if (!image || typeof image.animate !== "function") return;
+        image.animate([
+            { transform: "translate(0, 0) scale(1)", filter: "brightness(1) drop-shadow(0 1px 1px rgba(0,0,0,.28))" },
+            { transform: "translate(-2px, 1px) scale(.96) rotate(-2deg)", filter: "brightness(1.65) drop-shadow(0 0 11px rgba(218,190,255,.88))", offset: .28 },
+            { transform: "translate(1px, 0) scale(1.035)", filter: "brightness(1.28) drop-shadow(0 0 7px rgba(174,126,255,.68))", offset: .62 },
+            { transform: "translate(0, 0) scale(1)", filter: "brightness(1) drop-shadow(0 1px 1px rgba(0,0,0,.28))" }
+        ], { duration: 235, easing: "cubic-bezier(.12,.82,.2,1)" });
+    }
+
+    // A faint silhouette and directional streak make Fipler's one-square
+    // diagonal movement feel quick and aerodynamic without obscuring the board.
+    function animateFiplerMoveTrail(square, fromRow, fromCol, toRow, toCol) {
+        if (!square) return;
+        const original = square.querySelector(".board-piece-image");
+        if (original) {
+            const afterimage = original.cloneNode(true);
+            afterimage.className = "fipler-move-afterimage";
+            afterimage.removeAttribute("alt");
+            afterimage.setAttribute("aria-hidden", "true");
+            afterimage.draggable = false;
+            square.appendChild(afterimage);
+            afterimage.addEventListener("animationend", () => afterimage.remove(), { once: true });
+            window.setTimeout(() => {
+                if (afterimage.isConnected) afterimage.remove();
+            }, 330);
+        }
+        const streak = addTimedSquareEffect(square, "fipler-move-streak", 300);
+        if (streak) {
+            const dx = toCol - fromCol;
+            const dy = toRow - fromRow;
+            streak.style.setProperty("--fipler-move-angle", `${Math.atan2(dy, dx) * 180 / Math.PI}deg`);
+        }
+    }
+
+    function animateFiplerPrecisionImpact(square) {
+        addTimedSquareEffect(square, "fipler-precision-impact", 520);
+    }
+
+    function animateFiplerHyperShotRay(unit, ray) {
+        const sourceSquare = elements.board.querySelector(
+            `.board-square[data-row="${unit.row}"][data-col="${unit.col}"]`
+        );
+        const endpoint = ray[ray.length - 1];
+        const endSquare = endpoint && elements.board.querySelector(
+            `.board-square[data-row="${endpoint.row}"][data-col="${endpoint.col}"]`
+        );
+
+        // A brief scope-lock pulse, followed by one continuous beam to the edge.
+        addTimedSquareEffect(sourceSquare, "fipler-hypershot-lock", 640);
+        if (sourceSquare && endSquare) {
+            createFiplerScreenBeam(sourceSquare, endSquare, "fipler-hypershot-beam", 470);
+        }
+
         ray.forEach((pos, index) => {
             const square = elements.board.querySelector(
                 `.board-square[data-row="${pos.row}"][data-col="${pos.col}"]`
@@ -831,7 +918,7 @@
             if (!square) return;
             const flash = document.createElement("span");
             flash.className = "fipler-hypershot-flash";
-            flash.style.animationDelay = `${index * 28}ms`;
+            flash.style.animationDelay = `${index * 13}ms`;
             square.appendChild(flash);
             flash.addEventListener("animationend", () => flash.remove(), { once: true });
         });
@@ -868,7 +955,7 @@
         const captured = [];
         const survivingHitIds = [];
         const affected = [];
-        animateFiplerHyperShotRay(ray);
+        animateFiplerHyperShotRay(unit, ray);
 
         for (const target of targets) {
             const before = { ...target };
@@ -879,6 +966,7 @@
             const destroyed = target.health <= 0;
             affected.push({ target: before, damage: 6, healthAfter: Math.max(0, target.health), destroyed });
             animateDamageImpact(targetSquare, 6);
+            animateFiplerPrecisionImpact(targetSquare);
 
             if (destroyed) {
                 animateCapturedPiece(targetSquare);
@@ -1097,11 +1185,12 @@
                     ], { duration: 720, easing: "cubic-bezier(.18,.82,.25,1)" });
                 } else if (animation.type === "fipler-hypershot" && typeof image.animate === "function") {
                     image.animate([
-                        { transform: "scale(.78)", filter: "brightness(1) drop-shadow(0 0 0 rgba(185,125,255,0))", offset: 0 },
-                        { transform: "scale(1.2)", filter: "brightness(2.05) drop-shadow(0 0 19px rgba(185,125,255,.98))", offset: .42 },
-                        { transform: "scale(.96)", filter: "brightness(1.55) drop-shadow(0 0 11px rgba(185,125,255,.8))", offset: .72 },
-                        { transform: "scale(1)", filter: "brightness(1) drop-shadow(0 1px 1px rgba(0,0,0,.28))" }
-                    ], { duration: 660, easing: "cubic-bezier(.18,.82,.25,1)" });
+                        { transform: "scale(1) rotate(0deg)", filter: "brightness(1) drop-shadow(0 0 0 rgba(185,125,255,0))", offset: 0 },
+                        { transform: "scale(.86) rotate(-3deg)", filter: "brightness(1.9) drop-shadow(0 0 18px rgba(206,171,255,.98))", offset: .22 },
+                        { transform: "scale(1.13) rotate(1deg)", filter: "brightness(2.15) drop-shadow(0 0 22px rgba(224,207,255,1))", offset: .48 },
+                        { transform: "scale(.98) rotate(0deg)", filter: "brightness(1.4) drop-shadow(0 0 10px rgba(185,125,255,.76))", offset: .74 },
+                        { transform: "scale(1) rotate(0deg)", filter: "brightness(1) drop-shadow(0 1px 1px rgba(0,0,0,.28))" }
+                    ], { duration: 440, easing: "cubic-bezier(.12,.82,.2,1)" });
                 } else if (animation.type === "move" && typeof image.animate === "function") {
                     if (unit.pieceId === "lumin") {
                         image.classList.add("lumin-move-glow");
@@ -1115,14 +1204,25 @@
                     if (fromRect && toRect) {
                         const dx = fromRect.left - toRect.left;
                         const dy = fromRect.top - toRect.top;
-                        image.animate([
-                            { transform: `translate(${dx}px, ${dy}px) scale(.86)`, opacity: .68 },
-                            { transform: "translate(0, 0) scale(1.06)", opacity: 1, offset: .78 },
-                            { transform: "translate(0, 0) scale(1)", opacity: 1 }
-                        ], {
-                            duration: animation.duration || 290,
-                            easing: "cubic-bezier(.2,.75,.25,1)"
-                        });
+                        if (unit.pieceId === "fipler") {
+                            image.animate([
+                                { transform: `translate(${dx}px, ${dy}px) scale(.74) skew(-8deg, 6deg)`, opacity: .34, filter: "brightness(1.55) drop-shadow(0 0 10px rgba(196,151,255,.72))" },
+                                { transform: `translate(${dx * .12}px, ${dy * .12}px) scale(1.12) skew(2deg, -1deg)`, opacity: 1, offset: .72, filter: "brightness(1.7) drop-shadow(0 0 13px rgba(219,192,255,.92))" },
+                                { transform: "translate(0, 0) scale(1) skew(0, 0)", opacity: 1, filter: "brightness(1) drop-shadow(0 1px 1px rgba(0,0,0,.28))" }
+                            ], {
+                                duration: animation.duration || 215,
+                                easing: "cubic-bezier(.12,.86,.2,1)"
+                            });
+                        } else {
+                            image.animate([
+                                { transform: `translate(${dx}px, ${dy}px) scale(.86)`, opacity: .68 },
+                                { transform: "translate(0, 0) scale(1.06)", opacity: 1, offset: .78 },
+                                { transform: "translate(0, 0) scale(1)", opacity: 1 }
+                            ], {
+                                duration: animation.duration || 290,
+                                easing: "cubic-bezier(.2,.75,.25,1)"
+                            });
+                        }
                     }
                 } else if (animation.type === "hit") {
                     animateUnitHit(image);
@@ -2101,6 +2201,7 @@
             const fromRect = fromSquare?.getBoundingClientRect();
             if (unit.pieceId === "oert") animateOertAfterimage(fromSquare);
             if (unit.pieceId === "lagaxy") animateLagaxyAfterimage(fromSquare);
+            if (unit.pieceId === "fipler") animateFiplerMoveTrail(fromSquare, fromRow, fromCol, row, col);
             if (unit.pieceId === "y") animateYPathAfterimages(fromRow, fromCol, row, col);
             unit.row = row;
             unit.col = col;
@@ -2149,6 +2250,8 @@
             );
             if (unit.pieceId === "lagaxy") {
                 animateLagaxyAttackBeam(attackerSquare, targetSquare);
+            } else if (unit.pieceId === "fipler") {
+                animateFiplerBasicShot(attackerSquare, targetSquare);
             } else if (unit.pieceId === "oert") {
                 animateOertAttackFlash(attackerSquare);
                 animateOertAttackFlash(targetSquare);
@@ -2186,9 +2289,11 @@
                 if (rangedCaptureHoldsPosition) {
                     // A ranged capture outside the movement range removes the target without advancing the attacker.
                     renderUnits({ type: "hit", unitId: unit.id });
+                    if (unit.pieceId === "fipler") animateFiplerWeaponRecoil(attackerSquare);
                 } else {
                     if (unit.pieceId === "oert") animateOertAfterimage(attackerSquare);
                     if (unit.pieceId === "lagaxy") animateLagaxyAfterimage(attackerSquare);
+                    if (unit.pieceId === "fipler") animateFiplerMoveTrail(attackerSquare, attackerFromRow, attackerFromCol, row, col);
                     if (unit.pieceId === "y") animateYPathAfterimages(attackerFromRow, attackerFromCol, row, col);
                     unit.row = row;
                     unit.col = col;
@@ -2205,12 +2310,17 @@
                     });
                     if (unit.pieceId === "raes") animateRaesMoveFlash(targetSquare);
                     else if (unit.pieceId === "kilikal") animateKilikalMoveBlood(targetSquare);
+                    if (unit.pieceId === "fipler") {
+                        // Let the short diagonal dash finish before the rifle recoil.
+                        window.setTimeout(() => animateFiplerWeaponRecoil(targetSquare), 230);
+                    }
                     targetSnapshot.hardcore = hardcoreResult;
                 }
                 showUnitInfo(unit);
             } else {
                 animateDamageImpact(targetSquare, damage);
                 renderUnits({ type: "hit", unitId: target.id });
+                if (unit.pieceId === "fipler") animateFiplerWeaponRecoil(attackerSquare);
             }
 
             const hardcoreMessage = wasDestroyed && targetSnapshot.hardcore
