@@ -10,6 +10,9 @@
     const DEPLOYMENT_DEPTH = 7;
     const MAX_ACTIONS_PER_TURN = 2;
     const ZOOM_MIN = 0.4;
+    const FIPLER_DIAGONALS = [
+        [-1, -1], [-1, 1], [1, -1], [1, 1]
+    ];
     const ZOOM_MAX = 4;
 
     const gameState = {
@@ -23,6 +26,7 @@
         nextUnitId: 1,
         pendingSummon: null,
         pendingLagaxyTeleportUnitId: null,
+        pendingFiplerShotUnitId: null,
         selectedUnitId: null,
         zoom: 1,
         panX: 0,
@@ -243,6 +247,71 @@
             .filter(pos => inBounds(pos.row, pos.col) && !getUnitAt(pos.row, pos.col));
     }
 
+    function getFiplerShotRay(unit, dr, dc) {
+        if (!unit || !FIPLER_DIAGONALS.some(([r, c]) => r === dr && c === dc)) return [];
+        const ray = [];
+        for (let distance = 1; distance < BOARD_SIZE; distance += 1) {
+            const row = unit.row + dr * distance;
+            const col = unit.col + dc * distance;
+            if (!inBounds(row, col)) break;
+            ray.push({ row, col });
+        }
+        return ray;
+    }
+
+    function getFiplerShotTargets(unit, dr, dc) {
+        return getFiplerShotRay(unit, dr, dc)
+            .map(pos => getUnitAt(pos.row, pos.col))
+            .filter(target => target && target.team === enemyOf(unit.team));
+    }
+
+    function getFiplerAvailableDirections(unit) {
+        if (!unit || unit.pieceId !== "fipler") return [];
+        return FIPLER_DIAGONALS.filter(([dr, dc]) =>
+            getFiplerShotTargets(unit, dr, dc).length > 0
+        );
+    }
+
+    function getFiplerShotHighlightPositions(unit) {
+        const positions = new Map();
+        for (const [dr, dc] of getFiplerAvailableDirections(unit)) {
+            for (const pos of getFiplerShotRay(unit, dr, dc)) {
+                positions.set(`${pos.row},${pos.col}`, pos);
+            }
+        }
+        return [...positions.values()];
+    }
+
+    function getFiplerButtonState(entity) {
+        if (entity.isPreview) {
+            return { text: "AVAILABLE AFTER SUMMON", disabled: true, armed: false, status: "Deploy Fipler before activating HYPER SHOT." };
+        }
+        if (gameState.pendingFiplerShotUnitId === entity.id) {
+            return { text: "CANCEL HYPER SHOT", disabled: false, armed: true, status: "Choose one highlighted diagonal direction. Canceling spends no coins." };
+        }
+
+        const canActivate = gameState.phase === "PLAY" &&
+            entity.team === gameState.currentTurn &&
+            canUseAction("move", entity.team);
+        const hasTargets = getFiplerAvailableDirections(entity).length > 0;
+        const hasCoins = gameState.cheatEnabled || gameState.coins[entity.team] >= 5;
+        const text = !hasTargets
+            ? "NO DIAGONAL TARGETS"
+            : !hasCoins
+                ? "NEED 5 COINS"
+                : canActivate
+                    ? gameState.cheatEnabled ? "SELECT HYPER SHOT · FREE" : "SELECT HYPER SHOT · 5 COINS"
+                    : "YOUR TURN ONLY";
+        const status = !hasTargets
+            ? "There are no enemy units on any diagonal ray."
+            : !hasCoins
+                ? "You need 5 coins to activate HYPER SHOT."
+                : canActivate
+                    ? `${gameState.cheatEnabled ? "CHEAT MODE: no coins will be spent. " : "Costs 5 coins. "}Choose a diagonal direction to deal 6 damage to every enemy unit along that ray. Does not consume a turn action.`
+                    : `Available during ${entity.team}'s turn when a move action is available.`;
+        return { text, disabled: !canActivate || !hasTargets || !hasCoins, armed: false, status };
+    }
+
     function getLagaxyButtonState(entity) {
         if (entity.isPreview) {
             return { text: "AVAILABLE AFTER SUMMON", disabled: true, armed: false, status: "Deploy Lagaxy before activating its tactical ability." };
@@ -272,13 +341,15 @@
         return entity?.pieceId === "raes" ||
             entity?.pieceId === "kilikal" ||
             entity?.pieceId === "lumin" ||
-            entity?.pieceId === "lagaxy";
+            entity?.pieceId === "lagaxy" ||
+            entity?.pieceId === "fipler";
     }
 
     function getTacticalAbilityState(entity) {
         if (entity.pieceId === "kilikal") return getKillustButtonState(entity);
         if (entity.pieceId === "lumin") return getSolvernButtonState(entity);
         if (entity.pieceId === "lagaxy") return getLagaxyButtonState(entity);
+        if (entity.pieceId === "fipler") return getFiplerButtonState(entity);
         return getHardcoreButtonState(entity);
     }
 
@@ -533,6 +604,7 @@
         // Pressing the button again cancels target selection without charging anything.
         if (gameState.pendingLagaxyTeleportUnitId === unit.id) {
             gameState.pendingLagaxyTeleportUnitId = null;
+            gameState.pendingFiplerShotUnitId = null;
             updateBoardHighlights();
             showUnitInfo(unit);
             updateTacticalPopupContent(unit);
@@ -589,6 +661,7 @@
         // The move is checked before charging; CHEAT mode bypasses only the coin cost.
         if (!gameState.cheatEnabled && gameState.coins[unit.team] < 10) {
             gameState.pendingLagaxyTeleportUnitId = null;
+            gameState.pendingFiplerShotUnitId = null;
             updateBoardHighlights();
             showUnitInfo(unit);
             setBoardHint("LAGAXY's tactical ability requires 10 coins.");
@@ -607,6 +680,7 @@
         unit.col = col;
         unit.coordinate = getCoordinate(row, col);
         gameState.pendingLagaxyTeleportUnitId = null;
+        gameState.pendingFiplerShotUnitId = null;
 
         const adjacentOffsets = [
             [-1, -1], [-1, 0], [-1, 1],
@@ -704,6 +778,147 @@
         return true;
     }
 
+    function activateFiplerHyperShot(unitId) {
+        const unit = gameState.units.find(candidate => candidate.id === unitId);
+        if (!unit || unit.pieceId !== "fipler") return false;
+
+        // Re-activating the button cancels directional selection without payment.
+        if (gameState.pendingFiplerShotUnitId === unit.id) {
+            gameState.pendingFiplerShotUnitId = null;
+            updateBoardHighlights();
+            showUnitInfo(unit);
+            updateTacticalPopupContent(unit);
+            setBoardHint("HYPER SHOT canceled. No coins were spent.");
+            return true;
+        }
+
+        if (gameState.phase !== "PLAY" || unit.team !== gameState.currentTurn || !canUseAction("move", unit.team)) {
+            setBoardHint("HYPER SHOT can only be activated for your Fipler during its team's turn when a move action is available.");
+            showUnitInfo(unit);
+            updateTacticalPopupContent(unit);
+            return false;
+        }
+        if (!gameState.cheatEnabled && gameState.coins[unit.team] < 5) {
+            setBoardHint("HYPER SHOT requires 5 coins.");
+            showUnitInfo(unit);
+            updateTacticalPopupContent(unit);
+            return false;
+        }
+        if (getFiplerAvailableDirections(unit).length === 0) {
+            setBoardHint("HYPER SHOT cannot be activated because there are no enemy units on any diagonal ray.");
+            showUnitInfo(unit);
+            updateTacticalPopupContent(unit);
+            return false;
+        }
+
+        gameState.pendingSummon = null;
+        gameState.pendingLagaxyTeleportUnitId = null;
+        gameState.selectedUnitId = unit.id;
+        gameState.pendingFiplerShotUnitId = unit.id;
+        hideTacticalPopup();
+        renderSummonLists();
+        renderUnits();
+        showUnitInfo(unit);
+        setBoardHint("FIPLER HYPER SHOT: choose any highlighted square along one diagonal direction. Every enemy unit on that ray will take 6 damage. The shot passes through units.");
+        return true;
+    }
+
+    function animateFiplerHyperShotRay(ray) {
+        ray.forEach((pos, index) => {
+            const square = elements.board.querySelector(
+                `.board-square[data-row="${pos.row}"][data-col="${pos.col}"]`
+            );
+            if (!square) return;
+            const flash = document.createElement("span");
+            flash.className = "fipler-hypershot-flash";
+            flash.style.animationDelay = `${index * 28}ms`;
+            square.appendChild(flash);
+            flash.addEventListener("animationend", () => flash.remove(), { once: true });
+        });
+    }
+
+    function performFiplerHyperShot(unit, row, col) {
+        if (!unit || unit.pieceId !== "fipler" || gameState.pendingFiplerShotUnitId !== unit.id) return false;
+        if (unit.team !== gameState.currentTurn || !canUseAction("move", unit.team)) return false;
+
+        const rowDiff = row - unit.row;
+        const colDiff = col - unit.col;
+        if (rowDiff === 0 || Math.abs(rowDiff) !== Math.abs(colDiff)) {
+            setBoardHint("Choose a highlighted square on one of Fipler's four diagonal rays.");
+            return false;
+        }
+
+        const dr = Math.sign(rowDiff);
+        const dc = Math.sign(colDiff);
+        const ray = getFiplerShotRay(unit, dr, dc);
+        const targets = getFiplerShotTargets(unit, dr, dc);
+        if (targets.length === 0) {
+            setBoardHint("There are no enemy units along that diagonal. Choose another highlighted direction.");
+            return false;
+        }
+        if (!spendCoins(unit.team, 5)) {
+            gameState.pendingFiplerShotUnitId = null;
+            updateBoardHighlights();
+            showUnitInfo(unit);
+            setBoardHint("HYPER SHOT requires 5 coins.");
+            return false;
+        }
+
+        gameState.pendingFiplerShotUnitId = null;
+        const captured = [];
+        const survivingHitIds = [];
+        const affected = [];
+        animateFiplerHyperShotRay(ray);
+
+        for (const target of targets) {
+            const before = { ...target };
+            const targetSquare = elements.board.querySelector(
+                `.board-square[data-row="${target.row}"][data-col="${target.col}"]`
+            );
+            target.health -= 6;
+            const destroyed = target.health <= 0;
+            affected.push({ target: before, damage: 6, healthAfter: Math.max(0, target.health), destroyed });
+            animateDamageImpact(targetSquare, 6);
+
+            if (destroyed) {
+                animateCapturedPiece(targetSquare);
+                captured.push(target);
+            } else {
+                survivingHitIds.push(target.id);
+            }
+        }
+
+        if (captured.length) {
+            const capturedIds = new Set(captured.map(target => target.id));
+            gameState.units = gameState.units.filter(candidate => !capturedIds.has(candidate.id));
+            addCoins(unit.team, captured.length);
+        }
+
+        gameState.selectedUnitId = unit.id;
+        renderUnits({ type: "fipler-hypershot", unitId: unit.id, hitUnitIds: survivingHitIds });
+        window.dispatchEvent(new CustomEvent("nullfield:abilityactivated", {
+            detail: {
+                unit: { ...unit },
+                ability: "HYPER SHOT",
+                coinCost: 5,
+                damage: 6,
+                direction: { row: dr, col: dc },
+                affected: affected.map(item => ({ ...item.target, healthAfter: item.healthAfter, destroyed: item.destroyed })),
+                captured: captured.map(target => ({ ...target })),
+                enemyCaptureReward: captured.length
+            }
+        }));
+
+        const destroyedCount = captured.length;
+        const rayName = dr < 0 ? (dc < 0 ? "northwest" : "northeast") : (dc < 0 ? "southwest" : "southeast");
+        setBoardHint(`${unit.team} Fipler fired HYPER SHOT ${rayName}. ${targets.length} enemy unit${targets.length === 1 ? "" : "s"} took 6 damage; ${destroyedCount} captured${destroyedCount ? `, +${destroyedCount} coin${destroyedCount === 1 ? "" : "s"}` : ""}.`);
+
+        if (checkGameOver()) return true;
+        showUnitInfo(unit);
+        updateTacticalPopupContent(unit);
+        return true;
+    }
+
     function activateTacticalAbility(unitId) {
         const unit = gameState.units.find(candidate => candidate.id === unitId);
         if (!unit) return false;
@@ -711,6 +926,7 @@
         if (unit.pieceId === "raes") return activateHardcore(unitId);
         if (unit.pieceId === "lumin") return activateSolvern(unitId);
         if (unit.pieceId === "lagaxy") return activateLagaxyTeleport(unitId);
+        if (unit.pieceId === "fipler") return activateFiplerHyperShot(unitId);
         return false;
     }
 
@@ -727,6 +943,9 @@
         } else if (unit.pieceId === "lagaxy") {
             elements.tacticalPopupTitle.textContent = `${unit.team} LAGAXY · TELEPORT BLAST`;
             elements.tacticalPopupDescription.textContent = "Spend 10 coins, then choose an empty square in Lagaxy's three vertical attack columns. Teleporting consumes one move action and deals 8 damage to enemy units in the eight surrounding squares.";
+        } else if (unit.pieceId === "fipler") {
+            elements.tacticalPopupTitle.textContent = `${unit.team} FIPLER · HYPER SHOT`;
+            elements.tacticalPopupDescription.textContent = "Spend 5 coins and choose one diagonal direction. HYPER SHOT travels to the board edge and deals 6 damage to every enemy unit along that ray, passing through units. It does not consume a turn action.";
         } else {
             elements.tacticalPopupTitle.textContent = `${unit.team} RAES · HARDCORE`;
             elements.tacticalPopupDescription.textContent = "Arms the next successful move or capture. On landing, deals 1 damage to every enemy unit in the surrounding 8 squares.";
@@ -876,6 +1095,13 @@
                         { transform: "scale(.94)", filter: "brightness(1.55) drop-shadow(0 0 12px rgba(190,143,255,.82))", offset: .72 },
                         { transform: "scale(1)", filter: "brightness(1) drop-shadow(0 1px 1px rgba(0,0,0,.28))" }
                     ], { duration: 720, easing: "cubic-bezier(.18,.82,.25,1)" });
+                } else if (animation.type === "fipler-hypershot" && typeof image.animate === "function") {
+                    image.animate([
+                        { transform: "scale(.78)", filter: "brightness(1) drop-shadow(0 0 0 rgba(185,125,255,0))", offset: 0 },
+                        { transform: "scale(1.2)", filter: "brightness(2.05) drop-shadow(0 0 19px rgba(185,125,255,.98))", offset: .42 },
+                        { transform: "scale(.96)", filter: "brightness(1.55) drop-shadow(0 0 11px rgba(185,125,255,.8))", offset: .72 },
+                        { transform: "scale(1)", filter: "brightness(1) drop-shadow(0 1px 1px rgba(0,0,0,.28))" }
+                    ], { duration: 660, easing: "cubic-bezier(.18,.82,.25,1)" });
                 } else if (animation.type === "move" && typeof image.animate === "function") {
                     if (unit.pieceId === "lumin") {
                         image.classList.add("lumin-move-glow");
@@ -1263,13 +1489,15 @@
         const selected = getSelectedUnit();
         const lagaxyPendingUnit = gameState.units.find(unit => unit.id === gameState.pendingLagaxyTeleportUnitId) || null;
         const targetingLagaxy = Boolean(lagaxyPendingUnit);
+        const fiplerPendingUnit = gameState.units.find(unit => unit.id === gameState.pendingFiplerShotUnitId) || null;
+        const targetingFipler = Boolean(fiplerPendingUnit);
         const canShowRanges = Boolean(selected &&
             selected.team === gameState.currentTurn &&
             canUseAction("move", selected.team) &&
-            !targetingLagaxy);
+            !targetingLagaxy && !targetingFipler);
         const targets = getLegalTargets(selected);
-        const moveKeys = new Set((targetingLagaxy ? [] : targets.moves).map(pos => `${pos.row},${pos.col}`));
-        const attackKeys = new Set((targetingLagaxy ? [] : targets.attacks).map(pos => `${pos.row},${pos.col}`));
+        const moveKeys = new Set(((targetingLagaxy || targetingFipler) ? [] : targets.moves).map(pos => `${pos.row},${pos.col}`));
+        const attackKeys = new Set(((targetingLagaxy || targetingFipler) ? [] : targets.attacks).map(pos => `${pos.row},${pos.col}`));
         const attackPreviewKeys = new Set();
 
         // Show the theoretical attack-only area faintly, but don't paint an
@@ -1285,6 +1513,7 @@
 
         const hardcoreKeys = new Set(getHardcorePreviewTargets(selected, targets).map(pos => `${pos.row},${pos.col}`));
         const lagaxyKeys = new Set(getLagaxyTeleportTargets(lagaxyPendingUnit).map(pos => `${pos.row},${pos.col}`));
+        const fiplerKeys = new Set(getFiplerShotHighlightPositions(fiplerPendingUnit).map(pos => `${pos.row},${pos.col}`));
         const pending = gameState.pendingSummon;
 
         elements.board.querySelectorAll(".board-square").forEach(square => {
@@ -1298,6 +1527,7 @@
             square.classList.toggle("attack-preview", !pending && attackPreviewKeys.has(key));
             square.classList.toggle("hardcore-target", !pending && hardcoreKeys.has(key));
             square.classList.toggle("lagaxy-teleport-target", !pending && targetingLagaxy && lagaxyKeys.has(key));
+            square.classList.toggle("fipler-hypershot-target", !pending && targetingFipler && fiplerKeys.has(key));
         });
     }
 
@@ -1503,6 +1733,7 @@
         const completedTeam = gameState.currentTurn;
         gameState.pendingSummon = null;
         gameState.pendingLagaxyTeleportUnitId = null;
+        gameState.pendingFiplerShotUnitId = null;
         gameState.selectedUnitId = null;
         clearUnitInfo();
         hideTacticalPopup();
@@ -1580,6 +1811,7 @@
         gameState.actions.totalCount = 0;
         gameState.pendingSummon = null;
         gameState.pendingLagaxyTeleportUnitId = null;
+        gameState.pendingFiplerShotUnitId = null;
         gameState.selectedUnitId = null;
         clearUnitInfo();
         hideTacticalPopup();
@@ -1651,6 +1883,7 @@
         const piece = getPieceById(pieceId);
         if (!piece || !isValidTeam(team)) return;
         gameState.pendingLagaxyTeleportUnitId = null;
+        gameState.pendingFiplerShotUnitId = null;
         updateBoardHighlights();
         showPiecePreview(piece, team);
         if (team !== gameState.currentTurn) {
@@ -1763,6 +1996,7 @@
     function selectUnit(unit) {
         gameState.pendingSummon = null;
         gameState.pendingLagaxyTeleportUnitId = null;
+        gameState.pendingFiplerShotUnitId = null;
         gameState.selectedUnitId = unit.id;
         renderSummonLists();
         renderUnits();
@@ -1931,6 +2165,8 @@
             const targetSnapshotBefore = { ...target };
             const lagaxyCanAdvanceOnCapture = unit.pieceId === "lagaxy" &&
                 containsPosition(getPieceTargets(unit, "move"), row, col);
+            const fiplerCanAdvanceOnCapture = unit.pieceId === "fipler" &&
+                containsPosition(getPieceTargets(unit, "move"), row, col);
 
             target.health -= damage;
             const wasDestroyed = target.health <= 0;
@@ -1944,9 +2180,11 @@
                 gameState.selectedUnitId = unit.id;
                 addCoins(unit.team, 1);
 
-                const lagaxyRangedCapture = unit.pieceId === "lagaxy" && !lagaxyCanAdvanceOnCapture;
-                if (lagaxyRangedCapture) {
-                    // A long-range column attack captures from a distance; Lagaxy stays put.
+                const rangedCaptureHoldsPosition =
+                    (unit.pieceId === "lagaxy" && !lagaxyCanAdvanceOnCapture) ||
+                    (unit.pieceId === "fipler" && !fiplerCanAdvanceOnCapture);
+                if (rangedCaptureHoldsPosition) {
+                    // A ranged capture outside the movement range removes the target without advancing the attacker.
                     renderUnits({ type: "hit", unitId: unit.id });
                 } else {
                     if (unit.pieceId === "oert") animateOertAfterimage(attackerSquare);
@@ -1979,9 +2217,11 @@
                 ? ` ${targetSnapshot.hardcore.message}`
                 : "";
             const captureMessage = wasDestroyed
-                ? unit.pieceId === "lagaxy" && !lagaxyCanAdvanceOnCapture
+                ? (unit.pieceId === "lagaxy" && !lagaxyCanAdvanceOnCapture)
                     ? " — ranged unit captured, Lagaxy held position, +1 coin"
-                    : ` — unit captured, attacker advanced to ${unit.coordinate}, +1 coin`
+                    : (unit.pieceId === "fipler" && !fiplerCanAdvanceOnCapture)
+                        ? " — ranged unit captured, Fipler held position, +1 coin"
+                        : ` — unit captured, attacker advanced to ${unit.coordinate}, +1 coin`
                 : ` — ${target.health} HP left`;
             setBoardHint(`${unit.team} ${unit.name} attacked ${target.team} ${target.name} at ${target.coordinate} for ${damage} damage${captureMessage}.${hardcoreMessage}`);
             window.dispatchEvent(new CustomEvent("nullfield:unitattacked", {
@@ -2020,6 +2260,12 @@
         if (gameState.pendingLagaxyTeleportUnitId !== null) {
             const lagaxy = gameState.units.find(unit => unit.id === gameState.pendingLagaxyTeleportUnitId);
             if (lagaxy) performLagaxyTeleport(lagaxy, row, col);
+            return;
+        }
+
+        if (gameState.pendingFiplerShotUnitId !== null) {
+            const fipler = gameState.units.find(unit => unit.id === gameState.pendingFiplerShotUnitId);
+            if (fipler) performFiplerHyperShot(fipler, row, col);
             return;
         }
 
@@ -2075,6 +2321,7 @@
     function clearTurnSelection() {
         gameState.pendingSummon = null;
         gameState.pendingLagaxyTeleportUnitId = null;
+        gameState.pendingFiplerShotUnitId = null;
         gameState.selectedUnitId = null;
         clearUnitInfo();
         hideTacticalPopup();
@@ -2166,6 +2413,7 @@
         gameState.nextUnitId = 1;
         gameState.pendingSummon = null;
         gameState.pendingLagaxyTeleportUnitId = null;
+        gameState.pendingFiplerShotUnitId = null;
         gameState.selectedUnitId = null;
         hideTacticalPopup();
         gameState.zoom = 1;
