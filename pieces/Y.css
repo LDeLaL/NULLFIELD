@@ -49,3 +49,58 @@
     24% { opacity: .38; transform: scale(1); }
     100% { opacity: 0; transform: scale(1.08); }
 }
+
+
+/* Y is a quick, lower-mid rank skirmisher: short violet dash punctuation. */
+.y-dash-impact {
+    position: absolute;
+    z-index: 8;
+    inset: 7%;
+    border: 1.5px solid rgba(196, 157, 255, .88);
+    border-radius: 50%;
+    pointer-events: none;
+    box-shadow: 0 0 9px rgba(161, 112, 232, .55), inset 0 0 7px rgba(183, 142, 247, .28);
+    animation: y-dash-impact 430ms cubic-bezier(.15,.75,.2,1) both;
+}
+.y-dash-impact::before,
+.y-dash-impact::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 116%;
+    height: 1.5px;
+    background: linear-gradient(90deg, transparent, rgba(237, 222, 255, .9), transparent);
+    transform: translate(-50%, -50%) rotate(45deg) scaleX(.2);
+    animation: y-dash-cross 390ms ease-out both;
+}
+.y-dash-impact::after { transform: translate(-50%, -50%) rotate(-45deg) scaleX(.2); animation-delay: 25ms; }
+.y-diagonal-cut {
+    position: absolute;
+    z-index: 9;
+    inset: 4%;
+    pointer-events: none;
+    background: linear-gradient(135deg, transparent 40%, rgba(203, 163, 255, .82) 49%, rgba(255,255,255,.94) 50%, rgba(155, 105, 228, .5) 53%, transparent 61%);
+    filter: drop-shadow(0 0 7px rgba(169, 117, 238, .75));
+    animation: y-diagonal-cut 470ms ease-out both;
+}
+@keyframes y-dash-impact {
+    0% { opacity: 0; transform: scale(.55); }
+    32% { opacity: .9; transform: scale(1); }
+    100% { opacity: 0; transform: scale(1.3); }
+}
+@keyframes y-dash-cross {
+    0% { opacity: 0; transform: translate(-50%, -50%) rotate(45deg) scaleX(.12); }
+    28% { opacity: .9; }
+    100% { opacity: 0; transform: translate(-50%, -50%) rotate(45deg) scaleX(1.05); }
+}
+@keyframes y-diagonal-cut {
+    0% { opacity: 0; transform: translate(-8%, 8%) scale(.72); }
+    28% { opacity: .95; }
+    100% { opacity: 0; transform: translate(8%, -8%) scale(1.14); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .y-dash-impact, .y-dash-impact::before, .y-dash-impact::after, .y-diagonal-cut {
+        animation-duration: 1ms !important;
+    }
+}
