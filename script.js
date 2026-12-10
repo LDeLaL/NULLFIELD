@@ -459,6 +459,10 @@
         gameState.selectedUnitId = unit.id;
         // Refresh the board immediately so the pending blast radius is visible.
         renderUnits({ type: "hardcore", unitId: unit.id });
+        const chargeSquare = elements.board.querySelector(
+            `.board-square[data-row="${unit.row}"][data-col="${unit.col}"]`
+        );
+        animateRaesHardcoreCharge(chargeSquare);
         showUnitInfo(unit);
         updateTacticalPopupContent(unit);
         setBoardHint(`${unit.team} Raes activated HARDCORE. Red marks show the possible blast squares around its next legal landing.`);
@@ -488,6 +492,10 @@
         unit.killustActive = true;
         gameState.selectedUnitId = unit.id;
         renderUnits({ type: "killust", unitId: unit.id });
+        const chargeSquare = elements.board.querySelector(
+            `.board-square[data-row="${unit.row}"][data-col="${unit.col}"]`
+        );
+        animateKilikalKillustCharge(chargeSquare);
         showUnitInfo(unit);
         updateTacticalPopupContent(unit);
         setBoardHint(`${unit.team} Kilikal activated KILLUST. Its movement and attack range are now two orthogonal squares until the end of this turn.`);
@@ -572,6 +580,7 @@
             );
             animateLuminSolvernFlare(square, Math.abs(col - unit.col) * 18);
         }
+        animateLuminSolvernCore(unit);
 
         const affectedCount = targets.length;
         const destroyedCount = captured.length;
@@ -676,6 +685,7 @@
             return false;
         }
 
+        animateLagaxyPortalGate(fromSquare, "out");
         unit.row = row;
         unit.col = col;
         unit.coordinate = getCoordinate(row, col);
@@ -745,6 +755,10 @@
             duration: 430,
             hitUnitIds
         });
+        const arrivalSquare = elements.board.querySelector(
+            `.board-square[data-row="${row}"][data-col="${col}"]`
+        );
+        animateLagaxyPortalGate(arrivalSquare, "in");
         for (const impact of impactSquares) {
             if (!impact.destroyed) {
                 const square = elements.board.querySelector(
@@ -823,6 +837,32 @@
         return true;
     }
 
+
+    // Shared screen-space beam helper for effects that must stay aligned while the
+    // board is zoomed or panned. It is deliberately visual-only.
+    function createPieceScreenBeam(startSquare, endSquare, className, duration = 260) {
+        if (!startSquare || !endSquare) return null;
+        const startRect = startSquare.getBoundingClientRect();
+        const endRect = endSquare.getBoundingClientRect();
+        const startX = startRect.left + startRect.width / 2;
+        const startY = startRect.top + startRect.height / 2;
+        const endX = endRect.left + endRect.width / 2;
+        const endY = endRect.top + endRect.height / 2;
+        const beam = document.createElement("div");
+        beam.className = className;
+        beam.style.left = `${startX}px`;
+        beam.style.top = `${startY}px`;
+        beam.style.width = `${Math.max(1, Math.hypot(endX - startX, endY - startY))}px`;
+        beam.style.setProperty("--piece-beam-angle", `${Math.atan2(endY - startY, endX - startX) * 180 / Math.PI}deg`);
+        beam.style.setProperty("--piece-beam-duration", `${duration}ms`);
+        beam.setAttribute("aria-hidden", "true");
+        document.body.appendChild(beam);
+        const cleanup = () => { if (beam.isConnected) beam.remove(); };
+        beam.addEventListener("animationend", cleanup, { once: true });
+        window.setTimeout(cleanup, duration + 180);
+        return beam;
+    }
+
     function createFiplerScreenBeam(startSquare, endSquare, className, duration = 220) {
         if (!startSquare || !endSquare) return null;
         const startRect = startSquare.getBoundingClientRect();
@@ -853,7 +893,9 @@
         if (!attackerSquare || !targetSquare) return;
         createFiplerScreenBeam(attackerSquare, targetSquare, "fipler-basic-shot-beam", 175);
         addTimedSquareEffect(attackerSquare, "fipler-muzzle-flash", 300);
+        addTimedSquareEffect(attackerSquare, "fipler-recoil-spark", 360);
         addTimedSquareEffect(targetSquare, "fipler-basic-impact", 430);
+        addTimedSquareEffect(targetSquare, "fipler-dash-arrival", 390);
     }
 
     function animateFiplerWeaponRecoil(square) {
@@ -905,8 +947,9 @@
             `.board-square[data-row="${endpoint.row}"][data-col="${endpoint.col}"]`
         );
 
-        // A brief scope-lock pulse, followed by one continuous beam to the edge.
+        // A brief scope-lock pulse and a charged core precede one continuous beam to the edge.
         addTimedSquareEffect(sourceSquare, "fipler-hypershot-lock", 640);
+        addTimedSquareEffect(sourceSquare, "fipler-hypershot-charge", 760);
         if (sourceSquare && endSquare) {
             createFiplerScreenBeam(sourceSquare, endSquare, "fipler-hypershot-beam", 470);
         }
@@ -1283,6 +1326,27 @@
         addTimedSquareEffect(square, "oert-attack-flash", 460);
     }
 
+    // Oert is a low-rank utility piece: compact, restrained mechanical pulses.
+    function animateOertMoveImpact(square) {
+        addTimedSquareEffect(square, "oert-step-pulse", 390);
+    }
+
+    function animateRaesHeavyLanding(square) {
+        addTimedSquareEffect(square, "raes-heavy-landing", 680);
+    }
+
+    function animateRaesHeavyHit(square) {
+        addTimedSquareEffect(square, "raes-heavy-hit", 720);
+    }
+
+    function animateRaesHardcoreCharge(square) {
+        addTimedSquareEffect(square, "raes-hardcore-charge", 760);
+    }
+
+    function animateRaesHardcoreDetonation(square) {
+        addTimedSquareEffect(square, "raes-hardcore-core", 820);
+    }
+
     function animateRaesMoveFlash(square) {
         addTimedSquareEffect(square, "raes-move-flash", 620);
     }
@@ -1299,6 +1363,17 @@
         addTimedSquareEffect(square, "pifer-aim-reticle", 640);
     }
 
+    // PifeR is a diagonal long-range piece: crystalline guidance, not a rifle shot.
+    function animatePifeRMoveTrail(fromSquare, toSquare) {
+        createPieceScreenBeam(fromSquare, toSquare, "pifer-prism-dash", 250);
+        addTimedSquareEffect(toSquare, "pifer-prism-arrival", 460);
+    }
+
+    function animatePifeRShot(fromSquare, toSquare) {
+        createPieceScreenBeam(fromSquare, toSquare, "pifer-prism-shot", 330);
+        addTimedSquareEffect(toSquare, "pifer-prism-impact", 600);
+    }
+
     // Kilikal: stylized crimson streaks flow around the piece after it moves.
     function animateKilikalMoveBlood(square) {
         addTimedSquareEffect(square, "kilikal-move-blood", 680);
@@ -1307,6 +1382,14 @@
     // Kilikal: a sharp red burst marks the unit struck by its attack.
     function animateKilikalHitBurst(square) {
         addTimedSquareEffect(square, "kilikal-hit-burst", 620);
+    }
+
+    function animateKilikalKillustCharge(square) {
+        addTimedSquareEffect(square, "kilikal-killust-charge", 780);
+    }
+
+    function animateKilikalSlash(fromSquare, toSquare) {
+        createPieceScreenBeam(fromSquare, toSquare, "kilikal-crimson-slash", 240);
     }
 
     // Blue pulse across each square touched by Lagaxy's tactical blast.
@@ -1370,6 +1453,12 @@
         window.setTimeout(cleanup, 520);
     }
 
+    // Lagaxy's movement is a spatial fold: a gate opens at the departure/arrival tile.
+    function animateLagaxyPortalGate(square, phase = "in") {
+        const effect = addTimedSquareEffect(square, "lagaxy-portal-gate", 900);
+        if (effect) effect.dataset.phase = phase;
+    }
+
     // A fast beam travels from Lagaxy's current square to the struck unit,
     // then a bright burst marks the impact point. Coordinates are converted
     // back from viewport pixels so board zoom and panning do not offset it.
@@ -1412,6 +1501,15 @@
     }
 
     // Y: leave a short image trail on every tile crossed by its straight path.
+
+    function animateYMoveImpact(square) {
+        addTimedSquareEffect(square, "y-dash-impact", 420);
+    }
+
+    function animateYAttackCut(square) {
+        addTimedSquareEffect(square, "y-diagonal-cut", 470);
+    }
+
     function animateYPathAfterimages(fromRow, fromCol, toRow, toCol) {
         const rowDelta = toRow - fromRow;
         const colDelta = toCol - fromCol;
@@ -1459,6 +1557,30 @@
     function animateLuminSolvernFlare(square, delay = 0) {
         const effect = addTimedSquareEffect(square, "lumin-solvern-flare", 900 + delay);
         if (effect) effect.style.animationDelay = `${delay}ms`;
+    }
+
+    function animateLuminMoveBeam(fromSquare, toSquare) {
+        createPieceScreenBeam(fromSquare, toSquare, "lumin-move-ray", 300);
+        addTimedSquareEffect(toSquare, "lumin-arrival-crown", 620);
+    }
+
+    function animateLuminAttackBeam(fromSquare, toSquare) {
+        createPieceScreenBeam(fromSquare, toSquare, "lumin-attack-ray", 410);
+    }
+
+    function animateLuminSolvernCore(unit) {
+        const casterSquare = elements.board.querySelector(
+            `.board-square[data-row="${unit.row}"][data-col="${unit.col}"]`
+        );
+        addTimedSquareEffect(casterSquare, "lumin-solvern-core", 950);
+        const leftEdge = elements.board.querySelector(
+            `.board-square[data-row="${unit.row}"][data-col="0"]`
+        );
+        const rightEdge = elements.board.querySelector(
+            `.board-square[data-row="${unit.row}"][data-col="${BOARD_SIZE - 1}"]`
+        );
+        createPieceScreenBeam(casterSquare, leftEdge, "lumin-solvern-wave", 650);
+        createPieceScreenBeam(casterSquare, rightEdge, "lumin-solvern-wave", 650);
     }
 
     function animateDamageImpact(square, damage = 1) {
@@ -2131,6 +2253,11 @@
         const affected = [];
         let coinReward = 0;
 
+        const landingSquare = elements.board.querySelector(
+            `.board-square[data-row="${unit.row}"][data-col="${unit.col}"]`
+        );
+        animateRaesHardcoreDetonation(landingSquare);
+
         for (const [dr, dc] of adjacentOffsets) {
             const row = unit.row + dr;
             const col = unit.col + dc;
@@ -2199,10 +2326,15 @@
                 `.board-square[data-row="${fromRow}"][data-col="${fromCol}"]`
             );
             const fromRect = fromSquare?.getBoundingClientRect();
+            const moveDestinationSquare = elements.board.querySelector(
+                `.board-square[data-row="${row}"][data-col="${col}"]`
+            );
             if (unit.pieceId === "oert") animateOertAfterimage(fromSquare);
             if (unit.pieceId === "lagaxy") animateLagaxyAfterimage(fromSquare);
             if (unit.pieceId === "fipler") animateFiplerMoveTrail(fromSquare, fromRow, fromCol, row, col);
             if (unit.pieceId === "y") animateYPathAfterimages(fromRow, fromCol, row, col);
+            if (unit.pieceId === "pifer") animatePifeRMoveTrail(fromSquare, moveDestinationSquare);
+            if (unit.pieceId === "lumin") animateLuminMoveBeam(fromSquare, moveDestinationSquare);
             unit.row = row;
             unit.col = col;
             unit.coordinate = getCoordinate(row, col);
@@ -2215,16 +2347,20 @@
                 fromRect,
                 hitUnitIds: hardcoreResult?.hitUnitIds || []
             });
+            const destinationSquare = elements.board.querySelector(
+                `.board-square[data-row="${row}"][data-col="${col}"]`
+            );
+            if (unit.pieceId === "oert") animateOertMoveImpact(destinationSquare);
+            if (unit.pieceId === "y") animateYMoveImpact(destinationSquare);
             if (unit.pieceId === "raes") {
-                const destinationSquare = elements.board.querySelector(
-                    `.board-square[data-row="${row}"][data-col="${col}"]`
-                );
                 animateRaesMoveFlash(destinationSquare);
+                animateRaesHeavyLanding(destinationSquare);
             } else if (unit.pieceId === "kilikal") {
-                const destinationSquare = elements.board.querySelector(
-                    `.board-square[data-row="${row}"][data-col="${col}"]`
-                );
                 animateKilikalMoveBlood(destinationSquare);
+            } else if (unit.pieceId === "lagaxy") {
+                animateLagaxyPortalGate(destinationSquare, "in");
+            } else if (unit.pieceId === "fipler") {
+                addTimedSquareEffect(destinationSquare, "fipler-dash-arrival", 430);
             }
             showUnitInfo(unit);
             setBoardHint(`${unit.team} ${unit.name} moved from ${from} to ${unit.coordinate}.${hardcoreResult ? ` ${hardcoreResult.message}` : ""}`);
@@ -2258,12 +2394,18 @@
             } else if (unit.pieceId === "raes") {
                 animateRaesAttackFlash(attackerSquare);
                 animateRaesAttackFlash(targetSquare);
+                animateRaesHeavyHit(targetSquare);
             } else if (unit.pieceId === "pifer") {
                 animatePifeRAimReticle(targetSquare);
+                animatePifeRShot(attackerSquare, targetSquare);
+            } else if (unit.pieceId === "y") {
+                animateYAttackCut(targetSquare);
             } else if (unit.pieceId === "kilikal") {
                 animateKilikalHitBurst(targetSquare);
+                animateKilikalSlash(attackerSquare, targetSquare);
             } else if (unit.pieceId === "lumin") {
                 animateLuminHitFlare(targetSquare);
+                animateLuminAttackBeam(attackerSquare, targetSquare);
             }
             const targetSnapshotBefore = { ...target };
             const lagaxyCanAdvanceOnCapture = unit.pieceId === "lagaxy" &&
@@ -2295,6 +2437,18 @@
                     if (unit.pieceId === "lagaxy") animateLagaxyAfterimage(attackerSquare);
                     if (unit.pieceId === "fipler") animateFiplerMoveTrail(attackerSquare, attackerFromRow, attackerFromCol, row, col);
                     if (unit.pieceId === "y") animateYPathAfterimages(attackerFromRow, attackerFromCol, row, col);
+                    if (unit.pieceId === "pifer") {
+                        const piferDestination = elements.board.querySelector(
+                            `.board-square[data-row="${row}"][data-col="${col}"]`
+                        );
+                        animatePifeRMoveTrail(attackerSquare, piferDestination);
+                    }
+                    if (unit.pieceId === "lumin") {
+                        const luminDestination = elements.board.querySelector(
+                            `.board-square[data-row="${row}"][data-col="${col}"]`
+                        );
+                        animateLuminMoveBeam(attackerSquare, luminDestination);
+                    }
                     unit.row = row;
                     unit.col = col;
                     unit.coordinate = getCoordinate(row, col);
@@ -2308,8 +2462,14 @@
                         duration: 330,
                         hitUnitIds: hardcoreResult?.hitUnitIds || []
                     });
-                    if (unit.pieceId === "raes") animateRaesMoveFlash(targetSquare);
-                    else if (unit.pieceId === "kilikal") animateKilikalMoveBlood(targetSquare);
+                    if (unit.pieceId === "oert") animateOertMoveImpact(targetSquare);
+                    if (unit.pieceId === "y") animateYMoveImpact(targetSquare);
+                    if (unit.pieceId === "raes") {
+                        animateRaesMoveFlash(targetSquare);
+                        animateRaesHeavyLanding(targetSquare);
+                    } else if (unit.pieceId === "kilikal") animateKilikalMoveBlood(targetSquare);
+                    else if (unit.pieceId === "lagaxy") animateLagaxyPortalGate(targetSquare, "in");
+                    else if (unit.pieceId === "fipler") addTimedSquareEffect(targetSquare, "fipler-dash-arrival", 430);
                     if (unit.pieceId === "fipler") {
                         // Let the short diagonal dash finish before the rifle recoil.
                         window.setTimeout(() => animateFiplerWeaponRecoil(targetSquare), 230);
