@@ -66,3 +66,102 @@
     72% { opacity: .92; transform: scale(1.03); }
     100% { opacity: 0; transform: scale(1.16); }
 }
+
+
+/* PifeR's diagonal prism identity: a clean blue-violet lance and crystal impact. */
+.pifer-prism-dash,
+.pifer-prism-shot {
+    position: fixed;
+    z-index: 10076;
+    height: 12px;
+    pointer-events: none;
+    transform: translateY(-50%) rotate(var(--piece-beam-angle, 0deg)) scaleX(0);
+    transform-origin: 0 50%;
+    animation: pifer-prism-flight var(--piece-beam-duration, 250ms) cubic-bezier(.1,.78,.18,1) both;
+}
+.pifer-prism-dash::before,
+.pifer-prism-shot::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: 100%;
+    height: 3px;
+    transform: translateY(-50%);
+    border-radius: 999px;
+    background: linear-gradient(90deg, transparent, rgba(112, 191, 255, .78), rgba(226, 242, 255, .98), #fff);
+    box-shadow: 0 0 6px rgba(99, 174, 255, .92), 0 0 15px rgba(133, 160, 255, .66);
+}
+.pifer-prism-dash::after,
+.pifer-prism-shot::after {
+    content: "";
+    position: absolute;
+    left: 100%;
+    top: 50%;
+    width: 11px;
+    height: 11px;
+    transform: translate(-50%, -50%) rotate(45deg);
+    border: 1px solid rgba(238, 249, 255, .98);
+    background: radial-gradient(circle, #fff, rgba(105, 183, 255, .65) 54%, transparent 78%);
+    box-shadow: 0 0 8px rgba(113, 190, 255, .88);
+}
+.pifer-prism-shot { z-index: 10079; height: 18px; }
+.pifer-prism-shot::before {
+    height: 5px;
+    background: linear-gradient(90deg, transparent, rgba(77, 154, 255, .45), rgba(186, 225, 255, .96), #fff);
+    box-shadow: 0 0 9px rgba(95, 174, 255, .98), 0 0 20px rgba(102, 145, 255, .82);
+}
+.pifer-prism-shot::after { width: 16px; height: 16px; }
+.pifer-prism-arrival {
+    position: absolute;
+    z-index: 9;
+    inset: 9%;
+    border: 1.5px solid rgba(155, 213, 255, .9);
+    background: radial-gradient(circle, rgba(176, 220, 255, .35), transparent 68%);
+    box-shadow: 0 0 10px rgba(91, 169, 255, .65), inset 0 0 8px rgba(130, 199, 255, .32);
+    clip-path: polygon(50% 0, 65% 35%, 100% 50%, 65% 65%, 50% 100%, 35% 65%, 0 50%, 35% 35%);
+    pointer-events: none;
+    animation: pifer-prism-arrival 450ms ease-out both;
+}
+.pifer-prism-impact {
+    position: absolute;
+    z-index: 10;
+    inset: -4%;
+    border: 2px solid rgba(209, 237, 255, .98);
+    background: radial-gradient(circle, rgba(255,255,255,.92) 0 6%, rgba(115, 194, 255, .5) 24%, transparent 70%);
+    box-shadow: 0 0 15px rgba(95, 177, 255, .95), inset 0 0 9px rgba(180, 224, 255, .66);
+    clip-path: polygon(50% 0, 62% 30%, 100% 50%, 62% 70%, 50% 100%, 38% 70%, 0 50%, 38% 30%);
+    pointer-events: none;
+    animation: pifer-prism-impact 570ms cubic-bezier(.12,.78,.2,1) both;
+}
+.pifer-prism-impact::before {
+    content: "";
+    position: absolute;
+    inset: 18%;
+    border: 1px solid rgba(255,255,255,.98);
+    transform: rotate(45deg);
+    animation: pifer-prism-inner 490ms ease-out both;
+}
+@keyframes pifer-prism-flight {
+    0% { opacity: 0; transform: translateY(-50%) rotate(var(--piece-beam-angle, 0deg)) scaleX(0); }
+    18% { opacity: 1; }
+    100% { opacity: 0; transform: translateY(-50%) rotate(var(--piece-beam-angle, 0deg)) scaleX(1); }
+}
+@keyframes pifer-prism-arrival {
+    0% { opacity: 0; transform: scale(.5) rotate(0deg); }
+    35% { opacity: .92; transform: scale(1) rotate(45deg); }
+    100% { opacity: 0; transform: scale(1.35) rotate(90deg); }
+}
+@keyframes pifer-prism-impact {
+    0% { opacity: 0; transform: scale(.2) rotate(0deg); }
+    24% { opacity: 1; transform: scale(1) rotate(12deg); }
+    100% { opacity: 0; transform: scale(1.45) rotate(38deg); }
+}
+@keyframes pifer-prism-inner {
+    0% { opacity: .9; transform: rotate(45deg) scale(.2); }
+    100% { opacity: 0; transform: rotate(105deg) scale(1.5); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .pifer-prism-dash, .pifer-prism-shot, .pifer-prism-arrival,
+    .pifer-prism-impact, .pifer-prism-impact::before { animation-duration: 1ms !important; }
+}
