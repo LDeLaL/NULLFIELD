@@ -113,3 +113,114 @@
     28% { opacity: 1; transform: scale(1); }
     100% { opacity: 0; transform: scale(1.22); }
 }
+
+
+/* Lumin is a high-rank radiance unit: movement and attacks leave straight light paths. */
+.lumin-move-ray,
+.lumin-attack-ray,
+.lumin-solvern-wave {
+    position: fixed;
+    z-index: 10078;
+    height: 16px;
+    pointer-events: none;
+    transform: translateY(-50%) rotate(var(--piece-beam-angle, 0deg)) scaleX(0);
+    transform-origin: 0 50%;
+    animation: lumin-ray-sweep var(--piece-beam-duration, 360ms) cubic-bezier(.12,.78,.18,1) both;
+}
+.lumin-move-ray::before,
+.lumin-attack-ray::before,
+.lumin-solvern-wave::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: 100%;
+    height: 4px;
+    transform: translateY(-50%);
+    background: linear-gradient(90deg, transparent, rgba(183, 145, 255, .7), rgba(255,255,255,.99), rgba(199, 166, 255, .9), transparent);
+    box-shadow: 0 0 8px rgba(204, 177, 255, .96), 0 0 19px rgba(161, 111, 255, .7);
+}
+.lumin-move-ray::after,
+.lumin-attack-ray::after,
+.lumin-solvern-wave::after {
+    content: "";
+    position: absolute;
+    left: 100%;
+    top: 50%;
+    width: 14px;
+    height: 14px;
+    transform: translate(-50%, -50%);
+    border: 1px solid rgba(255,255,255,.96);
+    border-radius: 50%;
+    background: radial-gradient(circle, #fff 0 18%, rgba(214, 191, 255, .8) 40%, transparent 72%);
+    box-shadow: 0 0 11px rgba(203, 174, 255, .98);
+}
+.lumin-attack-ray { z-index: 10080; height: 20px; }
+.lumin-attack-ray::before { height: 7px; box-shadow: 0 0 10px rgba(221, 199, 255, 1), 0 0 24px rgba(162, 112, 255, .9); }
+.lumin-solvern-wave { z-index: 10081; height: 27px; }
+.lumin-solvern-wave::before {
+    height: 10px;
+    background: linear-gradient(90deg, transparent, rgba(171, 127, 255, .42), rgba(255,255,255,1), rgba(197, 162, 255, .94), rgba(255,255,255,.96), transparent);
+    box-shadow: 0 0 13px rgba(224, 205, 255, 1), 0 0 32px rgba(156, 103, 255, .95);
+}
+.lumin-solvern-wave::after { width: 23px; height: 23px; }
+.lumin-arrival-crown {
+    position: absolute;
+    z-index: 10;
+    inset: -4%;
+    border: 2px solid rgba(244, 235, 255, .95);
+    background: radial-gradient(circle, rgba(255,255,255,.86) 0 5%, rgba(196, 160, 255, .36) 25%, transparent 72%);
+    box-shadow: 0 0 14px rgba(194, 157, 255, .92), inset 0 0 9px rgba(235, 222, 255, .7);
+    clip-path: polygon(50% 0, 61% 32%, 100% 50%, 61% 68%, 50% 100%, 39% 68%, 0 50%, 39% 32%);
+    pointer-events: none;
+    animation: lumin-arrival-crown 600ms cubic-bezier(.12,.78,.2,1) both;
+}
+.lumin-solvern-core {
+    position: absolute;
+    z-index: 13;
+    inset: -16%;
+    pointer-events: none;
+    border: 2px solid rgba(255,255,255,.98);
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255,255,255,.98) 0 8%, rgba(218, 195, 255, .78) 20%, rgba(154, 105, 255, .34) 48%, transparent 72%);
+    box-shadow: 0 0 19px rgba(236, 221, 255, .98), 0 0 34px rgba(159, 105, 255, .86), inset 0 0 14px rgba(255,255,255,.8);
+    animation: lumin-solvern-core 920ms cubic-bezier(.12,.78,.18,1) both;
+}
+.lumin-solvern-core::before,
+.lumin-solvern-core::after {
+    content: "";
+    position: absolute;
+    inset: 7%;
+    border: 2px solid rgba(255,255,255,.95);
+    border-radius: 50%;
+    animation: lumin-solvern-halo 860ms ease-out both;
+}
+.lumin-solvern-core::after { inset: 24%; border-color: rgba(189, 151, 255, .98); animation-delay: 85ms; }
+@keyframes lumin-ray-sweep {
+    0% { opacity: 0; transform: translateY(-50%) rotate(var(--piece-beam-angle, 0deg)) scaleX(0); }
+    20% { opacity: 1; }
+    72% { opacity: 1; }
+    100% { opacity: 0; transform: translateY(-50%) rotate(var(--piece-beam-angle, 0deg)) scaleX(1); }
+}
+@keyframes lumin-arrival-crown {
+    0% { opacity: 0; transform: scale(.26) rotate(-12deg); }
+    30% { opacity: 1; transform: scale(1) rotate(0deg); }
+    100% { opacity: 0; transform: scale(1.5) rotate(24deg); }
+}
+@keyframes lumin-solvern-core {
+    0% { opacity: 0; transform: scale(.12); }
+    28% { opacity: 1; transform: scale(1); }
+    58% { opacity: .96; transform: scale(.88); }
+    100% { opacity: 0; transform: scale(1.55); }
+}
+@keyframes lumin-solvern-halo {
+    0% { opacity: 1; transform: scale(.18); }
+    100% { opacity: 0; transform: scale(1.62); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .lumin-move-ray, .lumin-attack-ray, .lumin-solvern-wave,
+    .lumin-arrival-crown, .lumin-solvern-core,
+    .lumin-solvern-core::before, .lumin-solvern-core::after {
+        animation-duration: 1ms !important;
+    }
+}
