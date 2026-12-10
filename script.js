@@ -192,7 +192,10 @@
             return { text: "AVAILABLE AFTER SUMMON", disabled: true, armed: false, status: "Deploy Kilikal before activating KILLUST." };
         }
         if (entity.killustActive) {
-            return { text: "KILLUST ACTIVE · THIS TURN", disabled: true, armed: true, status: "KILLUST is active. Movement and attack range are extended to two squares until this turn ends." };
+            return { text: "KILLUST ACTIVE · NEXT ACTION", disabled: true, armed: true, status: "KILLUST is active. Its next move or attack consumes the effect." };
+        }
+        if (entity.killustUsedThisTurn) {
+            return { text: "KILLUST USED · THIS TURN", disabled: true, armed: false, status: "KILLUST can only be activated once per turn." };
         }
 
         const canActivate = gameState.phase === "PLAY" &&
@@ -490,6 +493,7 @@
         }
 
         unit.killustActive = true;
+        unit.killustUsedThisTurn = true;
         gameState.selectedUnitId = unit.id;
         renderUnits({ type: "killust", unitId: unit.id });
         const chargeSquare = elements.board.querySelector(
@@ -2017,9 +2021,12 @@
         const completedTeam = gameState.currentTurn;
         let killustExpired = false;
         for (const unit of gameState.units) {
-            if (unit.team === completedTeam && unit.killustActive) {
-                unit.killustActive = false;
-                killustExpired = true;
+            if (unit.team === completedTeam) {
+                if (unit.killustActive) {
+                    unit.killustActive = false;
+                    killustExpired = true;
+                }
+                unit.killustUsedThisTurn = false;
             }
         }
         // Turn income is granted to the team whose turn has just finished.
@@ -2312,6 +2319,19 @@
         return { hitUnitIds, affected, coinReward, message };
     }
 
+    function consumeKilikalKillust(unit) {
+        if (!unit || unit.pieceId !== "kilikal" || !unit.killustActive) return false;
+        // KILLUST empowers exactly one successful move or attack, then vanishes.
+        unit.killustActive = false;
+        const square = elements.board.querySelector(
+            `.board-square[data-row="${unit.row}"][data-col="${unit.col}"]`
+        );
+        square?.classList.remove("killust-armed");
+        updateBoardHighlights();
+        showUnitInfo(unit);
+        return true;
+    }
+
     function performMoveOrAttack(unit, row, col) {
         if (!unit || unit.team !== gameState.currentTurn || !canUseAction("move", unit.team)) return false;
         const target = getUnitAt(row, col);
@@ -2367,6 +2387,7 @@
             window.dispatchEvent(new CustomEvent("nullfield:unitmoved", {
                 detail: { unit: { ...unit }, from, to: unit.coordinate, hardcore: hardcoreResult }
             }));
+            consumeKilikalKillust(unit);
             if (!checkGameOver()) finishTurnIfReady();
             return true;
         }
@@ -2507,6 +2528,7 @@
                 }
             }));
 
+            consumeKilikalKillust(unit);
             if (!checkGameOver()) finishTurnIfReady();
             return true;
         }
@@ -2621,9 +2643,12 @@
         const completedTeam = gameState.currentTurn;
         let killustExpired = false;
         for (const unit of gameState.units) {
-            if (unit.team === completedTeam && unit.killustActive) {
-                unit.killustActive = false;
-                killustExpired = true;
+            if (unit.team === completedTeam) {
+                if (unit.killustActive) {
+                    unit.killustActive = false;
+                    killustExpired = true;
+                }
+                unit.killustUsedThisTurn = false;
             }
         }
         gameState.currentTurn = team;
