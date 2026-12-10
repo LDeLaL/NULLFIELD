@@ -375,3 +375,102 @@
         animation-duration: 1ms !important;
     }
 }
+
+
+/* Fipler is a top-tier precision unit: a compact aftershock follows each shot. */
+.fipler-dash-arrival {
+    position: absolute;
+    z-index: 10;
+    inset: 1%;
+    border: 1.5px solid rgba(230, 214, 255, .92);
+    background: radial-gradient(circle, rgba(255,255,255,.8) 0 5%, rgba(174, 126, 255, .3) 27%, transparent 70%);
+    box-shadow: 0 0 11px rgba(184, 141, 255, .86), inset 0 0 8px rgba(216, 194, 255, .65);
+    clip-path: polygon(50% 0, 59% 35%, 100% 50%, 60% 64%, 50% 100%, 40% 64%, 0 50%, 41% 35%);
+    pointer-events: none;
+    animation: fipler-dash-arrival 400ms cubic-bezier(.12,.78,.2,1) both;
+}
+.fipler-recoil-spark {
+    position: absolute;
+    z-index: 15;
+    inset: -7%;
+    border: 1.5px solid rgba(248, 239, 255, .98);
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255,255,255,.96) 0 7%, rgba(201, 166, 255, .55) 25%, transparent 70%);
+    box-shadow: 0 0 12px rgba(195, 154, 255, .98), inset 0 0 9px rgba(255,255,255,.8);
+    pointer-events: none;
+    animation: fipler-recoil-spark 340ms ease-out both;
+}
+.fipler-recoil-spark::before,
+.fipler-recoil-spark::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 135%;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, #fff, rgba(184, 139, 255, .9), transparent);
+    transform: translate(-50%, -50%) rotate(45deg) scaleX(.12);
+    animation: fipler-recoil-cross 310ms ease-out both;
+}
+.fipler-recoil-spark::after { transform: translate(-50%, -50%) rotate(-45deg) scaleX(.12); animation-delay: 25ms; }
+@keyframes fipler-dash-arrival {
+    0% { opacity: 0; transform: scale(.2) rotate(-20deg); }
+    26% { opacity: 1; transform: scale(1) rotate(0deg); }
+    100% { opacity: 0; transform: scale(1.42) rotate(28deg); }
+}
+@keyframes fipler-recoil-spark {
+    0% { opacity: 0; transform: scale(.2); }
+    25% { opacity: 1; transform: scale(1.05); }
+    100% { opacity: 0; transform: scale(1.38); }
+}
+@keyframes fipler-recoil-cross {
+    0% { opacity: 0; transform: translate(-50%, -50%) rotate(45deg) scaleX(.08); }
+    28% { opacity: 1; }
+    100% { opacity: 0; transform: translate(-50%, -50%) rotate(45deg) scaleX(1.08); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .fipler-dash-arrival, .fipler-recoil-spark,
+    .fipler-recoil-spark::before, .fipler-recoil-spark::after {
+        animation-duration: 1ms !important;
+    }
+}
+
+
+/* HYPER SHOT: energy gathers around the rifle before the full diagonal discharge. */
+.fipler-hypershot-charge {
+    position: absolute;
+    z-index: 12;
+    inset: -13%;
+    border: 2px solid rgba(245, 235, 255, .98);
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255,255,255,.92) 0 5%, rgba(195, 158, 255, .62) 22%, rgba(130, 81, 228, .22) 54%, transparent 74%);
+    box-shadow: 0 0 17px rgba(205, 173, 255, .98), inset 0 0 13px rgba(231, 216, 255, .85);
+    pointer-events: none;
+    animation: fipler-hypershot-charge 740ms cubic-bezier(.12,.78,.18,1) both;
+}
+.fipler-hypershot-charge::before,
+.fipler-hypershot-charge::after {
+    content: "";
+    position: absolute;
+    inset: 8%;
+    border: 1.5px solid rgba(255,255,255,.96);
+    transform: rotate(45deg) scale(.28);
+    box-shadow: 0 0 10px rgba(208, 179, 255, .9);
+    animation: fipler-hypershot-charge-ring 700ms ease-out both;
+}
+.fipler-hypershot-charge::after { inset: 24%; transform: rotate(0deg) scale(.28); animation-delay: 70ms; }
+@keyframes fipler-hypershot-charge {
+    0% { opacity: 0; transform: scale(.12); }
+    30% { opacity: 1; transform: scale(1.06); }
+    58% { opacity: .95; transform: scale(.88); }
+    100% { opacity: 0; transform: scale(1.48); }
+}
+@keyframes fipler-hypershot-charge-ring {
+    0% { opacity: 0; transform: rotate(45deg) scale(.2); }
+    34% { opacity: 1; }
+    100% { opacity: 0; transform: rotate(145deg) scale(1.5); }
+}
+@media (prefers-reduced-motion: reduce) {
+    .fipler-hypershot-charge, .fipler-hypershot-charge::before,
+    .fipler-hypershot-charge::after { animation-duration: 1ms !important; }
+}
