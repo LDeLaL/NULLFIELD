@@ -1,7 +1,8 @@
-/* =========================================
-   NULLFIELD - PROJECT. Q
-   Vector-fold movement, pulse attack and QU/XU effects.
-   ========================================= */
+/* ==========================================================
+   NULLFIELD / PROJECT. Q
+   Clear, low-clutter color cues and compact geometric effects.
+   ========================================================== */
+
 .board-piece-image[src*="Project.Q-"],
 .summon-piece-image[src*="Project.Q-"] {
     display: block;
@@ -11,10 +12,10 @@
     -webkit-user-drag: none;
 }
 .board-piece-image[src*="Project.Q-"] {
-    width: 84%;
-    height: 84%;
     position: relative;
     z-index: 2;
+    width: 84%;
+    height: 84%;
     filter: drop-shadow(0 1px 1px rgba(0,0,0,.3));
 }
 .summon-piece-image[src*="Project.Q-"] {
@@ -23,152 +24,217 @@
     flex: 0 0 42px;
 }
 
-/* Soft faceted silhouette left behind by normal two-square movement. */
-.projectq-move-afterimage {
-    position: absolute;
-    z-index: 4;
-    left: 8%; top: 8%;
-    width: 84%; height: 84%;
-    object-fit: contain;
-    pointer-events: none;
-    filter: brightness(0) saturate(100%) invert(83%) sepia(22%) saturate(1100%) hue-rotate(214deg)
-        drop-shadow(0 0 6px rgba(193,151,255,.95));
-    animation: projectq-afterimage 410ms ease-out both;
+/* ----------------------------------------------------------
+   TARGET COLORS
+   Move = violet, attack = red, QU = gold, XU = cyan.
+   ---------------------------------------------------------- */
+.board-square.projectq-move-target {
+    box-shadow: inset 0 0 0 2px rgba(181,133,255,.88),
+                inset 0 0 17px rgba(151,94,238,.18);
 }
-/* Normal movement: a violet prism ribbon cuts through the two-square jump. */
-.projectq-move-ribbon,
-.projectq-attack-beam,
-.projectq-qu-beam,
-.projectq-xu-beam {
-    position: fixed;
-    z-index: 10070;
-    height: 18px;
-    pointer-events: none;
-    transform: rotate(var(--piece-beam-angle, 0deg)) scaleX(0);
-    transform-origin: 0 50%;
-    animation: projectq-ribbon-travel var(--piece-beam-duration, 300ms) cubic-bezier(.12,.82,.2,1) both;
+.board-square.projectq-move-target::after {
+    width: 29%;
+    height: 29%;
+    border-radius: 50%;
+    background: #b58aff;
+    box-shadow: 0 0 0 2px rgba(255,255,255,.34), 0 0 13px rgba(167,112,255,.82);
 }
-.projectq-move-ribbon::before,
-.projectq-attack-beam::before,
-.projectq-qu-beam::before,
-.projectq-xu-beam::before {
-    content: "";
-    position: absolute;
-    left: 0;
-    top: 50%;
-    width: 100%;
-    height: 4px;
-    border-radius: 999px;
-    transform: translateY(-50%);
-    background: linear-gradient(90deg, transparent, rgba(157,105,255,.86) 22%, rgba(236,223,255,1) 72%, #fff);
-    box-shadow: 0 0 8px 2px rgba(181,137,255,.9), 0 0 20px 5px rgba(134,79,255,.55);
+.board-square.projectq-attack-target {
+    box-shadow: inset 0 0 0 2px rgba(255,83,111,.92),
+                inset 0 0 17px rgba(239,62,91,.2);
 }
-.projectq-move-ribbon::after,
-.projectq-attack-beam::after,
-.projectq-qu-beam::after,
-.projectq-xu-beam::after {
-    content: "";
-    position: absolute;
-    left: 100%;
-    top: 50%;
-    width: 14px;
-    height: 14px;
-    transform: translate(-50%,-50%) rotate(45deg);
-    border: 1.5px solid rgba(255,255,255,.96);
-    background: radial-gradient(circle, #fff 0 12%, rgba(220,198,255,.95) 32%, rgba(145,92,255,.35) 68%, transparent 76%);
-    box-shadow: 0 0 10px 3px rgba(198,166,255,.9);
+.board-square.projectq-attack-target::after {
+    inset: 10%;
+    width: auto;
+    height: auto;
+    border: 2px solid rgba(255,104,126,.96);
+    border-radius: 50%;
+    background: rgba(255,69,98,.19);
+    box-shadow: 0 0 13px rgba(255,69,98,.48);
 }
-.projectq-move-ribbon { height: 14px; }
-.projectq-move-ribbon::before { height: 3px; }
-.projectq-attack-beam { height: 24px; }
-.projectq-attack-beam::before {
-    height: 8px;
-    background: linear-gradient(90deg, rgba(160,94,255,.08), rgba(190,139,255,.95) 35%, #fff 92%);
-    box-shadow: 0 0 10px 3px rgba(196,151,255,.98), 0 0 26px 7px rgba(131,76,255,.7);
+.board-square.projectq-move-target.projectq-attack-target {
+    box-shadow: inset 0 0 0 2px rgba(255,255,255,.58),
+                inset 0 0 17px rgba(196,116,255,.2);
 }
-.projectq-attack-beam::after { width: 20px; height: 20px; }
-.projectq-qu-beam { height: 30px; }
-.projectq-qu-beam::before {
-    height: 10px;
-    background: linear-gradient(90deg, transparent, rgba(127,75,235,.6), rgba(228,205,255,1), #fff);
-    box-shadow: 0 0 14px 5px rgba(188,140,255,.98), 0 0 34px 9px rgba(123,67,232,.74);
+.board-square.projectq-move-target.projectq-attack-target::after {
+    inset: 8%;
+    width: auto;
+    height: auto;
+    border: 2px solid rgba(255,255,255,.82);
+    border-radius: 50%;
+    background: linear-gradient(135deg,
+        rgba(255,77,105,.88) 0 49%,
+        rgba(174,118,255,.9) 51% 100%);
+    box-shadow: 0 0 14px rgba(226,105,190,.55);
 }
-.projectq-xu-beam { height: 26px; }
-.projectq-xu-beam::before {
-    height: 7px;
-    background: linear-gradient(90deg, transparent, rgba(128,78,231,.8), #fff, rgba(159,111,255,.5));
-    box-shadow: 0 0 12px 4px rgba(177,132,255,.96), 0 0 28px 8px rgba(125,75,235,.65);
+.board-square.projectq-attack-preview::after {
+    inset: 16%;
+    width: auto;
+    height: auto;
+    border: 1.5px dashed rgba(255,91,117,.48);
+    border-radius: 50%;
+    background: rgba(255,73,102,.045);
+    opacity: 1;
+    transform: scale(1);
 }
 
+/* QU: occupied pieces within the 5-tile radius get a gold crosshair. */
+.board-square.projectq-qu-target {
+    box-shadow: inset 0 0 0 2px rgba(255,194,79,.96),
+                inset 0 0 18px rgba(255,176,48,.2),
+                0 0 12px rgba(255,177,57,.24);
+}
+.board-square.projectq-qu-target::before {
+    content: "";
+    position: absolute;
+    z-index: 5;
+    inset: 18%;
+    border: 1.5px solid rgba(255,226,157,.92);
+    border-radius: 50%;
+    pointer-events: none;
+    box-shadow: 0 0 8px rgba(255,188,76,.68);
+}
+.board-square.projectq-qu-target::after {
+    content: "";
+    position: absolute;
+    z-index: 6;
+    inset: 7%;
+    width: auto;
+    height: auto;
+    border: 2px solid rgba(255,185,65,.98);
+    border-radius: 5px;
+    background: rgba(255,176,49,.16);
+    clip-path: polygon(50% 0, 61% 9%, 91% 9%, 91% 39%, 100% 50%, 91% 61%, 91% 91%, 61% 91%, 50% 100%, 39% 91%, 9% 91%, 9% 61%, 0 50%, 9% 39%, 9% 9%, 39% 9%);
+    box-shadow: 0 0 15px rgba(255,177,57,.72);
+    opacity: 1;
+    transform: scale(1);
+    animation: projectq-qu-marker 850ms ease-in-out infinite alternate;
+}
+
+/* XU: the four empty corner destinations are cyan diamonds. */
+.board-square.projectq-xu-target {
+    box-shadow: inset 0 0 0 2px rgba(72,222,255,.96),
+                inset 0 0 18px rgba(45,202,255,.2),
+                0 0 13px rgba(45,202,255,.26);
+}
+.board-square.projectq-xu-target::before {
+    content: "";
+    position: absolute;
+    z-index: 5;
+    inset: 23%;
+    border: 1.5px solid rgba(198,249,255,.94);
+    transform: rotate(45deg);
+    pointer-events: none;
+    box-shadow: 0 0 9px rgba(69,218,255,.75);
+}
+.board-square.projectq-xu-target::after {
+    content: "";
+    position: absolute;
+    z-index: 6;
+    inset: 8%;
+    width: auto;
+    height: auto;
+    border: 2px solid rgba(78,226,255,.98);
+    border-radius: 3px;
+    clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
+    background: rgba(56,205,255,.17);
+    box-shadow: 0 0 17px rgba(45,207,255,.76);
+    opacity: 1;
+    transform: scale(1);
+    animation: projectq-xu-marker 920ms ease-in-out infinite alternate;
+}
+
+/* Keep ability markers visually above normal move/attack markers. */
+.board-square.projectq-qu-target,
+.board-square.projectq-xu-target { z-index: 4; }
+
+/* ----------------------------------------------------------
+   SHORT SQUARE EFFECTS
+   ---------------------------------------------------------- */
 .projectq-move-departure,
 .projectq-move-arrival,
+.projectq-attack-launch,
 .projectq-attack-impact,
 .projectq-qu-charge,
 .projectq-qu-erase,
 .projectq-xu-gate {
     position: absolute;
-    z-index: 18;
-    inset: 5%;
+    inset: 0;
+    z-index: 9;
     pointer-events: none;
 }
 .projectq-move-departure {
-    border: 2px solid rgba(205,175,255,.92);
-    clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
-    box-shadow: inset 0 0 13px rgba(178,126,255,.8), 0 0 14px rgba(178,126,255,.9);
-    animation: projectq-depart 470ms ease-out both;
+    inset: 10%;
+    border: 2px solid rgba(210,183,255,.92);
+    border-radius: 50%;
+    box-shadow: inset 0 0 10px rgba(175,123,255,.48), 0 0 13px rgba(175,123,255,.78);
+    animation: projectq-ring-out 360ms ease-out both;
 }
 .projectq-move-arrival {
-    inset: 0;
-    border: 2px solid rgba(230,211,255,.95);
+    inset: 6%;
+    border: 2px solid rgba(229,211,255,.96);
     border-radius: 50%;
-    box-shadow: inset 0 0 12px rgba(188,147,255,.72), 0 0 17px rgba(169,122,255,.9);
-    animation: projectq-arrive 550ms cubic-bezier(.12,.8,.2,1) both;
+    box-shadow: inset 0 0 12px rgba(183,139,255,.52), 0 0 16px rgba(172,120,255,.78);
+    animation: projectq-arrival-pop 440ms cubic-bezier(.14,.78,.22,1) both;
 }
 .projectq-move-arrival::before,
 .projectq-move-arrival::after {
     content: "";
     position: absolute;
-    inset: 16%;
+    inset: 22%;
     border: 1.5px solid rgba(255,255,255,.94);
     transform: rotate(45deg) scale(.25);
-    animation: projectq-arrive-diamond 510ms ease-out both;
+    animation: projectq-diamond-out 410ms ease-out both;
 }
-.projectq-move-arrival::after { inset: 30%; animation-delay: 55ms; }
+.projectq-move-arrival::after { inset: 34%; animation-delay: 45ms; }
+
+.projectq-attack-launch {
+    inset: 17%;
+    border: 2px solid rgba(255,121,141,.92);
+    border-radius: 50%;
+    box-shadow: 0 0 12px rgba(255,78,108,.68), inset 0 0 8px rgba(255,78,108,.42);
+    animation: projectq-launch 290ms ease-out both;
+}
 .projectq-attack-impact {
     inset: 0;
-    border: 2px solid rgba(252,242,255,.98);
+    border: 2px solid rgba(255,224,232,.96);
     border-radius: 50%;
-    background: radial-gradient(circle, rgba(255,255,255,.82) 0 8%, rgba(196,151,255,.48) 30%, transparent 72%);
-    box-shadow: 0 0 20px 6px rgba(175,121,255,.85);
-    animation: projectq-hit 510ms cubic-bezier(.14,.8,.2,1) both;
+    background: radial-gradient(circle, rgba(255,255,255,.84) 0 7%, rgba(255,92,121,.48) 27%, transparent 72%);
+    box-shadow: 0 0 18px 4px rgba(255,73,106,.76);
+    animation: projectq-impact 470ms cubic-bezier(.14,.8,.2,1) both;
 }
 .projectq-attack-impact::before,
 .projectq-attack-impact::after {
     content: "";
     position: absolute;
-    left: 50%; top: 50%;
-    width: 86%; height: 86%;
-    border: 1.5px solid rgba(245,235,255,.96);
-    transform: translate(-50%,-50%) rotate(45deg) scale(.15);
-    animation: projectq-hit-ring 470ms ease-out both;
+    left: 50%;
+    top: 50%;
+    width: 82%;
+    height: 82%;
+    border: 1.5px solid rgba(255,239,243,.96);
+    transform: translate(-50%,-50%) rotate(45deg) scale(.18);
+    animation: projectq-impact-diamond 420ms ease-out both;
 }
-.projectq-attack-impact::after { transform: translate(-50%,-50%) rotate(0deg) scale(.15); animation-delay: 60ms; }
+.projectq-attack-impact::after {
+    transform: translate(-50%,-50%) rotate(0deg) scale(.18);
+    animation-delay: 45ms;
+}
 
-/* QU: target gets caught in a geometric erase field before fading out. */
+/* QU: a short warm pulse, then the target contracts into a bright point. */
 .projectq-qu-charge {
-    inset: -5%;
-    border: 2px solid rgba(202,168,255,.95);
+    inset: 8%;
+    border: 2px solid rgba(255,211,127,.96);
     border-radius: 50%;
-    box-shadow: 0 0 16px 5px rgba(160,105,255,.86), inset 0 0 18px rgba(188,148,255,.65);
-    animation: projectq-charge 620ms ease-out both;
+    box-shadow: inset 0 0 15px rgba(255,190,82,.58), 0 0 18px rgba(255,174,61,.86);
+    animation: projectq-charge 570ms ease-out both;
 }
 .projectq-qu-erase {
-    inset: -10%;
-    border: 2px solid rgba(242,228,255,.98);
-    background: radial-gradient(circle, rgba(240,226,255,.34), rgba(154,102,255,.18) 48%, transparent 72%);
-    clip-path: polygon(50% 0, 62% 18%, 100% 50%, 62% 82%, 50% 100%, 38% 82%, 0 50%, 38% 18%);
-    filter: drop-shadow(0 0 10px rgba(175,126,255,.95));
-    animation: projectq-erase 670ms cubic-bezier(.14,.8,.2,1) both;
+    inset: 2%;
+    border: 2px solid rgba(255,244,213,.98);
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(255,245,215,.34), rgba(255,184,65,.24) 46%, transparent 73%);
+    box-shadow: 0 0 18px rgba(255,183,70,.8);
+    animation: projectq-erase 620ms cubic-bezier(.14,.8,.2,1) both;
 }
 .projectq-qu-ghost {
     position: fixed !important;
@@ -176,138 +242,166 @@
     margin: 0 !important;
     pointer-events: none !important;
     object-fit: contain;
-    animation: projectq-ghost-erase 640ms cubic-bezier(.14,.8,.2,1) both;
+    animation: projectq-ghost-erase 590ms cubic-bezier(.14,.8,.2,1) both;
 }
 .projectq-qu-spark {
     position: absolute;
-    z-index: 20;
-    left: 50%; top: 50%;
-    width: 7px; height: 7px;
+    z-index: 11;
+    left: 50%;
+    top: 50%;
+    width: 6px;
+    height: 6px;
     border: 1px solid rgba(255,255,255,.98);
-    background: rgba(203,171,255,.92);
-    box-shadow: 0 0 10px 3px rgba(169,116,255,.9);
+    background: rgba(255,211,130,.96);
+    box-shadow: 0 0 9px 3px rgba(255,181,68,.92);
     transform: translate(-50%,-50%) rotate(45deg);
-    animation: projectq-spark-out 570ms ease-out both;
+    animation: projectq-spark-out 520ms ease-out both;
 }
 
-/* XU: twin folding gates establish the teleport origin and destination. */
+/* XU: two portals; no long full-board laser. */
 .projectq-xu-gate {
-    inset: 0;
-    border: 2px solid rgba(211,184,255,.96);
+    inset: 4%;
+    border: 2px solid rgba(119,235,255,.98);
     border-radius: 50%;
-    box-shadow: inset 0 0 16px rgba(157,105,255,.8), 0 0 18px rgba(157,105,255,.9);
-    animation: projectq-gate 680ms cubic-bezier(.12,.8,.2,1) both;
+    box-shadow: inset 0 0 13px rgba(63,211,255,.65), 0 0 17px rgba(57,211,255,.9);
+    animation: projectq-portal 650ms cubic-bezier(.12,.8,.2,1) both;
 }
 .projectq-xu-gate::before,
 .projectq-xu-gate::after {
     content: "";
     position: absolute;
     inset: 14%;
-    border: 1.5px solid rgba(255,255,255,.92);
-    transform: rotate(45deg) scale(.35);
-    animation: projectq-gate-core 620ms ease-out both;
+    border: 1.5px solid rgba(222,252,255,.96);
+    transform: rotate(45deg) scale(.25);
+    animation: projectq-portal-core 600ms ease-out both;
 }
-.projectq-xu-gate::after { inset: 28%; transform: rotate(0deg) scale(.35); animation-delay: 55ms; }
+.projectq-xu-gate::after { inset: 29%; transform: rotate(0deg) scale(.25); animation-delay: 50ms; }
+.projectq-xu-gate-origin { border-color: rgba(74,218,255,.98); }
+.projectq-xu-gate-destination { border-color: rgba(210,250,255,.98); }
 
-/* Highlighting while choosing QU targets or XU destinations. */
-.board-square.projectq-qu-target::after,
-.board-square.projectq-xu-target::after {
+/* A very short straight ribbon, positioned from square center to center. */
+.projectq-move-ribbon,
+.projectq-attack-beam,
+.projectq-qu-beam {
+    position: fixed;
+    z-index: 10070;
+    height: 14px;
+    pointer-events: none;
+    transform: rotate(var(--piece-beam-angle, 0deg)) scaleX(0);
+    transform-origin: 0 50%;
+    animation: projectq-ribbon-travel var(--piece-beam-duration, 260ms) cubic-bezier(.12,.82,.2,1) both;
+}
+.projectq-move-ribbon::before,
+.projectq-attack-beam::before,
+.projectq-qu-beam::before {
     content: "";
     position: absolute;
-    z-index: 6;
-    inset: 9%;
+    left: 0;
+    top: 50%;
+    width: 100%;
+    height: 3px;
+    border-radius: 99px;
+    transform: translateY(-50%);
+}
+.projectq-move-ribbon::before {
+    background: linear-gradient(90deg, transparent, rgba(168,118,255,.7), rgba(238,226,255,1));
+    box-shadow: 0 0 8px 2px rgba(174,125,255,.9), 0 0 17px 4px rgba(132,77,235,.48);
+}
+.projectq-attack-beam::before {
+    height: 5px;
+    background: linear-gradient(90deg, transparent, rgba(255,103,131,.82), #fff0f3);
+    box-shadow: 0 0 10px 3px rgba(255,80,113,.95), 0 0 21px 5px rgba(235,47,88,.55);
+}
+.projectq-qu-beam::before {
+    height: 4px;
+    background: linear-gradient(90deg, transparent, rgba(255,188,73,.86), #fff1cc);
+    box-shadow: 0 0 10px 3px rgba(255,184,66,.92), 0 0 22px 5px rgba(236,145,37,.5);
+}
+.projectq-move-ribbon::after,
+.projectq-attack-beam::after,
+.projectq-qu-beam::after {
+    content: "";
+    position: absolute;
+    left: 100%;
+    top: 50%;
+    width: 11px;
+    height: 11px;
+    transform: translate(-50%,-50%) rotate(45deg);
+    border: 1.5px solid rgba(255,255,255,.96);
+    background: radial-gradient(circle, #fff 0 14%, rgba(222,204,255,.9) 45%, transparent 78%);
+    box-shadow: 0 0 10px 3px rgba(200,171,255,.75);
+}
+.projectq-attack-beam::after {
+    background: radial-gradient(circle, #fff 0 12%, rgba(255,174,190,.94) 45%, transparent 78%);
+    box-shadow: 0 0 10px 3px rgba(255,102,134,.88);
+}
+.projectq-qu-beam::after {
+    background: radial-gradient(circle, #fff 0 12%, rgba(255,227,166,.94) 45%, transparent 78%);
+    box-shadow: 0 0 10px 3px rgba(255,187,75,.88);
+}
+.projectq-move-afterimage {
+    position: absolute;
+    z-index: 4;
+    left: 8%;
+    top: 8%;
+    width: 84%;
+    height: 84%;
+    object-fit: contain;
     pointer-events: none;
-    opacity: 1;
-    transform: scale(1);
+    filter: brightness(0) saturate(100%) invert(78%) sepia(28%) saturate(1300%) hue-rotate(216deg)
+        drop-shadow(0 0 6px rgba(187,147,255,.9));
+    animation: projectq-afterimage 370ms ease-out both;
 }
-.board-square.projectq-qu-target::after {
-    border: 2px solid rgba(212,175,255,.96);
-    border-radius: 50%;
-    background: rgba(154,95,255,.2);
-    box-shadow: inset 0 0 9px rgba(192,149,255,.48), 0 0 12px rgba(157,98,255,.78);
-    animation: projectq-target-pulse 950ms ease-in-out infinite alternate;
-}
-.board-square.projectq-xu-target::after {
-    inset: 8%;
-    border: 2px solid rgba(236,217,255,.98);
-    border-radius: 0;
-    clip-path: polygon(50% 0, 66% 25%, 100% 50%, 66% 75%, 50% 100%, 34% 75%, 0 50%, 34% 25%);
-    background: rgba(136,84,236,.24);
-    box-shadow: 0 0 15px rgba(164,112,255,.8);
-    animation: projectq-target-pulse 780ms ease-in-out infinite alternate;
-}
+.projectq-capture-afterimage { animation-duration: 310ms; }
 
-@keyframes projectq-afterimage {
-    0% { opacity: .88; transform: scale(1.04) rotate(0deg); }
-    100% { opacity: 0; transform: scale(.7) rotate(-14deg); }
-}
+/* ----------------------------------------------------------
+   KEYFRAMES
+   ---------------------------------------------------------- */
+@keyframes projectq-qu-marker { from { filter: brightness(.92); } to { filter: brightness(1.42); } }
+@keyframes projectq-xu-marker { from { filter: brightness(.94); } to { filter: brightness(1.55); } }
+@keyframes projectq-afterimage { from { opacity: .7; transform: scale(1.02); } to { opacity: 0; transform: scale(.76) rotate(-10deg); } }
 @keyframes projectq-ribbon-travel {
     0% { opacity: 0; transform: rotate(var(--piece-beam-angle,0deg)) scaleX(0); }
     18% { opacity: 1; }
-    76% { opacity: 1; transform: rotate(var(--piece-beam-angle,0deg)) scaleX(1.03); }
+    78% { opacity: 1; transform: rotate(var(--piece-beam-angle,0deg)) scaleX(1); }
     100% { opacity: 0; transform: rotate(var(--piece-beam-angle,0deg)) scaleX(1); }
 }
-@keyframes projectq-depart {
-    0% { opacity: .95; transform: scale(.45) rotate(0deg); }
-    100% { opacity: 0; transform: scale(1.55) rotate(90deg); }
-}
-@keyframes projectq-arrive {
-    0% { opacity: 0; transform: scale(.2); }
-    28% { opacity: 1; transform: scale(1.1); }
-    100% { opacity: 0; transform: scale(1.55); }
-}
-@keyframes projectq-arrive-diamond {
-    0% { opacity: .9; transform: rotate(45deg) scale(.2); }
-    100% { opacity: 0; transform: rotate(135deg) scale(1.25); }
-}
-@keyframes projectq-hit {
-    0% { opacity: 0; transform: scale(.3) rotate(0deg); }
-    24% { opacity: 1; transform: scale(1.08) rotate(18deg); }
-    100% { opacity: 0; transform: scale(1.42) rotate(55deg); }
-}
-@keyframes projectq-hit-ring {
-    0% { opacity: 1; transform: translate(-50%,-50%) rotate(45deg) scale(.15); }
-    100% { opacity: 0; transform: translate(-50%,-50%) rotate(135deg) scale(1.35); }
-}
-@keyframes projectq-charge {
-    0% { opacity: 0; transform: scale(.25); }
-    24% { opacity: 1; transform: scale(1.08); }
-    100% { opacity: 0; transform: scale(1.45); }
-}
-@keyframes projectq-erase {
-    0% { opacity: 0; transform: scale(.2) rotate(0deg); }
-    25% { opacity: 1; transform: scale(1.06) rotate(45deg); }
-    100% { opacity: 0; transform: scale(1.45) rotate(135deg); }
-}
+@keyframes projectq-ring-out { from { opacity: .9; transform: scale(.45); } to { opacity: 0; transform: scale(1.35); } }
+@keyframes projectq-arrival-pop { 0% { opacity: 0; transform: scale(.3); } 32% { opacity: 1; transform: scale(1.08); } 100% { opacity: 0; transform: scale(1.42); } }
+@keyframes projectq-diamond-out { from { opacity: .95; transform: rotate(45deg) scale(.18); } to { opacity: 0; transform: rotate(135deg) scale(1.28); } }
+@keyframes projectq-launch { 0% { opacity: 0; transform: scale(.35); } 35% { opacity: 1; transform: scale(1.08); } 100% { opacity: 0; transform: scale(1.35); } }
+@keyframes projectq-impact { 0% { opacity: 0; transform: scale(.28); } 25% { opacity: 1; transform: scale(1.08); } 100% { opacity: 0; transform: scale(1.48); } }
+@keyframes projectq-impact-diamond { from { opacity: 1; transform: translate(-50%,-50%) rotate(45deg) scale(.16); } to { opacity: 0; transform: translate(-50%,-50%) rotate(135deg) scale(1.32); } }
+@keyframes projectq-charge { 0% { opacity: 0; transform: scale(.28); } 28% { opacity: 1; transform: scale(1.06); } 100% { opacity: 0; transform: scale(1.42); } }
+@keyframes projectq-erase { 0% { opacity: 0; transform: scale(.24); } 27% { opacity: 1; transform: scale(1.08); } 100% { opacity: 0; transform: scale(.22) rotate(65deg); } }
 @keyframes projectq-ghost-erase {
-    0% { opacity: 1; transform: scale(1) rotate(0deg); filter: brightness(1) drop-shadow(0 0 0 rgba(190,140,255,0)); }
-    32% { opacity: 1; transform: scale(1.16) rotate(10deg); filter: brightness(2) drop-shadow(0 0 17px rgba(203,169,255,.98)); }
-    100% { opacity: 0; transform: scale(.08) rotate(95deg); filter: brightness(2.4) blur(5px) drop-shadow(0 0 24px rgba(175,117,255,.98)); }
+    0% { opacity: 1; transform: scale(1); filter: brightness(1); }
+    30% { opacity: 1; transform: scale(1.13); filter: brightness(2) drop-shadow(0 0 14px rgba(255,203,121,.98)); }
+    100% { opacity: 0; transform: scale(.08) rotate(80deg); filter: brightness(2.3) blur(4px); }
 }
 @keyframes projectq-spark-out {
-    0% { opacity: 0; transform: translate(-50%,-50%) rotate(45deg) scale(.3); }
-    24% { opacity: 1; }
-    100% { opacity: 0; transform: translate(calc(-50% + var(--spark-x, 0px)), calc(-50% + var(--spark-y, 0px))) rotate(225deg) scale(.1); }
+    0% { opacity: 0; transform: translate(-50%,-50%) rotate(45deg) scale(.25); }
+    22% { opacity: 1; }
+    100% { opacity: 0; transform: translate(calc(-50% + var(--spark-x,0px)), calc(-50% + var(--spark-y,0px))) rotate(225deg) scale(.1); }
 }
-@keyframes projectq-gate {
-    0% { opacity: 0; transform: scale(.25) rotate(0deg); }
-    28% { opacity: 1; transform: scale(1.02) rotate(45deg); }
-    100% { opacity: 0; transform: scale(1.5) rotate(115deg); }
-}
-@keyframes projectq-gate-core {
-    0% { opacity: .9; transform: rotate(45deg) scale(.2); }
-    100% { opacity: 0; transform: rotate(225deg) scale(1.2); }
-}
-@keyframes projectq-target-pulse {
-    from { filter: brightness(.9); }
-    to { filter: brightness(1.5); }
-}
+@keyframes projectq-portal { 0% { opacity: 0; transform: scale(.35) rotate(0deg); } 30% { opacity: 1; transform: scale(1.04) rotate(35deg); } 100% { opacity: 0; transform: scale(1.42) rotate(95deg); } }
+@keyframes projectq-portal-core { from { opacity: .95; transform: rotate(45deg) scale(.18); } to { opacity: 0; transform: rotate(185deg) scale(1.2); } }
 
 @media (prefers-reduced-motion: reduce) {
-    .projectq-move-ribbon, .projectq-attack-beam, .projectq-qu-beam, .projectq-xu-beam,
-    .projectq-move-afterimage, .projectq-move-departure, .projectq-move-arrival, .projectq-attack-impact,
-    .projectq-qu-charge, .projectq-qu-erase, .projectq-qu-ghost, .projectq-xu-gate,
-    .board-square.projectq-qu-target::after, .board-square.projectq-xu-target::after {
+    .board-square.projectq-qu-target::after,
+    .board-square.projectq-xu-target::after,
+    .projectq-move-departure,
+    .projectq-move-arrival,
+    .projectq-attack-launch,
+    .projectq-attack-impact,
+    .projectq-qu-charge,
+    .projectq-qu-erase,
+    .projectq-qu-ghost,
+    .projectq-xu-gate,
+    .projectq-move-ribbon,
+    .projectq-attack-beam,
+    .projectq-qu-beam,
+    .projectq-move-afterimage {
         animation-duration: 1ms !important;
         animation-iteration-count: 1 !important;
     }
