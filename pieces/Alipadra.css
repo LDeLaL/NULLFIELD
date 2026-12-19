@@ -30,3 +30,303 @@
 #info-image[src*="/Alipadra-"] {
     object-fit: contain;
 }
+
+/* =========================================
+   ALIPADRA — WESTERN QUICKDRAW PRESENTATION
+   Dusty movement, brass-gold flashes and a
+   sheriff-star capture burst.
+   ========================================= */
+
+.alipadra-move-afterimage {
+    position: absolute;
+    z-index: 5;
+    left: 8%;
+    top: 8%;
+    width: 84%;
+    height: 84%;
+    object-fit: contain;
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-drag: none;
+    filter: sepia(.28) brightness(1.35) drop-shadow(0 0 7px rgba(226, 177, 105, .82));
+    animation: alipadra-afterimage 310ms cubic-bezier(.12, .78, .2, 1) both;
+}
+
+@keyframes alipadra-afterimage {
+    0% { opacity: .72; transform: translate(0, 0) scale(.94) rotate(-3deg); }
+    100% { opacity: 0; transform: translate(-7px, 5px) scale(.76) rotate(5deg); }
+}
+
+/* A warm, dusty streak follows the long jump. */
+.alipadra-dust-trail,
+.alipadra-quickdraw-tracer {
+    position: fixed;
+    z-index: 10082;
+    height: 17px;
+    pointer-events: none;
+    transform: translateY(-50%) rotate(var(--piece-beam-angle, 0deg)) scaleX(0);
+    transform-origin: 0 50%;
+    animation: alipadra-trail-whip var(--piece-beam-duration, 330ms) cubic-bezier(.08, .78, .16, 1) both;
+    will-change: transform, opacity;
+}
+
+.alipadra-dust-trail::before,
+.alipadra-quickdraw-tracer::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: 100%;
+    height: 5px;
+    transform: translateY(-50%);
+    border-radius: 999px;
+    background: linear-gradient(90deg,
+        rgba(178, 126, 67, .04),
+        rgba(197, 151, 91, .24) 20%,
+        rgba(238, 199, 133, .9) 72%,
+        rgba(255, 239, 199, .96));
+    box-shadow: 0 0 7px rgba(214, 165, 99, .68), 0 0 17px rgba(177, 126, 68, .32);
+}
+
+.alipadra-dust-trail::after {
+    content: "";
+    position: absolute;
+    left: 12%;
+    top: 50%;
+    width: 78%;
+    height: 13px;
+    transform: translateY(-50%);
+    border-radius: 50%;
+    background: linear-gradient(90deg, transparent, rgba(196, 151, 94, .28), rgba(229, 190, 133, .48), transparent);
+    filter: blur(4px);
+}
+
+.alipadra-quickdraw-tracer {
+    z-index: 10086;
+    height: 12px;
+    animation-duration: var(--piece-beam-duration, 205ms);
+}
+
+.alipadra-quickdraw-tracer::before {
+    height: 3px;
+    background: linear-gradient(90deg, rgba(193, 132, 57, .12), #d9a654 62%, #fff1c8 92%, #fff);
+    box-shadow: 0 0 5px rgba(255, 210, 129, .96), 0 0 15px rgba(209, 151, 72, .78);
+}
+
+.alipadra-quickdraw-tracer::after {
+    content: "";
+    position: absolute;
+    left: 100%;
+    top: 50%;
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    background: radial-gradient(circle, #fff 0 18%, #ffe8b0 35%, rgba(218, 157, 73, .52) 68%, transparent 76%);
+    box-shadow: 0 0 8px 2px rgba(255, 217, 151, .88), 0 0 19px 4px rgba(190, 128, 52, .58);
+}
+
+@keyframes alipadra-trail-whip {
+    0% { opacity: 0; transform: translateY(-50%) rotate(var(--piece-beam-angle, 0deg)) scaleX(0); }
+    22% { opacity: 1; }
+    76% { opacity: .9; }
+    100% { opacity: 0; transform: translateY(-50%) rotate(var(--piece-beam-angle, 0deg)) scaleX(1); }
+}
+
+.alipadra-dust-kickup,
+.alipadra-landing-dust,
+.alipadra-quickdraw-muzzle,
+.alipadra-quickdraw-impact,
+.alipadra-capture-burst {
+    position: absolute;
+    z-index: 9;
+    inset: 0;
+    overflow: visible;
+    pointer-events: none;
+}
+
+/* Small clouds kick out from the boots at the departure tile. */
+.alipadra-dust-kickup::before,
+.alipadra-dust-kickup::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 69%;
+    width: 34%;
+    height: 20%;
+    border-radius: 50%;
+    background: radial-gradient(ellipse, rgba(218, 177, 123, .58), rgba(170, 125, 76, .16) 62%, transparent 74%);
+    filter: blur(2px);
+    animation: alipadra-dust-puff 470ms ease-out both;
+}
+
+.alipadra-dust-kickup::before { margin-left: -28%; }
+.alipadra-dust-kickup::after { margin-left: 3%; animation-delay: 38ms; }
+
+@keyframes alipadra-dust-puff {
+    0% { opacity: 0; transform: translate(0, 7px) scale(.42); }
+    35% { opacity: .9; }
+    100% { opacity: 0; transform: translate(0, -12px) scale(1.55); }
+}
+
+/* A quick sheriff-badge glint marks the landing without hiding the piece. */
+.alipadra-landing-dust::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 48%;
+    width: 37%;
+    height: 37%;
+    clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 94%, 50% 72%, 21% 94%, 32% 57%, 2% 35%, 39% 35%);
+    background: linear-gradient(145deg, rgba(255, 243, 202, .96), rgba(206, 151, 71, .78));
+    filter: drop-shadow(0 0 5px rgba(225, 174, 96, .86));
+    transform: translate(-50%, -50%) scale(.2) rotate(-24deg);
+    animation: alipadra-badge-glint 560ms cubic-bezier(.12, .82, .2, 1) both;
+}
+
+.alipadra-landing-dust::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 70%;
+    width: 82%;
+    height: 22%;
+    border: 2px solid rgba(207, 157, 91, .72);
+    border-top-color: transparent;
+    border-radius: 50%;
+    box-shadow: 0 0 10px rgba(184, 130, 66, .26);
+    transform: translate(-50%, -50%) scale(.3);
+    animation: alipadra-landing-ring 530ms ease-out both;
+}
+
+@keyframes alipadra-badge-glint {
+    0% { opacity: 0; transform: translate(-50%, -50%) scale(.18) rotate(-24deg); }
+    30% { opacity: .95; transform: translate(-50%, -50%) scale(1.06) rotate(9deg); }
+    100% { opacity: 0; transform: translate(-50%, -50%) scale(1.42) rotate(25deg); }
+}
+
+@keyframes alipadra-landing-ring {
+    0% { opacity: 0; transform: translate(-50%, -50%) scale(.3); }
+    30% { opacity: .8; }
+    100% { opacity: 0; transform: translate(-50%, -50%) scale(1.18); }
+}
+
+/* The source flash is a compact warm glint, not a full-screen muzzle flare. */
+.alipadra-quickdraw-muzzle::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 48%;
+    height: 48%;
+    clip-path: polygon(50% 0%, 59% 35%, 96% 50%, 59% 62%, 50% 100%, 40% 62%, 4% 50%, 40% 35%);
+    background: #ffe8b0;
+    filter: drop-shadow(0 0 5px rgba(242, 190, 104, .98)) drop-shadow(0 0 12px rgba(193, 129, 51, .68));
+    transform: translate(-50%, -50%) scale(.22) rotate(0deg);
+    animation: alipadra-muzzle-flash 330ms ease-out both;
+}
+
+@keyframes alipadra-muzzle-flash {
+    0% { opacity: 0; transform: translate(-50%, -50%) scale(.2) rotate(0deg); }
+    24% { opacity: 1; transform: translate(-50%, -50%) scale(1.08) rotate(22deg); }
+    100% { opacity: 0; transform: translate(-50%, -50%) scale(.48) rotate(48deg); }
+}
+
+.alipadra-quickdraw-impact::before,
+.alipadra-capture-burst::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 58%;
+    height: 58%;
+    clip-path: polygon(50% 0%, 61% 35%, 98% 35%, 68% 57%, 79% 94%, 50% 72%, 21% 94%, 32% 57%, 2% 35%, 39% 35%);
+    background: linear-gradient(145deg, rgba(255, 244, 208, .98), rgba(213, 157, 75, .86));
+    filter: drop-shadow(0 0 6px rgba(243, 195, 116, .94));
+    transform: translate(-50%, -50%) scale(.18) rotate(-18deg);
+    animation: alipadra-impact-star 490ms cubic-bezier(.14, .78, .18, 1) both;
+}
+
+.alipadra-quickdraw-impact::after,
+.alipadra-capture-burst::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 74%;
+    height: 74%;
+    border: 2px solid rgba(235, 187, 113, .84);
+    border-radius: 50%;
+    box-shadow: 0 0 8px rgba(199, 143, 69, .5), inset 0 0 8px rgba(238, 197, 131, .28);
+    transform: translate(-50%, -50%) scale(.2);
+    animation: alipadra-impact-ring 520ms ease-out both;
+}
+
+@keyframes alipadra-impact-star {
+    0% { opacity: 0; transform: translate(-50%, -50%) scale(.18) rotate(-18deg); }
+    28% { opacity: 1; transform: translate(-50%, -50%) scale(1.08) rotate(8deg); }
+    100% { opacity: 0; transform: translate(-50%, -50%) scale(1.5) rotate(34deg); }
+}
+
+@keyframes alipadra-impact-ring {
+    0% { opacity: 0; transform: translate(-50%, -50%) scale(.2); }
+    24% { opacity: .92; }
+    100% { opacity: 0; transform: translate(-50%, -50%) scale(1.28); }
+}
+
+.alipadra-capture-ghost {
+    position: fixed;
+    z-index: 10090;
+    margin: 0;
+    object-fit: contain;
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-drag: none;
+    transform-origin: center;
+    filter: sepia(.18) drop-shadow(0 0 9px rgba(224, 172, 97, .78));
+    animation: alipadra-capture-toss 510ms cubic-bezier(.16, .72, .18, 1) both;
+}
+
+@keyframes alipadra-capture-toss {
+    0% { opacity: 1; transform: translate(0, 0) scale(1) rotate(0deg); filter: sepia(.08) blur(0); }
+    24% { opacity: 1; transform: translate(3px, -4px) scale(1.08) rotate(7deg); filter: sepia(.3) brightness(1.45) blur(0); }
+    100% { opacity: 0; transform: translate(12px, 12px) scale(.24) rotate(38deg); filter: sepia(.55) blur(5px); }
+}
+
+.alipadra-capture-spark {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 5px;
+    height: 13px;
+    border-radius: 70% 70% 35% 35%;
+    background: linear-gradient(#fff1bf, #c88b3e);
+    box-shadow: 0 0 7px rgba(242, 191, 111, .88);
+    transform: translate(-50%, -50%) rotate(var(--alipadra-spark-angle)) translateY(-10px) scale(.25);
+    animation: alipadra-capture-spark 510ms cubic-bezier(.12, .78, .2, 1) var(--alipadra-spark-delay) both;
+}
+
+@keyframes alipadra-capture-spark {
+    0% { opacity: 0; transform: translate(-50%, -50%) rotate(var(--alipadra-spark-angle)) translateY(-8px) scale(.25); }
+    25% { opacity: 1; }
+    100% { opacity: 0; transform: translate(-50%, -50%) rotate(var(--alipadra-spark-angle)) translateY(-34px) scale(.72); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .alipadra-move-afterimage,
+    .alipadra-dust-trail,
+    .alipadra-quickdraw-tracer,
+    .alipadra-dust-kickup::before,
+    .alipadra-dust-kickup::after,
+    .alipadra-landing-dust::before,
+    .alipadra-landing-dust::after,
+    .alipadra-quickdraw-muzzle::before,
+    .alipadra-quickdraw-impact::before,
+    .alipadra-quickdraw-impact::after,
+    .alipadra-capture-burst::before,
+    .alipadra-capture-burst::after,
+    .alipadra-capture-ghost,
+    .alipadra-capture-spark {
+        animation-duration: 1ms !important;
+    }
+}
