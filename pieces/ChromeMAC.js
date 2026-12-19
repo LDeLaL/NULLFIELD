@@ -23,7 +23,7 @@
         movement: MOVE_DISTANCE,
         range: "8 ADJACENT",
         description:
-            "Moves exactly three squares in any of the eight directions. It jumps directly to the destination; the two intermediate squares are not destinations. The landing square must be empty. After moving, it deals 2 damage to enemy units in all eight adjacent squares around its landing square. ENFUSE costs 7 coins and deals 5 damage to every other unit within a three-square radius, including allies.",
+            "Moves exactly three squares in any of the eight directions. It jumps directly to the destination; the two intermediate squares are not destinations. The landing square must be empty. After moving, it deals 2 damage to enemy units in all eight adjacent squares around its landing square. ENFUSE costs 7 coins and deals 5 damage to enemy units only within a three-square radius; allied units are unaffected.",
         images: {
             WHITE: "./assets/pieces/ChromeMAC-white.png",
             BLACK: "./assets/pieces/ChromeMAC-black.png"
