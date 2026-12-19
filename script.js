@@ -310,7 +310,7 @@
 
     function getChromeMACButtonState(entity) {
         if (entity.isPreview) {
-            return { text: "AVAILABLE AFTER SUMMON", disabled: true, armed: false, status: "Deploy ChromeMAC before activating ENFUSE." };
+            return { text: "ENFUSE · AFTER SUMMON", disabled: true, armed: false, status: "Deploy ChromeMAC before activating ENFUSE." };
         }
         const canActivate = gameState.phase === "PLAY" &&
             entity.team === gameState.currentTurn &&
@@ -318,12 +318,12 @@
         const hasTargets = getChromeMACEnfuseTargets(entity).length > 0;
         const hasCoins = gameState.cheatEnabled || gameState.coins[entity.team] >= 7;
         const text = !hasTargets
-            ? "NO UNITS WITHIN RANGE"
+            ? "ENFUSE · NO TARGETS"
             : !hasCoins
-                ? "NEED 7 COINS"
+                ? "ENFUSE · NEED 7 COINS"
                 : canActivate
                     ? gameState.cheatEnabled ? "ACTIVATE ENFUSE · FREE" : "ACTIVATE ENFUSE · 7 COINS"
-                    : "YOUR TURN ONLY";
+                    : "ENFUSE · YOUR TURN ONLY";
         const status = !hasTargets
             ? "There are no other units within ChromeMAC's three-square radius."
             : !hasCoins
@@ -465,22 +465,22 @@
         button.classList.toggle("is-armed", state.armed);
     }
 
+    function getNormalizedPieceId(entity) {
+        return String(entity?.pieceId || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+    }
+
     function hasTacticalAbility(entity) {
-        return entity?.pieceId === "projectq" ||
-            entity?.pieceId === "raes" ||
-            entity?.pieceId === "kilikal" ||
-            entity?.pieceId === "lumin" ||
-            entity?.pieceId === "lagaxy" ||
-            entity?.pieceId === "fipler" ||
-            entity?.pieceId === "chromemac";
+        const pieceId = getNormalizedPieceId(entity);
+        return ["projectq", "raes", "kilikal", "lumin", "lagaxy", "fipler", "chromemac"].includes(pieceId);
     }
 
     function getTacticalAbilityState(entity) {
-        if (entity.pieceId === "kilikal") return getKillustButtonState(entity);
-        if (entity.pieceId === "lumin") return getSolvernButtonState(entity);
-        if (entity.pieceId === "lagaxy") return getLagaxyButtonState(entity);
-        if (entity.pieceId === "fipler") return getFiplerButtonState(entity);
-        if (entity.pieceId === "chromemac") return getChromeMACButtonState(entity);
+        const pieceId = getNormalizedPieceId(entity);
+        if (pieceId === "kilikal") return getKillustButtonState(entity);
+        if (pieceId === "lumin") return getSolvernButtonState(entity);
+        if (pieceId === "lagaxy") return getLagaxyButtonState(entity);
+        if (pieceId === "fipler") return getFiplerButtonState(entity);
+        if (pieceId === "chromemac") return getChromeMACButtonState(entity);
         return getHardcoreButtonState(entity);
     }
 
@@ -1607,7 +1607,7 @@
         } else if (unit.pieceId === "fipler") {
             elements.tacticalPopupTitle.textContent = `${unit.team} FIPLER · HYPER SHOT`;
             elements.tacticalPopupDescription.textContent = "Spend 5 coins and choose one diagonal direction. HYPER SHOT travels to the board edge and deals 6 damage to every enemy unit along that ray, passing through units. It does not consume a turn action.";
-        } else if (unit.pieceId === "chromemac") {
+        } else if (getNormalizedPieceId(unit) === "chromemac") {
             elements.tacticalPopupTitle.textContent = `${unit.team} CHROMEMAC · ENFUSE`;
             elements.tacticalPopupDescription.textContent = "Spend 7 coins to deal 5 damage to every other unit within a three-square radius. ENFUSE hits both teams and does not consume a move action.";
         } else {
@@ -2432,6 +2432,18 @@
         const fiplerKeys = new Set(getFiplerShotHighlightPositions(fiplerPendingUnit).map(pos => `${pos.row},${pos.col}`));
         const projectQQuKeys = new Set(getProjectQQuTargets(projectQQuPendingUnit).map(pos => `${pos.row},${pos.col}`));
         const projectQXuKeys = new Set(getProjectQXuTargets(projectQXuPendingUnit).map(pos => `${pos.row},${pos.col}`));
+        const chromeMACStrikeKeys = new Set(
+            (canShowRanges && selected?.pieceId === "chromemac"
+                ? getChromeMACStrikePreviewTargets(selected, targets)
+                : []).map(pos => `${pos.row},${pos.col}`)
+        );
+        const chromeMACStrikeEnemyKeys = new Set(
+            [...chromeMACStrikeKeys].filter(key => {
+                const [row, col] = key.split(",").map(Number);
+                const occupant = getUnitAt(row, col);
+                return Boolean(occupant && occupant.team === enemyOf(selected.team));
+            })
+        );
         const pending = gameState.pendingSummon;
 
         elements.board.querySelectorAll(".board-square").forEach(square => {
@@ -2449,6 +2461,8 @@
             square.classList.toggle("projectq-attack-target", !pending && selected?.pieceId === "projectq" && !targetingProjectQ && attackKeys.has(key));
             square.classList.toggle("projectq-qu-target", !pending && targetingProjectQQu && projectQQuKeys.has(key));
             square.classList.toggle("projectq-xu-target", !pending && targetingProjectQXu && projectQXuKeys.has(key));
+            square.classList.toggle("chromemac-strike-preview", !pending && canShowRanges && chromeMACStrikeKeys.has(key));
+            square.classList.toggle("chromemac-strike-enemy", !pending && canShowRanges && chromeMACStrikeEnemyKeys.has(key));
         });
     }
 
@@ -3054,20 +3068,46 @@
         addTimedSquareEffect(toSquare, "chromemac-landing-flash", 520);
     }
 
-    // A successful ChromeMAC move automatically hits enemy units in the two
-    // squares immediately ahead of its landing square, along the move vector.
-    function resolveChromeMACForwardAttack(unit, dr, dc, fromCoordinate) {
-        if (!unit || unit.pieceId !== "chromemac" || (!dr && !dc)) return null;
+    // ChromeMAC's move-triggered attack hits all eight adjacent squares around
+    // the empty landing tile. This is an automatic strike, not a direct attack.
+    const CHROMEMAC_ADJACENT_DIRECTIONS = [
+        [-1, -1], [-1, 0], [-1, 1],
+        [0, -1],            [0, 1],
+        [1, -1],  [1, 0],   [1, 1]
+    ];
+
+    function getChromeMACStrikePreviewTargets(unit, legalTargets) {
+        if (!unit || unit.pieceId !== "chromemac") return [];
+        const positions = new Map();
+
+        // The strike happens after landing, so show its red range around every
+        // currently legal landing tile without making those tiles clickable.
+        for (const landing of legalTargets.moves) {
+            for (const [dr, dc] of CHROMEMAC_ADJACENT_DIRECTIONS) {
+                const row = landing.row + dr;
+                const col = landing.col + dc;
+                if (!inBounds(row, col)) continue;
+                const occupant = getUnitAt(row, col);
+                if (occupant && occupant.team === unit.team) continue;
+                positions.set(`${row},${col}`, { row, col });
+            }
+        }
+
+        return [...positions.values()];
+    }
+
+    function resolveChromeMACLandingAttack(unit, fromCoordinate) {
+        if (!unit || unit.pieceId !== "chromemac") return null;
 
         const affected = [];
         const captured = [];
         const hitUnitIds = [];
-        const damage = 3;
+        const damage = 2;
 
-        for (let distance = 1; distance <= 2; distance += 1) {
-            const row = unit.row + dr * distance;
-            const col = unit.col + dc * distance;
-            if (!inBounds(row, col)) break;
+        for (const [dr, dc] of CHROMEMAC_ADJACENT_DIRECTIONS) {
+            const row = unit.row + dr;
+            const col = unit.col + dc;
+            if (!inBounds(row, col)) continue;
 
             const target = getUnitAt(row, col);
             if (!target || target.team === unit.team) continue;
@@ -3079,7 +3119,7 @@
             target.health = Math.max(0, (Number(target.health) || 0) - damage);
             const destroyed = target.health <= 0;
 
-            addTimedSquareEffect(targetSquare, "chromemac-forward-impact", 620);
+            addTimedSquareEffect(targetSquare, "chromemac-strike-impact", 620);
             animateDamageImpact(targetSquare, damage);
             if (destroyed) {
                 animateCapturedPiece(targetSquare);
@@ -3098,7 +3138,7 @@
                     coinReward: destroyed ? 1 : 0,
                     attackerFrom: fromCoordinate,
                     attackerTo: unit.coordinate,
-                    ability: "CHROMEMAC FORWARD STRIKE"
+                    ability: "CHROMEMAC LANDING STRIKE"
                 }
             }));
         }
@@ -3110,8 +3150,8 @@
         }
 
         const message = affected.length
-            ? `Its forward strike dealt 3 damage to ${affected.length} enemy unit${affected.length === 1 ? "" : "s"}${captured.length ? ` and captured ${captured.length}` : ""}${captured.length ? `; +${captured.length} coin${captured.length === 1 ? "" : "s"}` : ""}.`
-            : "No enemy units were in its two-square forward lane.";
+            ? `Its landing strike dealt 2 damage to ${affected.length} enemy unit${affected.length === 1 ? "" : "s"}${captured.length ? ` and captured ${captured.length}` : ""}${captured.length ? `; +${captured.length} coin${captured.length === 1 ? "" : "s"}` : ""}.`
+            : "No enemy units were in the eight squares surrounding its landing tile.";
 
         return { affected, captured, hitUnitIds, message };
     }
@@ -3146,7 +3186,7 @@
             unit.col = col;
             unit.coordinate = getCoordinate(row, col);
             const chromeMACAttack = unit.pieceId === "chromemac"
-                ? resolveChromeMACForwardAttack(unit, Math.sign(row - fromRow), Math.sign(col - fromCol), from)
+                ? resolveChromeMACLandingAttack(unit, from)
                 : null;
             const hardcoreResult = resolveHardcoreOnLanding(unit);
             renderUnits({
@@ -3355,6 +3395,17 @@
         const coordinate = square.dataset.coordinate;
 
         if (gameState.pendingSummon) {
+            const occupiedUnit = getUnitAt(row, col);
+            if (occupiedUnit) {
+                // A pending repeat-summon must not trap the player in placement
+                // mode: clicking an existing unit cancels placement and selects it.
+                gameState.pendingSummon = null;
+                renderSummonLists();
+                updateBoardHighlights();
+                selectUnit(occupiedUnit);
+                showUnitInfo(occupiedUnit);
+                return;
+            }
             performSummon(row, col);
             return;
         }
