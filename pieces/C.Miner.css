@@ -1,0 +1,18 @@
+/* =========================================
+   NULLFIELD - C. MINER
+   Warm coin-like glow for the economy support unit.
+   ========================================= */
+.board-piece-image[src*="/C.Miner-"],
+.summon-piece-image[src*="/C.Miner-"],
+#info-image[src*="/C.Miner-"] {
+    filter: drop-shadow(0 0 5px rgba(232, 200, 117, .42));
+}
+
+.special-summon-button[data-piece-id="cminer"] {
+    border-color: rgba(232, 200, 117, .34);
+}
+.special-summon-button[data-piece-id="cminer"]:hover,
+.special-summon-button[data-piece-id="cminer"].selected {
+    border-color: rgba(232, 200, 117, .9);
+    box-shadow: 0 0 14px rgba(232, 200, 117, .17);
+}
