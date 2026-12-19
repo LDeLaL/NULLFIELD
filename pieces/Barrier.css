@@ -1,0 +1,18 @@
+/* =========================================
+   NULLFIELD - BARRIER
+   Subtle cool-violet edge light for the wall unit.
+   ========================================= */
+.board-piece-image[src*="/barrier-"],
+.summon-piece-image[src*="/barrier-"],
+#info-image[src*="/barrier-"] {
+    filter: drop-shadow(0 0 5px rgba(177, 143, 230, .38));
+}
+
+.special-summon-button[data-piece-id="barrier"] {
+    border-color: rgba(177, 143, 230, .34);
+}
+.special-summon-button[data-piece-id="barrier"]:hover,
+.special-summon-button[data-piece-id="barrier"].selected {
+    border-color: rgba(196, 166, 245, .9);
+    box-shadow: 0 0 14px rgba(145, 103, 205, .2);
+}
