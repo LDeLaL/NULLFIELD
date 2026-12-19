@@ -979,7 +979,7 @@
 
     // Shared screen-space beam helper for effects that must stay aligned while the
     // board is zoomed or panned. It is deliberately visual-only.
-    function createPieceScreenBeam(startSquare, endSquare, className, duration = 260) {
+    function createPieceScreenBeam(startSquare, endSquare, className, duration = 260, delay = 0) {
         if (!startSquare || !endSquare) return null;
         const startRect = startSquare.getBoundingClientRect();
         const endRect = endSquare.getBoundingClientRect();
@@ -994,11 +994,12 @@
         beam.style.width = `${Math.max(1, Math.hypot(endX - startX, endY - startY))}px`;
         beam.style.setProperty("--piece-beam-angle", `${Math.atan2(endY - startY, endX - startX) * 180 / Math.PI}deg`);
         beam.style.setProperty("--piece-beam-duration", `${duration}ms`);
+        if (delay > 0) beam.style.setProperty("--chromemac-beam-delay", `${delay}ms`);
         beam.setAttribute("aria-hidden", "true");
         document.body.appendChild(beam);
         const cleanup = () => { if (beam.isConnected) beam.remove(); };
         beam.addEventListener("animationend", cleanup, { once: true });
-        window.setTimeout(cleanup, duration + 180);
+        window.setTimeout(cleanup, duration + Math.max(0, delay) + 180);
         return beam;
     }
 
@@ -1501,14 +1502,15 @@
             const targetSquare = elements.board.querySelector(
                 `.board-square[data-row="${target.row}"][data-col="${target.col}"]`
             );
-            createPieceScreenBeam(sourceSquare, targetSquare, "chromemac-enfuse-beam", 390 + index * 12);
-            addTimedSquareEffect(targetSquare, "chromemac-enfuse-impact", 720);
+            createPieceScreenBeam(sourceSquare, targetSquare, "chromemac-enfuse-beam", 390 + index * 12, index * 22);
+            const impact = addTimedSquareEffect(targetSquare, "chromemac-enfuse-impact", 760 + index * 25);
+            if (impact) impact.style.setProperty("--chromemac-effect-delay", `${index * 25}ms`);
 
             target.health = Math.max(0, (Number(target.health) || 0) - 5);
             const destroyed = target.health <= 0;
-            animateDamageImpact(targetSquare, 5);
+            animateChromeMACDamageImpact(targetSquare, 5);
             if (destroyed) {
-                animateCapturedPiece(targetSquare);
+                animateChromeMACCapturedPiece(targetSquare);
                 captured.push(before);
             } else {
                 hitUnitIds.push(target.id);
@@ -1536,7 +1538,7 @@
         const enemyCaptureReward = captured.filter(target => target.team !== unit.team).length;
         if (enemyCaptureReward > 0) addCoins(unit.team, enemyCaptureReward);
 
-        renderUnits({ hitUnitIds });
+        renderUnits({ hitUnitIds, chromeMACHitUnitIds: hitUnitIds });
         window.dispatchEvent(new CustomEvent("nullfield:abilityactivated", {
             detail: {
                 unit: { ...unit },
@@ -1854,13 +1856,13 @@
                             });
                         } else if (unit.pieceId === "chromemac") {
                             image.animate([
-                                { transform: `translate(${dx}px, ${dy}px) scale(.68) rotate(-4deg)`, opacity: .38, filter: "brightness(1.55) drop-shadow(0 0 9px rgba(178,139,246,.82))" },
-                                { transform: `translate(${dx * .52}px, ${dy * .52 - 15}px) scale(1.15) rotate(2deg)`, opacity: 1, offset: .52, filter: "brightness(1.82) drop-shadow(0 0 15px rgba(206,183,255,.98))" },
-                                { transform: `translate(${dx * .08}px, ${dy * .08}px) scale(1.06) rotate(0deg)`, opacity: 1, offset: .82, filter: "brightness(1.25) drop-shadow(0 0 9px rgba(178,139,246,.68))" },
+                                { transform: `translate(${dx}px, ${dy}px) scale(.62) rotate(-9deg)`, opacity: .24, filter: "brightness(1.45) saturate(1.5) hue-rotate(0deg) drop-shadow(0 0 12px rgba(255,92,188,.84))" },
+                                { transform: `translate(${dx * .52}px, ${dy * .52 - 22}px) scale(1.2) rotate(5deg)`, opacity: 1, offset: .46, filter: "brightness(1.9) saturate(1.8) hue-rotate(120deg) drop-shadow(0 0 19px rgba(91,238,255,.98))" },
+                                { transform: `translate(${dx * .12}px, ${dy * .12}px) scale(1.1) rotate(-2deg)`, opacity: 1, offset: .78, filter: "brightness(1.65) saturate(1.7) hue-rotate(250deg) drop-shadow(0 0 15px rgba(255,222,91,.92))" },
                                 { transform: "translate(0, 0) scale(1) rotate(0deg)", opacity: 1, filter: "brightness(1) drop-shadow(0 1px 1px rgba(0,0,0,.28))" }
                             ], {
-                                duration: animation.duration || 360,
-                                easing: "cubic-bezier(.14,.78,.2,1)"
+                                duration: animation.duration || 430,
+                                easing: "cubic-bezier(.12,.82,.18,1)"
                             });
                         } else {
                             image.animate([
@@ -1878,7 +1880,8 @@
                 }
             }
 
-            if (animation?.hitUnitIds?.includes(unit.id)) animateUnitHit(image);
+            if (animation?.chromeMACHitUnitIds?.includes(unit.id)) animateChromeMACHit(image);
+            else if (animation?.hitUnitIds?.includes(unit.id)) animateUnitHit(image);
         }
         updateBoardHighlights();
         refreshUnitInfo();
@@ -1892,6 +1895,16 @@
             { transform: "translateX(4px) rotate(3deg) scale(1.04)", filter: "brightness(1.55) drop-shadow(0 0 6px rgba(255,67,91,.72))", offset: .66 },
             { transform: "translateX(0) scale(1)", filter: "brightness(1) drop-shadow(0 1px 1px rgba(0,0,0,.28))" }
         ], { duration: 370, easing: "cubic-bezier(.2,.75,.25,1)" });
+    }
+
+    function animateChromeMACHit(image) {
+        if (!image || typeof image.animate !== "function") return;
+        image.animate([
+            { transform: "translateX(0) scale(1)", filter: "brightness(1) saturate(1) hue-rotate(0deg) drop-shadow(0 0 0 rgba(255,255,255,0))" },
+            { transform: "translateX(-5px) rotate(-5deg) scale(.91)", filter: "brightness(1.95) saturate(1.8) hue-rotate(110deg) drop-shadow(0 0 12px rgba(92,232,255,.98))", offset: .32 },
+            { transform: "translateX(4px) rotate(4deg) scale(1.06)", filter: "brightness(1.8) saturate(1.8) hue-rotate(245deg) drop-shadow(0 0 11px rgba(255,93,195,.92))", offset: .68 },
+            { transform: "translateX(0) scale(1)", filter: "brightness(1) saturate(1) hue-rotate(0deg) drop-shadow(0 1px 1px rgba(0,0,0,.28))" }
+        ], { duration: 430, easing: "cubic-bezier(.16,.78,.2,1)" });
     }
 
     // ---------- Piece-specific square effects ----------
@@ -2290,6 +2303,24 @@
         window.setTimeout(() => impact.remove(), 850);
     }
 
+    function animateChromeMACDamageImpact(square, damage = 1) {
+        if (!square || !(damage > 0)) return;
+
+        const impact = document.createElement("div");
+        impact.className = "damage-impact chromemac-damage-impact";
+        impact.setAttribute("aria-hidden", "true");
+
+        const number = document.createElement("span");
+        number.className = "damage-impact-number chromemac-damage-number";
+        number.textContent = `−${damage}`;
+        impact.appendChild(number);
+        square.appendChild(impact);
+
+        const cleanup = () => { if (impact.isConnected) impact.remove(); };
+        impact.addEventListener("animationend", cleanup, { once: true });
+        window.setTimeout(cleanup, 900);
+    }
+
     function animateCapturedPiece(square) {
         const original = square?.querySelector(".board-piece-image");
         if (!original) return;
@@ -2321,6 +2352,31 @@
             ghost.classList.add("piece-capture-fallback");
             window.setTimeout(() => ghost.remove(), 360);
         }
+    }
+
+    function animateChromeMACCapturedPiece(square) {
+        const original = square?.querySelector(".board-piece-image");
+        if (!original) return;
+
+        const rect = original.getBoundingClientRect();
+        const ghost = original.cloneNode(true);
+        ghost.className = "chromemac-capture-ghost";
+        ghost.removeAttribute("alt");
+        ghost.setAttribute("aria-hidden", "true");
+        ghost.draggable = false;
+        Object.assign(ghost.style, {
+            position: "fixed",
+            left: `${rect.left}px`,
+            top: `${rect.top}px`,
+            width: `${rect.width}px`,
+            height: `${rect.height}px`,
+            margin: "0"
+        });
+        document.body.appendChild(ghost);
+
+        const cleanup = () => { if (ghost.isConnected) ghost.remove(); };
+        ghost.addEventListener("animationend", cleanup, { once: true });
+        window.setTimeout(cleanup, 620);
     }
 
     function getPieceTargets(unit, targetType) {
@@ -2397,6 +2453,7 @@
     }
 
     function updateBoardHighlights() {
+        clearChromeMACHoverStrikePreview();
         const selected = getSelectedUnit();
         const lagaxyPendingUnit = gameState.units.find(unit => unit.id === gameState.pendingLagaxyTeleportUnitId) || null;
         const targetingLagaxy = Boolean(lagaxyPendingUnit);
@@ -2432,18 +2489,6 @@
         const fiplerKeys = new Set(getFiplerShotHighlightPositions(fiplerPendingUnit).map(pos => `${pos.row},${pos.col}`));
         const projectQQuKeys = new Set(getProjectQQuTargets(projectQQuPendingUnit).map(pos => `${pos.row},${pos.col}`));
         const projectQXuKeys = new Set(getProjectQXuTargets(projectQXuPendingUnit).map(pos => `${pos.row},${pos.col}`));
-        const chromeMACStrikeKeys = new Set(
-            (canShowRanges && selected?.pieceId === "chromemac"
-                ? getChromeMACStrikePreviewTargets(selected, targets)
-                : []).map(pos => `${pos.row},${pos.col}`)
-        );
-        const chromeMACStrikeEnemyKeys = new Set(
-            [...chromeMACStrikeKeys].filter(key => {
-                const [row, col] = key.split(",").map(Number);
-                const occupant = getUnitAt(row, col);
-                return Boolean(occupant && occupant.team === enemyOf(selected.team));
-            })
-        );
         const pending = gameState.pendingSummon;
 
         elements.board.querySelectorAll(".board-square").forEach(square => {
@@ -2461,10 +2506,59 @@
             square.classList.toggle("projectq-attack-target", !pending && selected?.pieceId === "projectq" && !targetingProjectQ && attackKeys.has(key));
             square.classList.toggle("projectq-qu-target", !pending && targetingProjectQQu && projectQQuKeys.has(key));
             square.classList.toggle("projectq-xu-target", !pending && targetingProjectQXu && projectQXuKeys.has(key));
-            square.classList.toggle("chromemac-strike-preview", !pending && canShowRanges && chromeMACStrikeKeys.has(key));
-            square.classList.toggle("chromemac-strike-enemy", !pending && canShowRanges && chromeMACStrikeEnemyKeys.has(key));
         });
     }
+
+    function clearChromeMACHoverStrikePreview() {
+        elements.board.querySelectorAll(".chromemac-hover-strike").forEach(square => {
+            square.classList.remove("chromemac-hover-strike", "chromemac-hover-strike-enemy");
+        });
+    }
+
+    function showChromeMACHoverStrikePreview(landingSquare) {
+        clearChromeMACHoverStrikePreview();
+        const unit = getSelectedUnit();
+        if (!landingSquare || !unit || unit.pieceId !== "chromemac" ||
+            unit.team !== gameState.currentTurn || gameState.phase !== "PLAY" ||
+            gameState.pendingSummon || !canUseAction("move", unit.team) ||
+            !landingSquare.classList.contains("move-target")) return;
+
+        const landingRow = Number(landingSquare.dataset.row);
+        const landingCol = Number(landingSquare.dataset.col);
+        if (!containsPosition(getLegalTargets(unit).moves, landingRow, landingCol)) return;
+
+        for (const [dr, dc] of CHROMEMAC_ADJACENT_DIRECTIONS) {
+            const row = landingRow + dr;
+            const col = landingCol + dc;
+            if (!inBounds(row, col)) continue;
+
+            const occupant = getUnitAt(row, col);
+            if (occupant?.team === unit.team) continue;
+
+            const square = elements.board.querySelector(
+                `.board-square[data-row="${row}"][data-col="${col}"]`
+            );
+            if (!square) continue;
+            square.classList.add("chromemac-hover-strike");
+            if (occupant) square.classList.add("chromemac-hover-strike-enemy");
+        }
+    }
+
+    elements.board.addEventListener("pointerover", event => {
+        const square = event.target.closest(".board-square");
+        const previousSquare = event.relatedTarget instanceof Element
+            ? event.relatedTarget.closest(".board-square")
+            : null;
+        if (square && square !== previousSquare) showChromeMACHoverStrikePreview(square);
+    });
+
+    elements.board.addEventListener("pointerout", event => {
+        const square = event.target.closest(".board-square");
+        const nextSquare = event.relatedTarget instanceof Element
+            ? event.relatedTarget.closest(".board-square")
+            : null;
+        if (square && square !== nextSquare) clearChromeMACHoverStrikePreview();
+    });
 
     // ---------- Board sizing, wheel zoom and drag panning ----------
     function updateBoardSize() {
@@ -2713,6 +2807,8 @@
         gameState.phase = "GAME_OVER";
         gameState.gameOver = { winner, loser, reason: "all-units-captured" };
         gameState.pendingSummon = null;
+        gameState.pendingLagaxyTeleportUnitId = null;
+        gameState.pendingFiplerShotUnitId = null;
         gameState.pendingProjectQQuUnitId = null;
         gameState.pendingProjectQXuUnitId = null;
         gameState.selectedUnitId = null;
@@ -3061,11 +3157,11 @@
             ghost.setAttribute("aria-hidden", "true");
             ghost.draggable = false;
             fromSquare.appendChild(ghost);
-            window.setTimeout(() => { if (ghost.isConnected) ghost.remove(); }, 380);
+            window.setTimeout(() => { if (ghost.isConnected) ghost.remove(); }, 460);
         }
-        createPieceScreenBeam(fromSquare, toSquare, "chromemac-move-beam", 280);
-        addTimedSquareEffect(fromSquare, "chromemac-launch-flash", 410);
-        addTimedSquareEffect(toSquare, "chromemac-landing-flash", 520);
+        createPieceScreenBeam(fromSquare, toSquare, "chromemac-move-beam", 420);
+        addTimedSquareEffect(fromSquare, "chromemac-launch-flash", 540);
+        addTimedSquareEffect(toSquare, "chromemac-landing-flash", 680);
     }
 
     // ChromeMAC's move-triggered attack hits all eight adjacent squares around
@@ -3076,26 +3172,6 @@
         [1, -1],  [1, 0],   [1, 1]
     ];
 
-    function getChromeMACStrikePreviewTargets(unit, legalTargets) {
-        if (!unit || unit.pieceId !== "chromemac") return [];
-        const positions = new Map();
-
-        // The strike happens after landing, so show its red range around every
-        // currently legal landing tile without making those tiles clickable.
-        for (const landing of legalTargets.moves) {
-            for (const [dr, dc] of CHROMEMAC_ADJACENT_DIRECTIONS) {
-                const row = landing.row + dr;
-                const col = landing.col + dc;
-                if (!inBounds(row, col)) continue;
-                const occupant = getUnitAt(row, col);
-                if (occupant && occupant.team === unit.team) continue;
-                positions.set(`${row},${col}`, { row, col });
-            }
-        }
-
-        return [...positions.values()];
-    }
-
     function resolveChromeMACLandingAttack(unit, fromCoordinate) {
         if (!unit || unit.pieceId !== "chromemac") return null;
 
@@ -3103,6 +3179,9 @@
         const captured = [];
         const hitUnitIds = [];
         const damage = 2;
+        const landingSquare = elements.board.querySelector(
+            `.board-square[data-row="${unit.row}"][data-col="${unit.col}"]`
+        );
 
         for (const [dr, dc] of CHROMEMAC_ADJACENT_DIRECTIONS) {
             const row = unit.row + dr;
@@ -3116,13 +3195,14 @@
             const targetSquare = elements.board.querySelector(
                 `.board-square[data-row="${row}"][data-col="${col}"]`
             );
+            createPieceScreenBeam(landingSquare, targetSquare, "chromemac-strike-beam", 270 + affected.length * 24);
             target.health = Math.max(0, (Number(target.health) || 0) - damage);
             const destroyed = target.health <= 0;
 
             addTimedSquareEffect(targetSquare, "chromemac-strike-impact", 620);
-            animateDamageImpact(targetSquare, damage);
+            animateChromeMACDamageImpact(targetSquare, damage);
             if (destroyed) {
-                animateCapturedPiece(targetSquare);
+                animateChromeMACCapturedPiece(targetSquare);
                 captured.push(before);
             } else {
                 hitUnitIds.push(target.id);
@@ -3198,7 +3278,8 @@
                 hitUnitIds: [
                     ...(hardcoreResult?.hitUnitIds || []),
                     ...(chromeMACAttack?.hitUnitIds || [])
-                ]
+                ],
+                chromeMACHitUnitIds: chromeMACAttack?.hitUnitIds || []
             });
             const destinationSquare = elements.board.querySelector(
                 `.board-square[data-row="${row}"][data-col="${col}"]`
