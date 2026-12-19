@@ -277,19 +277,22 @@
             .map(candidate => ({ row: candidate.row, col: candidate.col }));
     }
 
-    // XU can only land on one of the four exact corner squares, and only if empty.
+    // XU can land on any empty square along the board's outer perimeter:
+    // the entire top/bottom rows and the entire left/right columns.
     function getProjectQXuTargets(unit) {
         if (!unit || unit.pieceId !== "projectq") return [];
-        const corners = [
-            { row: 0, col: 0 },
-            { row: 0, col: BOARD_SIZE - 1 },
-            { row: BOARD_SIZE - 1, col: 0 },
-            { row: BOARD_SIZE - 1, col: BOARD_SIZE - 1 }
-        ];
-        return corners.filter(pos =>
-            (pos.row !== unit.row || pos.col !== unit.col) &&
-            !getUnitAt(pos.row, pos.col)
-        );
+        const last = BOARD_SIZE - 1;
+        const edgeSquares = [];
+        for (let row = 0; row < BOARD_SIZE; row += 1) {
+            for (let col = 0; col < BOARD_SIZE; col += 1) {
+                const isOuterEdge = row === 0 || row === last || col === 0 || col === last;
+                if (!isOuterEdge) continue;
+                // The unit's current square is occupied, so the empty-square
+                // check naturally excludes it along with every other occupied tile.
+                if (!getUnitAt(row, col)) edgeSquares.push({ row, col });
+            }
+        }
+        return edgeSquares;
     }
 
     function getFiplerShotRay(unit, dr, dc) {
@@ -405,7 +408,7 @@
         const hasCoins = gameState.cheatEnabled || gameState.coins[entity.team] >= cost;
         const hasTargets = targets.length > 0;
         const text = !hasTargets
-            ? (isQu ? "NO UNITS IN RANGE" : "NO CORNER AVAILABLE")
+            ? (isQu ? "NO UNITS IN RANGE" : "NO EDGE SQUARE AVAILABLE")
             : !hasCoins
                 ? `NEED ${cost} COINS`
                 : canActivate
@@ -1180,7 +1183,7 @@
         renderSummonLists();
         renderUnits();
         showUnitInfo(unit);
-        setBoardHint("PROJECT. Q · QU: choose a GOLD-highlighted unit within five tiles. QU removes that unit and costs 10 coins; it does not use a move action.");
+        setBoardHint("PROJECT. Q · QU: choose a PURPLE-highlighted unit within five tiles. QU removes that unit and costs 10 coins; it does not use a move action.");
         return true;
     }
 
@@ -1254,7 +1257,7 @@
             return false;
         }
         if (getProjectQXuTargets(unit).length === 0) {
-            setBoardHint("XU has no empty corner square available.");
+            setBoardHint("XU has no empty outer-edge square available.");
             return false;
         }
 
@@ -1268,7 +1271,7 @@
         renderSummonLists();
         renderUnits();
         showUnitInfo(unit);
-        setBoardHint("PROJECT. Q · XU: choose a CYAN-highlighted empty corner square. Teleporting costs 3 coins and uses one move action.");
+        setBoardHint("PROJECT. Q · XU: choose a PURPLE-highlighted empty square along the board edge. Teleporting costs 3 coins and uses one move action.");
         return true;
     }
 
@@ -1276,7 +1279,7 @@
         if (!unit || unit.pieceId !== "projectq" || gameState.pendingProjectQXuUnitId !== unit.id) return false;
         if (unit.team !== gameState.currentTurn || !canUseAction("move", unit.team)) return false;
         if (!containsPosition(getProjectQXuTargets(unit), row, col)) {
-            setBoardHint("XU can only land on one of the four empty corner squares.");
+            setBoardHint("XU can only land on an empty square along the outer edge of the board.");
             return false;
         }
         if (!gameState.cheatEnabled && gameState.coins[unit.team] < 3) {
@@ -1355,7 +1358,7 @@
             const quState = getProjectQButtonState(unit, "qu");
             const xuState = getProjectQButtonState(unit, "xu");
             elements.tacticalPopupTitle.textContent = `${unit.team} PROJECT. Q · QU / XU`;
-            elements.tacticalPopupDescription.textContent = "QU costs 10 coins: choose and erase one unit within a five-square radius (either team). XU costs 3 coins: teleport to an empty corner square and use one move action.";
+            elements.tacticalPopupDescription.textContent = "QU costs 10 coins: choose and erase one unit within a five-square radius (either team). XU costs 3 coins: teleport to any empty square along the board edge and use one move action.";
             elements.tacticalPopupStatus.textContent = `QU: ${quState.disabled ? quState.text : "READY"}  ·  XU: ${xuState.disabled ? xuState.text : "READY"}`;
             elements.tacticalPopupButton.dataset.unitId = String(unit.id);
             elements.tacticalPopupButton.textContent = quState.text;
