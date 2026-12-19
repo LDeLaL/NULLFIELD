@@ -692,8 +692,12 @@
                 const square = elements.board.querySelector(
                     `.board-square[data-row="${unit.row}"][data-col="${col}"]`
                 );
-                animateLuminSolvernFlare(square, Math.abs(col - unit.col) * 18);
-                if (getUnitAt(unit.row, col)?.pieceId === "barrier") break;
+                const flareDelay = Math.abs(col - unit.col) * 18;
+                animateLuminSolvernFlare(square, flareDelay);
+                if (getUnitAt(unit.row, col)?.pieceId === "barrier") {
+                    animateBarrierBlockImpact(square, flareDelay + 90);
+                    break;
+                }
             }
         }
         animateLuminSolvernCore(unit);
@@ -702,7 +706,7 @@
             const targetSquare = elements.board.querySelector(
                 `.board-square[data-row="${target.row}"][data-col="${target.col}"]`
             );
-            impactSquares.push({ row: target.row, col: target.col });
+            impactSquares.push({ row: target.row, col: target.col, isBarrier: target.pieceId === "barrier" });
             target.health -= 3;
 
             if (target.health <= 0) {
@@ -732,7 +736,7 @@
             const square = elements.board.querySelector(
                 `.board-square[data-row="${pos.row}"][data-col="${pos.col}"]`
             );
-            animateDamageImpact(square, 3);
+            if (!pos.isBarrier) animateDamageImpact(square, 3);
         }
         const affectedCount = targets.length;
         const destroyedCount = captured.length;
@@ -867,7 +871,7 @@
             const before = { ...target };
             target.health = Math.max(0, (Number(target.health) || 0) - 8);
             const destroyed = target.health <= 0;
-            impactSquares.push({ row: targetRow, col: targetCol, destroyed });
+            impactSquares.push({ row: targetRow, col: targetCol, destroyed, isBarrier: target.pieceId === "barrier" });
 
             if (destroyed) {
                 animateLagaxyTacticalCapture(targetSquare);
@@ -912,12 +916,11 @@
         );
         animateLagaxyPortalGate(arrivalSquare, "in");
         for (const impact of impactSquares) {
-            if (!impact.destroyed) {
-                const square = elements.board.querySelector(
-                    `.board-square[data-row="${impact.row}"][data-col="${impact.col}"]`
-                );
-                animateDamageImpact(square, 8);
-            }
+            const square = elements.board.querySelector(
+                `.board-square[data-row="${impact.row}"][data-col="${impact.col}"]`
+            );
+            if (impact.isBarrier) animateBarrierBlockImpact(square);
+            else if (!impact.destroyed) animateDamageImpact(square, 8);
         }
 
         showUnitInfo(unit);
@@ -1194,6 +1197,11 @@
             flash.style.animationDelay = `${index * 13}ms`;
             square.appendChild(flash);
             flash.addEventListener("animationend", () => flash.remove(), { once: true });
+
+            const tileUnit = getUnitAt(pos.row, pos.col);
+            if (tileUnit?.pieceId === "barrier") {
+                animateBarrierBlockImpact(square, index * 13 + 170);
+            }
         });
     }
 
@@ -1238,8 +1246,10 @@
             target.health -= 6;
             const destroyed = target.health <= 0;
             affected.push({ target: before, damage: 6, healthAfter: Math.max(0, target.health), destroyed });
-            animateDamageImpact(targetSquare, 6);
-            animateFiplerPrecisionImpact(targetSquare);
+            if (target.pieceId !== "barrier") {
+                animateDamageImpact(targetSquare, 6);
+                animateFiplerPrecisionImpact(targetSquare);
+            }
 
             if (destroyed) {
                 animateCapturedPiece(targetSquare);
@@ -1521,7 +1531,8 @@
 
             target.health = Math.max(0, (Number(target.health) || 0) - 5);
             const destroyed = target.health <= 0;
-            animateChromeMACDamageImpact(targetSquare, 5);
+            if (target.pieceId === "barrier") animateBarrierBlockImpact(targetSquare);
+            else animateChromeMACDamageImpact(targetSquare, 5);
             if (destroyed) {
                 animateChromeMACCapturedPiece(targetSquare);
                 captured.push(before);
@@ -2337,6 +2348,54 @@
         window.setTimeout(cleanup, 900);
     }
 
+    function animateBarrierBlockImpact(square, delay = 0) {
+        if (!square) return;
+
+        const spawnImpact = () => {
+            if (!square.isConnected) return;
+            const impact = document.createElement("span");
+            impact.className = "barrier-block-impact";
+            impact.setAttribute("aria-hidden", "true");
+
+            for (let index = 0; index < 4; index += 1) {
+                const spark = document.createElement("span");
+                spark.className = "barrier-block-spark";
+                spark.style.setProperty("--barrier-spark-angle", `${index * 90 + 45}deg`);
+                impact.appendChild(spark);
+            }
+
+            square.appendChild(impact);
+            const cleanup = () => { if (impact.isConnected) impact.remove(); };
+            impact.addEventListener("animationend", cleanup, { once: true });
+            window.setTimeout(cleanup, 650);
+        };
+
+        if (delay > 0) window.setTimeout(spawnImpact, delay);
+        else spawnImpact();
+    }
+
+    function animateCMinerCoinProduction(unit) {
+        if (!unit || unit.pieceId !== "cminer") return;
+        const square = elements.board.querySelector(
+            `.board-square[data-row="${unit.row}"][data-col="${unit.col}"]`
+        );
+        if (!square) return;
+
+        const effect = document.createElement("span");
+        effect.className = "cminer-coin-pop";
+        effect.setAttribute("aria-hidden", "true");
+
+        const coin = document.createElement("span");
+        coin.className = "cminer-coin-disc";
+        coin.textContent = "+1";
+        effect.appendChild(coin);
+        square.appendChild(effect);
+
+        const cleanup = () => { if (effect.isConnected) effect.remove(); };
+        effect.addEventListener("animationend", cleanup, { once: true });
+        window.setTimeout(cleanup, 1050);
+    }
+
     function animateCapturedPiece(square) {
         const original = square?.querySelector(".board-piece-image");
         if (!original) return;
@@ -2451,7 +2510,45 @@
         return false;
     }
 
-    function getPieceTargets(unit, targetType) {
+    function getBarrierBlockingRangedAttack(unit, target) {
+        if (!unit || !target) return null;
+
+        if (unit.pieceId === "lumin" && target.row === unit.row) {
+            const step = Math.sign(target.col - unit.col);
+            for (let col = unit.col + step; step && col !== target.col; col += step) {
+                const blocker = getUnitAt(unit.row, col);
+                if (blocker?.pieceId === "barrier") return blocker;
+            }
+        }
+
+        if (unit.pieceId === "lagaxy" && Math.abs(target.col - unit.col) <= 1) {
+            const step = Math.sign(target.row - unit.row);
+            for (let row = unit.row + step; step && row !== target.row; row += step) {
+                const blocker = getUnitAt(row, target.col);
+                if (blocker?.pieceId === "barrier") return blocker;
+            }
+        }
+
+        if (unit.pieceId === "projectq" || unit.pieceId === "alipadra") {
+            const rowDistance = target.row - unit.row;
+            const colDistance = target.col - unit.col;
+            const isStraight = rowDistance === 0 || colDistance === 0 ||
+                Math.abs(rowDistance) === Math.abs(colDistance);
+            if (!isStraight) return null;
+
+            const steps = Math.max(Math.abs(rowDistance), Math.abs(colDistance));
+            const rowStep = Math.sign(rowDistance);
+            const colStep = Math.sign(colDistance);
+            for (let step = 1; step < steps; step += 1) {
+                const blocker = getUnitAt(unit.row + rowStep * step, unit.col + colStep * step);
+                if (blocker?.pieceId === "barrier") return blocker;
+            }
+        }
+
+        return null;
+    }
+
+    function getPieceTargets(unit, targetType, includeBarrierBlockedTargets = false) {
         const piece = getPieceById(unit.pieceId);
         const method = targetType === "attack" ? piece?.getAttackTargets : piece?.getMoveTargets;
         let targets;
@@ -2466,7 +2563,7 @@
 
         return targets
             .filter(pos => inBounds(pos.row, pos.col))
-            .filter(pos => targetType !== "attack" || !isBarrierBlockingRangedAttack(unit, pos));
+            .filter(pos => targetType !== "attack" || includeBarrierBlockedTargets || !isBarrierBlockingRangedAttack(unit, pos));
     }
 
     function getLegalTargets(unit) {
@@ -2937,6 +3034,9 @@
         elements.board.querySelectorAll(".selected-unit").forEach(square => square.classList.remove("selected-unit"));
         if (killustExpired) renderUnits();
         else updateBoardHighlights();
+        gameState.units
+            .filter(unit => unit.team === completedTeam && unit.pieceId === "cminer")
+            .forEach(animateCMinerCoinProduction);
         updateTurnUI();
         setBoardHint(`${gameState.currentTurn} turn. Summon or move/attack. ${completedTeam} received +${turnIncome} coin${turnIncome === 1 ? "" : "s"} for completing its turn${cMinerCount ? ` (${cMinerCount} C. Miner bonus)` : ""}.${killustExpired ? " KILLUST has expired." : ""}`);
         window.dispatchEvent(new CustomEvent("nullfield:turnchange", {
@@ -3188,12 +3288,13 @@
             target.health = Math.max(0, (Number(target.health) || 0) - 1);
             const destroyed = target.health <= 0;
 
+            if (target.pieceId === "barrier") animateBarrierBlockImpact(targetSquare);
             if (destroyed) {
                 animateCapturedPiece(targetSquare);
                 gameState.units = gameState.units.filter(candidate => candidate.id !== target.id);
                 coinReward += 1;
             } else {
-                animateDamageImpact(targetSquare, 1);
+                if (target.pieceId !== "barrier") animateDamageImpact(targetSquare, 1);
                 hitUnitIds.push(target.id);
             }
 
@@ -3290,7 +3391,8 @@
             const destroyed = target.health <= 0;
 
             addTimedSquareEffect(targetSquare, "chromemac-strike-impact", 620);
-            animateChromeMACDamageImpact(targetSquare, damage);
+            if (target.pieceId === "barrier") animateBarrierBlockImpact(targetSquare);
+            else animateChromeMACDamageImpact(targetSquare, damage);
             if (destroyed) {
                 animateChromeMACCapturedPiece(targetSquare);
                 captured.push(before);
@@ -3447,6 +3549,8 @@
             target.health -= damage;
             const wasDestroyed = target.health <= 0;
             const targetSnapshot = { ...target };
+            const hitBarrier = target.pieceId === "barrier";
+            if (hitBarrier) animateBarrierBlockImpact(targetSquare);
 
             if (wasDestroyed) {
                 // Captures normally advance the attacker. Lagaxy only stays put
@@ -3519,8 +3623,10 @@
                 }
                 showUnitInfo(unit);
             } else {
-                if (unit.pieceId === "alipadra") animateAlipadraImpact(targetSquare, damage);
-                else animateDamageImpact(targetSquare, damage);
+                if (!hitBarrier) {
+                    if (unit.pieceId === "alipadra") animateAlipadraImpact(targetSquare, damage);
+                    else animateDamageImpact(targetSquare, damage);
+                }
                 renderUnits({ type: "hit", unitId: target.id });
                 if (unit.pieceId === "fipler") animateFiplerWeaponRecoil(attackerSquare);
             }
@@ -3620,7 +3726,19 @@
             if (clickedUnit.team === gameState.currentTurn || !selected) {
                 selectUnit(clickedUnit);
             } else if (selected.team === gameState.currentTurn && clickedUnit.team !== selected.team) {
-                setBoardHint(`${clickedUnit.name} is outside ${selected.name}'s attack range. Choose a red or split-color square.`);
+                const rawAttackTargets = getPieceTargets(selected, "attack", true);
+                const blockingBarrier = containsPosition(rawAttackTargets, row, col)
+                    ? getBarrierBlockingRangedAttack(selected, clickedUnit)
+                    : null;
+                if (blockingBarrier) {
+                    const barrierSquare = elements.board.querySelector(
+                        `.board-square[data-row="${blockingBarrier.row}"][data-col="${blockingBarrier.col}"]`
+                    );
+                    animateBarrierBlockImpact(barrierSquare);
+                    setBoardHint(`${selected.name}'s attack was stopped by Barrier at ${blockingBarrier.coordinate}. No action was spent.`);
+                } else {
+                    setBoardHint(`${clickedUnit.name} is outside ${selected.name}'s attack range. Choose a red or split-color square.`);
+                }
             } else {
                 selectUnit(clickedUnit);
             }
