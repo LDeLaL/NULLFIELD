@@ -1,7 +1,4 @@
-/* =========================================
-   NULLFIELD - CHROMEMAC
-   Artwork sizing and chrome-violet movement / ENFUSE effects.
-   ========================================= */
+/* NULLFIELD · ChromeMAC prismatic motion, impacts, and strike preview */
 
 .board-piece-image[src*="/ChromeMAC-"],
 .summon-piece-image[src*="/ChromeMAC-"] {
@@ -13,10 +10,10 @@
 }
 
 .board-piece-image[src*="/ChromeMAC-"] {
-    width: 84%;
-    height: 84%;
     position: relative;
     z-index: 2;
+    width: 84%;
+    height: 84%;
     filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .34));
 }
 
@@ -26,9 +23,7 @@
     flex: 0 0 42px;
 }
 
-#info-image[src*="/ChromeMAC-"] {
-    object-fit: contain;
-}
+#info-image[src*="/ChromeMAC-"] { object-fit: contain; }
 
 .chromemac-move-afterimage {
     position: absolute;
@@ -41,79 +36,98 @@
     pointer-events: none;
     user-select: none;
     -webkit-user-drag: none;
-    filter: brightness(1.42) contrast(1.12)
-        drop-shadow(0 0 6px rgba(190, 157, 255, .95));
-    animation: chromemac-afterimage 330ms cubic-bezier(.12, .8, .2, 1) both;
+    filter: brightness(1.65) saturate(1.8) hue-rotate(35deg)
+        drop-shadow(0 0 7px rgba(86, 239, 255, .96))
+        drop-shadow(0 0 13px rgba(247, 81, 205, .74));
+    animation: chromemac-afterimage 390ms cubic-bezier(.12, .82, .18, 1) both;
 }
 
 @keyframes chromemac-afterimage {
-    0% { opacity: .82; transform: scale(.98) translate(0, 0); }
-    100% { opacity: 0; transform: scale(.72) translate(-5px, 4px); }
+    0% { opacity: .94; transform: scale(1.04) rotate(-5deg); filter: brightness(2) saturate(2) hue-rotate(0deg) drop-shadow(0 0 12px rgba(255, 91, 195, .98)); }
+    48% { opacity: .76; transform: scale(.94) rotate(3deg); filter: brightness(1.85) saturate(2) hue-rotate(150deg) drop-shadow(0 0 11px rgba(76, 240, 255, .96)); }
+    100% { opacity: 0; transform: scale(.58) rotate(12deg); filter: brightness(1.5) saturate(1.8) hue-rotate(300deg) drop-shadow(0 0 8px rgba(255, 220, 82, .8)); }
 }
 
-/* The dash beam remains aligned while the board is zoomed or panned. */
 .chromemac-move-beam,
+.chromemac-strike-beam,
 .chromemac-enfuse-beam {
     position: fixed;
     z-index: 10084;
-    height: 15px;
+    height: 16px;
     pointer-events: none;
     transform: translateY(-50%) rotate(var(--piece-beam-angle, 0deg)) scaleX(0);
     transform-origin: 0 50%;
-    animation: chromemac-beam-flight var(--piece-beam-duration, 280ms)
-        cubic-bezier(.08, .82, .16, 1) both;
+    animation: chromemac-beam-flight var(--piece-beam-duration, 300ms)
+        cubic-bezier(.08, .82, .16, 1) var(--chromemac-beam-delay, 0ms) both;
     will-change: transform, opacity;
 }
 
-.chromemac-enfuse-beam {
-    z-index: 10086;
-    height: 23px;
-}
+.chromemac-move-beam { height: 20px; z-index: 10084; }
+.chromemac-strike-beam { height: 13px; z-index: 10085; }
+.chromemac-enfuse-beam { height: 25px; z-index: 10086; }
 
 .chromemac-move-beam::before,
+.chromemac-strike-beam::before,
 .chromemac-enfuse-beam::before {
     content: "";
     position: absolute;
     left: 0;
     top: 50%;
     width: 100%;
-    height: 3px;
+    height: 4px;
     transform: translateY(-50%);
     border-radius: 999px;
     background: linear-gradient(90deg,
-        rgba(145, 102, 213, .08),
-        rgba(177, 143, 242, .86) 48%,
-        rgba(240, 230, 255, .98) 88%,
-        #fff);
-    box-shadow: 0 0 6px rgba(197, 169, 255, .96),
-        0 0 15px rgba(146, 101, 221, .78);
+        rgba(255, 79, 184, .08),
+        rgba(255, 86, 187, .94) 18%,
+        rgba(255, 221, 91, .98) 38%,
+        rgba(99, 247, 185, .98) 58%,
+        rgba(82, 211, 255, .98) 76%,
+        rgba(180, 112, 255, .98) 91%,
+        rgba(255, 255, 255, .96));
+    background-size: 220% 100%;
+    box-shadow: 0 0 7px rgba(255, 255, 255, .92),
+        0 0 15px rgba(75, 221, 255, .8),
+        0 0 23px rgba(255, 89, 194, .55);
+    animation: chromemac-spectrum-flow 620ms linear infinite;
 }
 
+.chromemac-strike-beam::before { height: 3px; }
 .chromemac-enfuse-beam::before {
-    height: 5px;
-    box-shadow: 0 0 9px rgba(223, 201, 255, .98),
-        0 0 22px rgba(160, 113, 241, .9);
+    height: 6px;
+    box-shadow: 0 0 10px rgba(255, 255, 255, .98),
+        0 0 23px rgba(82, 223, 255, .9),
+        0 0 35px rgba(255, 88, 200, .7);
 }
 
 .chromemac-move-beam::after,
+.chromemac-strike-beam::after,
 .chromemac-enfuse-beam::after {
     content: "";
     position: absolute;
     left: 100%;
     top: 50%;
-    width: 10px;
-    height: 10px;
+    width: 13px;
+    height: 13px;
     border-radius: 50%;
     transform: translate(-50%, -50%);
-    background: radial-gradient(circle, #fff 0 18%, rgba(223, 206, 255, .98) 40%, rgba(151, 104, 230, .3) 72%, transparent 78%);
-    box-shadow: 0 0 8px 2px rgba(222, 204, 255, .92),
-        0 0 17px 4px rgba(153, 108, 235, .75);
+    background: radial-gradient(circle, #fff 0 18%, rgba(255, 232, 141, .98) 32%, rgba(89, 230, 255, .7) 58%, transparent 76%);
+    box-shadow: 0 0 9px 3px rgba(255, 255, 255, .92),
+        0 0 18px 5px rgba(75, 220, 255, .8),
+        0 0 25px 7px rgba(255, 91, 201, .58);
 }
+
+.chromemac-enfuse-beam::after { width: 17px; height: 17px; }
 
 @keyframes chromemac-beam-flight {
     0% { opacity: 0; transform: translateY(-50%) rotate(var(--piece-beam-angle, 0deg)) scaleX(0); }
-    24% { opacity: 1; transform: translateY(-50%) rotate(var(--piece-beam-angle, 0deg)) scaleX(1); }
+    26% { opacity: 1; transform: translateY(-50%) rotate(var(--piece-beam-angle, 0deg)) scaleX(1); }
     100% { opacity: 0; transform: translateY(-50%) rotate(var(--piece-beam-angle, 0deg)) scaleX(1); }
+}
+
+@keyframes chromemac-spectrum-flow {
+    from { background-position: 100% 50%; filter: hue-rotate(0deg) brightness(1); }
+    to { background-position: -120% 50%; filter: hue-rotate(65deg) brightness(1.35); }
 }
 
 .chromemac-launch-flash,
@@ -132,104 +146,167 @@
 .chromemac-landing-flash::before,
 .chromemac-strike-impact::before,
 .chromemac-enfuse-core::before,
-.chromemac-enfuse-impact::before {
+.chromemac-enfuse-impact::before,
+.chromemac-launch-flash::after,
+.chromemac-landing-flash::after,
+.chromemac-strike-impact::after,
+.chromemac-enfuse-core::after,
+.chromemac-enfuse-impact::after {
     content: "";
     position: absolute;
-    inset: 13%;
+    inset: 12%;
     border-radius: 50%;
 }
 
-.chromemac-launch-flash::before {
-    border: 1.5px solid rgba(194, 163, 255, .92);
-    background: rgba(139, 95, 213, .24);
-    box-shadow: 0 0 12px rgba(170, 132, 242, .72);
-    animation: chromemac-launch 360ms ease-out both;
+.chromemac-launch-flash::before,
+.chromemac-landing-flash::before,
+.chromemac-strike-impact::before,
+.chromemac-enfuse-impact::before {
+    border: 2px solid rgba(255, 255, 255, .94);
+    background: conic-gradient(from 35deg,
+        rgba(255, 79, 183, .52), rgba(255, 222, 88, .48),
+        rgba(82, 239, 179, .5), rgba(76, 210, 255, .56),
+        rgba(171, 107, 255, .56), rgba(255, 79, 183, .52));
+    box-shadow: 0 0 13px rgba(91, 223, 255, .72),
+        inset 0 0 12px rgba(255, 255, 255, .58);
 }
 
-.chromemac-landing-flash::before {
-    border: 2px solid rgba(232, 220, 255, .96);
-    background: radial-gradient(circle, rgba(207, 180, 255, .48), rgba(125, 82, 194, .05) 72%);
-    box-shadow: 0 0 16px rgba(183, 145, 255, .8), inset 0 0 10px rgba(211, 189, 255, .4);
-    animation: chromemac-landing 470ms cubic-bezier(.15, .75, .2, 1) both;
+.chromemac-launch-flash::before { animation: chromemac-launch 500ms ease-out both; }
+.chromemac-landing-flash::before { animation: chromemac-landing 650ms cubic-bezier(.15, .75, .2, 1) both; }
+.chromemac-strike-impact::before { animation: chromemac-impact 560ms cubic-bezier(.12, .72, .22, 1) both; }
+.chromemac-enfuse-impact::before { animation: chromemac-impact 700ms cubic-bezier(.12, .72, .22, 1) var(--chromemac-effect-delay, 0ms) both; }
+
+.chromemac-launch-flash::after,
+.chromemac-landing-flash::after,
+.chromemac-strike-impact::after,
+.chromemac-enfuse-impact::after {
+    inset: 20%;
+    border: 1px solid rgba(255, 255, 255, .82);
+    box-shadow: 0 0 10px rgba(255, 92, 200, .8), inset 0 0 10px rgba(72, 225, 255, .6);
+    animation: chromemac-secondary-ring 650ms ease-out both;
 }
 
-.chromemac-strike-impact::before {
-    border: 2px solid rgba(225, 204, 255, .96);
-    background: radial-gradient(circle, rgba(203, 172, 255, .46), rgba(132, 87, 208, .12) 65%, transparent 78%);
-    box-shadow: 0 0 13px rgba(181, 138, 255, .85), inset 0 0 8px rgba(216, 194, 255, .5);
-    animation: chromemac-impact 560ms cubic-bezier(.12, .72, .22, 1) both;
-}
+.chromemac-enfuse-impact::after { animation-delay: var(--chromemac-effect-delay, 0ms); }
 
 .chromemac-enfuse-core::before {
-    inset: -5%;
-    border: 2px solid rgba(231, 218, 255, .98);
-    background: radial-gradient(circle, rgba(217, 194, 255, .68), rgba(154, 107, 237, .32) 42%, transparent 72%);
-    box-shadow: 0 0 18px rgba(182, 139, 255, .98), inset 0 0 14px rgba(229, 213, 255, .75);
-    animation: chromemac-enfuse-core 880ms cubic-bezier(.12, .72, .2, 1) both;
+    inset: -6%;
+    border: 2px solid rgba(255, 255, 255, .98);
+    background: conic-gradient(from 0deg,
+        rgba(255, 76, 186, .58), rgba(255, 220, 82, .55),
+        rgba(82, 244, 170, .58), rgba(76, 208, 255, .66),
+        rgba(172, 97, 255, .68), rgba(255, 76, 186, .58));
+    box-shadow: 0 0 20px rgba(255, 255, 255, .8),
+        0 0 32px rgba(82, 220, 255, .82),
+        inset 0 0 19px rgba(255, 255, 255, .8);
+    animation: chromemac-enfuse-core 900ms cubic-bezier(.12, .72, .2, 1) both;
 }
 
-.chromemac-enfuse-impact::before {
-    inset: 8%;
-    border: 2px solid rgba(231, 214, 255, .96);
-    background: radial-gradient(circle, rgba(190, 146, 255, .48), rgba(139, 89, 224, .14) 64%, transparent 78%);
-    box-shadow: 0 0 15px rgba(172, 125, 249, .88);
-    animation: chromemac-enfuse-hit 680ms cubic-bezier(.12, .72, .22, 1) both;
+.chromemac-enfuse-core::after {
+    inset: 6%;
+    border: 1px solid rgba(255, 255, 255, .85);
+    box-shadow: 0 0 13px rgba(255, 86, 195, .85), inset 0 0 12px rgba(94, 224, 255, .68);
+    animation: chromemac-secondary-ring 850ms ease-out both;
 }
 
 @keyframes chromemac-launch {
-    0% { opacity: 0; transform: scale(.35); }
-    35% { opacity: 1; transform: scale(1.08); }
-    100% { opacity: 0; transform: scale(1.34); }
+    0% { opacity: 0; transform: scale(.25) rotate(0deg); filter: hue-rotate(0deg); }
+    34% { opacity: 1; transform: scale(1.08) rotate(75deg); filter: hue-rotate(110deg); }
+    100% { opacity: 0; transform: scale(1.5) rotate(175deg); filter: hue-rotate(280deg); }
 }
 
 @keyframes chromemac-landing {
-    0% { opacity: 0; transform: scale(.35); }
-    38% { opacity: 1; transform: scale(1.05); }
-    100% { opacity: 0; transform: scale(1.42); }
+    0% { opacity: 0; transform: scale(.18) rotate(-25deg); }
+    38% { opacity: 1; transform: scale(1.03) rotate(25deg); filter: hue-rotate(130deg); }
+    100% { opacity: 0; transform: scale(1.52) rotate(115deg); filter: hue-rotate(300deg); }
 }
 
 @keyframes chromemac-impact {
-    0% { opacity: 0; transform: scale(.42) rotate(0deg); }
-    32% { opacity: 1; transform: scale(1.06) rotate(25deg); }
-    100% { opacity: 0; transform: scale(1.34) rotate(50deg); }
+    0% { opacity: 0; transform: scale(.32) rotate(-25deg); filter: hue-rotate(0deg); }
+    36% { opacity: 1; transform: scale(1.08) rotate(30deg); filter: hue-rotate(145deg); }
+    100% { opacity: 0; transform: scale(1.48) rotate(92deg); filter: hue-rotate(300deg); }
+}
+
+@keyframes chromemac-secondary-ring {
+    0% { opacity: 0; transform: scale(.34) rotate(0deg); }
+    38% { opacity: .92; transform: scale(.95) rotate(100deg); }
+    100% { opacity: 0; transform: scale(1.42) rotate(230deg); }
 }
 
 @keyframes chromemac-enfuse-core {
-    0% { opacity: 0; transform: scale(.18); }
-    25% { opacity: 1; transform: scale(.72); }
-    72% { opacity: .9; transform: scale(1.34); }
-    100% { opacity: 0; transform: scale(1.72); }
+    0% { opacity: 0; transform: scale(.12) rotate(0deg); filter: hue-rotate(0deg); }
+    28% { opacity: 1; transform: scale(.72) rotate(85deg); filter: hue-rotate(120deg); }
+    72% { opacity: .94; transform: scale(1.28) rotate(235deg); filter: hue-rotate(250deg); }
+    100% { opacity: 0; transform: scale(1.72) rotate(360deg); filter: hue-rotate(330deg); }
 }
 
-@keyframes chromemac-enfuse-hit {
-    0% { opacity: 0; transform: scale(.28) rotate(-22deg); }
-    35% { opacity: 1; transform: scale(1.08) rotate(0deg); }
-    100% { opacity: 0; transform: scale(1.5) rotate(22deg); }
+.damage-impact.chromemac-damage-impact::before {
+    border: 2px solid rgba(255, 255, 255, .96);
+    background: conic-gradient(from 20deg,
+        rgba(255, 76, 186, .68), rgba(255, 220, 82, .62),
+        rgba(83, 241, 174, .62), rgba(75, 212, 255, .7),
+        rgba(175, 103, 255, .7), rgba(255, 76, 186, .68));
+    box-shadow: 0 0 15px rgba(255, 255, 255, .75), 0 0 19px rgba(75, 220, 255, .72);
+    animation: chromemac-impact 620ms cubic-bezier(.12, .72, .22, 1) both;
 }
 
-/* ChromeMAC's move-triggered strike is a red, attack-only preview around
-   every legal landing tile. These squares are indicators, not destinations. */
-.board-square.chromemac-strike-preview::after {
-    inset: 13%;
+.damage-impact-number.chromemac-damage-number {
+    color: #fff;
+    border-color: rgba(255, 255, 255, .88);
+    background: linear-gradient(125deg, rgba(108, 36, 133, .95), rgba(21, 111, 140, .95));
+    text-shadow: 0 0 8px rgba(86, 231, 255, .95), 0 0 13px rgba(255, 83, 194, .88);
+    box-shadow: 0 0 10px rgba(107, 226, 255, .65);
+}
+
+.chromemac-capture-ghost {
+    z-index: 10090;
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-drag: none;
+    filter: brightness(1.7) saturate(1.8) hue-rotate(20deg)
+        drop-shadow(0 0 10px rgba(255, 82, 196, .95));
+    animation: chromemac-capture 560ms cubic-bezier(.16, .78, .2, 1) both;
+}
+
+@keyframes chromemac-capture {
+    0% { opacity: 1; transform: scale(1) rotate(0deg); filter: brightness(1.7) saturate(1.8) hue-rotate(0deg) drop-shadow(0 0 12px rgba(255, 82, 196, .98)); }
+    42% { opacity: .92; transform: scale(1.14) rotate(9deg); filter: brightness(2) saturate(2) hue-rotate(145deg) drop-shadow(0 0 18px rgba(74, 223, 255, .98)); }
+    100% { opacity: 0; transform: scale(.18) rotate(68deg); filter: brightness(1.6) saturate(2) hue-rotate(300deg) blur(5px) drop-shadow(0 0 15px rgba(255, 220, 83, .9)); }
+}
+
+/* Preview the attack-only squares around the one hovered landing point. */
+.board-square.chromemac-hover-strike::after {
+    content: "";
+    position: absolute;
+    z-index: 3;
+    inset: 17%;
     width: auto;
     height: auto;
-    border: 1.8px solid rgba(245, 63, 84, .72);
+    border: 1.5px solid rgba(235, 65, 91, .38);
     border-radius: 50%;
-    background: radial-gradient(circle,
-        rgba(245, 63, 84, .14) 0 28%,
-        rgba(245, 63, 84, .07) 30% 100%);
-    box-shadow: inset 0 0 8px rgba(245, 63, 84, .13),
-        0 0 8px rgba(245, 63, 84, .25);
+    background: rgba(235, 65, 91, .055);
+    box-shadow: 0 0 4px rgba(235, 65, 91, .08);
     opacity: 1;
     transform: scale(1);
+    pointer-events: none;
 }
 
-.board-square.chromemac-strike-preview.chromemac-strike-enemy::after {
-    inset: 9%;
-    border-width: 2.2px;
-    background: radial-gradient(circle,
-        rgba(245, 63, 84, .32) 0 35%,
-        rgba(245, 63, 84, .13) 37% 100%);
-    box-shadow: inset 0 0 10px rgba(245, 63, 84, .2),
-        0 0 11px rgba(245, 63, 84, .34);
+.board-square.chromemac-hover-strike.chromemac-hover-strike-enemy::after {
+    inset: 11%;
+    border: 2px solid rgba(235, 65, 91, .76);
+    background: rgba(235, 65, 91, .15);
+    box-shadow: 0 0 7px rgba(235, 65, 91, .18);
+}
+
+.board-square.move-target.chromemac-hover-strike::after,
+.board-square.move-target.chromemac-hover-strike.chromemac-hover-strike-enemy::after {
+    inset: 10%;
+    border: 1.5px solid rgba(255, 255, 255, .48);
+    background: linear-gradient(135deg, rgba(235, 65, 91, .62) 0 50%, rgba(157, 95, 226, .62) 50% 100%);
+    box-shadow: 0 0 8px rgba(190, 90, 185, .24);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .chromemac-move-beam::before,
+    .chromemac-strike-beam::before,
+    .chromemac-enfuse-beam::before { animation-duration: 1ms; }
 }
