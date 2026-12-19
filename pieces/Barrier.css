@@ -16,3 +16,72 @@
     border-color: rgba(196, 166, 245, .9);
     box-shadow: 0 0 14px rgba(145, 103, 205, .2);
 }
+
+/* A compact defensive spark when a projectile is stopped by Barrier. */
+.barrier-block-impact {
+    position: absolute;
+    z-index: 8;
+    inset: 0;
+    display: block;
+    pointer-events: none;
+    animation: barrier-block-fade 560ms ease-out both;
+}
+.barrier-block-impact::before {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 43%;
+    aspect-ratio: 1;
+    border: 1.5px solid rgba(225, 211, 255, .96);
+    border-radius: 38%;
+    background: radial-gradient(circle, rgba(206, 184, 255, .2), rgba(153, 116, 210, .08) 70%, transparent 72%);
+    box-shadow: 0 0 7px rgba(191, 160, 255, .7), inset 0 0 5px rgba(219, 202, 255, .42);
+    transform: translate(-50%, -50%) rotate(45deg) scale(.55);
+    animation: barrier-block-ring 500ms cubic-bezier(.16, .78, .25, 1) both;
+}
+.barrier-block-impact::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 13%;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: #F0E8FF;
+    box-shadow: 0 0 7px 2px rgba(210, 190, 255, .82);
+    transform: translate(-50%, -50%) scale(.35);
+    animation: barrier-block-core 360ms ease-out both;
+}
+.barrier-block-spark {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: 2px;
+    height: 6px;
+    border-radius: 2px;
+    background: rgba(232, 219, 255, .98);
+    box-shadow: 0 0 4px rgba(189, 154, 255, .86);
+    transform: translate(-50%, -50%) rotate(var(--barrier-spark-angle)) translateY(-8px) scaleY(.2);
+    transform-origin: center;
+    animation: barrier-block-spark 420ms ease-out both;
+}
+@keyframes barrier-block-ring {
+    0% { opacity: 0; transform: translate(-50%, -50%) rotate(45deg) scale(.45); }
+    34% { opacity: 1; transform: translate(-50%, -50%) rotate(45deg) scale(1.02); }
+    100% { opacity: 0; transform: translate(-50%, -50%) rotate(45deg) scale(1.28); }
+}
+@keyframes barrier-block-core {
+    0% { opacity: 0; transform: translate(-50%, -50%) scale(.25); }
+    25% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    100% { opacity: 0; transform: translate(-50%, -50%) scale(.55); }
+}
+@keyframes barrier-block-spark {
+    0% { opacity: 0; transform: translate(-50%, -50%) rotate(var(--barrier-spark-angle)) translateY(-5px) scaleY(.2); }
+    32% { opacity: 1; }
+    100% { opacity: 0; transform: translate(-50%, -50%) rotate(var(--barrier-spark-angle)) translateY(-15px) scaleY(.65); }
+}
+@keyframes barrier-block-fade {
+    0%, 62% { opacity: 1; }
+    100% { opacity: 0; }
+}
