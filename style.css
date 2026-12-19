@@ -750,3 +750,30 @@ button:focus-visible { outline: 2px solid var(--purple-light); outline-offset: 2
     width: 90% !important;
     height: 90% !important;
 }
+
+
+/* Project. Q exposes both tactical actions simultaneously. */
+.project-q-ability-buttons {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    gap: 7px;
+}
+.project-q-ability-buttons[hidden] { display: none; }
+.project-q-ability-buttons .info-ability-button {
+    min-height: 42px;
+    padding: 7px 8px;
+    font-size: 9px;
+    letter-spacing: .45px;
+}
+#tactical-popup-secondary-button[hidden] { display: none; }
+@media (max-width: 650px) {
+    .project-q-ability-buttons { gap: 5px; }
+    .project-q-ability-buttons .info-ability-button {
+        min-height: 34px;
+        padding: 3px 2px;
+        font-size: 6.5px;
+        letter-spacing: 0;
+        line-height: 1.1;
+    }
+}
