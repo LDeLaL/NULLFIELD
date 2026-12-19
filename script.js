@@ -295,13 +295,13 @@
         return edgeSquares;
     }
 
-    // ENFUSE affects every other unit inside a circular three-square radius.
-    // Friendly units are intentionally included; ChromeMAC itself is excluded.
+    // ENFUSE affects enemy units only inside a circular three-square radius.
+    // Friendly units and ChromeMAC itself are never valid targets.
     function getChromeMACEnfuseTargets(unit) {
         if (!unit || unit.pieceId !== "chromemac") return [];
         const radiusSquared = 3 * 3;
         return gameState.units.filter(candidate => {
-            if (candidate.id === unit.id) return false;
+            if (candidate.team !== enemyOf(unit.team)) return false;
             const rowDistance = candidate.row - unit.row;
             const colDistance = candidate.col - unit.col;
             return rowDistance * rowDistance + colDistance * colDistance <= radiusSquared;
@@ -325,11 +325,11 @@
                     ? gameState.cheatEnabled ? "ACTIVATE ENFUSE · FREE" : "ACTIVATE ENFUSE · 7 COINS"
                     : "ENFUSE · YOUR TURN ONLY";
         const status = !hasTargets
-            ? "There are no other units within ChromeMAC's three-square radius."
+            ? "There are no enemy units within ChromeMAC's three-square radius."
             : !hasCoins
                 ? "You need 7 coins to activate ENFUSE."
                 : canActivate
-                    ? `${gameState.cheatEnabled ? "CHEAT MODE: no coins will be spent. " : "Costs 7 coins. "}Deals 5 damage to every unit within a three-square radius, including allies. Does not consume a move action.`
+                    ? `${gameState.cheatEnabled ? "CHEAT MODE: no coins will be spent. " : "Costs 7 coins. "}Deals 5 damage to enemy units only within a three-square radius. Allied units are unaffected. Does not consume a move action.`
                     : `Available during ${entity.team}'s turn when a move action is available.`;
         return { text, disabled: !canActivate || !hasTargets || !hasCoins, armed: false, status };
     }
@@ -1481,7 +1481,7 @@
 
         const targets = getChromeMACEnfuseTargets(unit);
         if (targets.length === 0) {
-            setBoardHint("ENFUSE cannot be activated because there are no other units within its three-square radius.");
+            setBoardHint("ENFUSE cannot be activated because there are no enemy units within its three-square radius.");
             showUnitInfo(unit);
             updateTacticalPopupContent(unit);
             return false;
@@ -1556,7 +1556,7 @@
 
         showUnitInfo(unit);
         updateTacticalPopupContent(unit);
-        const message = `ENFUSE dealt 5 damage to ${affected.length} unit${affected.length === 1 ? "" : "s"} within a three-square radius. ${captured.length} unit${captured.length === 1 ? " was" : "s were"} removed${enemyCaptureReward ? `; +${enemyCaptureReward} coin${enemyCaptureReward === 1 ? "" : "s"} for enemy capture${enemyCaptureReward === 1 ? "" : "s"}` : ""}.`;
+        const message = `ENFUSE dealt 5 damage to ${affected.length} enemy unit${affected.length === 1 ? "" : "s"} within a three-square radius. ${captured.length} unit${captured.length === 1 ? " was" : "s were"} removed${enemyCaptureReward ? `; +${enemyCaptureReward} coin${enemyCaptureReward === 1 ? "" : "s"} for enemy capture${enemyCaptureReward === 1 ? "" : "s"}` : ""}.`;
         setBoardHint(`${unit.team} ChromeMAC activated ENFUSE. ${message}`);
         return true;
     }
@@ -1611,7 +1611,7 @@
             elements.tacticalPopupDescription.textContent = "Spend 5 coins and choose one diagonal direction. HYPER SHOT travels to the board edge and deals 6 damage to every enemy unit along that ray, passing through units. It does not consume a turn action.";
         } else if (getNormalizedPieceId(unit) === "chromemac") {
             elements.tacticalPopupTitle.textContent = `${unit.team} CHROMEMAC · ENFUSE`;
-            elements.tacticalPopupDescription.textContent = "Spend 7 coins to deal 5 damage to every other unit within a three-square radius. ENFUSE hits both teams and does not consume a move action.";
+            elements.tacticalPopupDescription.textContent = "Spend 7 coins to deal 5 damage to enemy units only within a three-square radius. Allied units are unaffected. ENFUSE does not consume a move action.";
         } else {
             elements.tacticalPopupTitle.textContent = `${unit.team} RAES · HARDCORE`;
             elements.tacticalPopupDescription.textContent = "Arms the next successful move or capture. On landing, deals 1 damage to every enemy unit in the surrounding 8 squares.";
