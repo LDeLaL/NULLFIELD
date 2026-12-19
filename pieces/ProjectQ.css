@@ -26,7 +26,7 @@
 
 /* ----------------------------------------------------------
    TARGET COLORS
-   Move = violet, attack = red, QU = gold, XU = cyan.
+   Move = violet, attack = red, QU = violet, XU = violet.
    ---------------------------------------------------------- */
 .board-square.projectq-move-target {
     box-shadow: inset 0 0 0 2px rgba(181,133,255,.88),
@@ -78,21 +78,21 @@
     transform: scale(1);
 }
 
-/* QU: occupied pieces within the 5-tile radius get a gold crosshair. */
+/* QU: valid targets within the 5-tile radius pulse with a violet crosshair. */
 .board-square.projectq-qu-target {
-    box-shadow: inset 0 0 0 2px rgba(255,194,79,.96),
-                inset 0 0 18px rgba(255,176,48,.2),
-                0 0 12px rgba(255,177,57,.24);
+    box-shadow: inset 0 0 0 2px rgba(190,139,255,.98),
+                inset 0 0 18px rgba(155,93,255,.25),
+                0 0 14px rgba(169,103,255,.38);
 }
 .board-square.projectq-qu-target::before {
     content: "";
     position: absolute;
     z-index: 5;
     inset: 18%;
-    border: 1.5px solid rgba(255,226,157,.92);
+    border: 1.5px solid rgba(231,216,255,.96);
     border-radius: 50%;
     pointer-events: none;
-    box-shadow: 0 0 8px rgba(255,188,76,.68);
+    box-shadow: 0 0 9px rgba(174,117,255,.82);
 }
 .board-square.projectq-qu-target::after {
     content: "";
@@ -101,31 +101,31 @@
     inset: 7%;
     width: auto;
     height: auto;
-    border: 2px solid rgba(255,185,65,.98);
+    border: 2px solid rgba(185,128,255,.99);
     border-radius: 5px;
-    background: rgba(255,176,49,.16);
+    background: rgba(149,85,255,.22);
     clip-path: polygon(50% 0, 61% 9%, 91% 9%, 91% 39%, 100% 50%, 91% 61%, 91% 91%, 61% 91%, 50% 100%, 39% 91%, 9% 91%, 9% 61%, 0 50%, 9% 39%, 9% 9%, 39% 9%);
-    box-shadow: 0 0 15px rgba(255,177,57,.72);
+    box-shadow: 0 0 17px rgba(178,111,255,.86);
     opacity: 1;
     transform: scale(1);
     animation: projectq-qu-marker 850ms ease-in-out infinite alternate;
 }
 
-/* XU: the four empty corner destinations are cyan diamonds. */
+/* XU: every empty square on the outer board edge pulses violet. */
 .board-square.projectq-xu-target {
-    box-shadow: inset 0 0 0 2px rgba(72,222,255,.96),
-                inset 0 0 18px rgba(45,202,255,.2),
-                0 0 13px rgba(45,202,255,.26);
+    box-shadow: inset 0 0 0 2px rgba(190,139,255,.98),
+                inset 0 0 18px rgba(155,93,255,.25),
+                0 0 14px rgba(169,103,255,.38);
 }
 .board-square.projectq-xu-target::before {
     content: "";
     position: absolute;
     z-index: 5;
     inset: 23%;
-    border: 1.5px solid rgba(198,249,255,.94);
+    border: 1.5px solid rgba(231,216,255,.96);
     transform: rotate(45deg);
     pointer-events: none;
-    box-shadow: 0 0 9px rgba(69,218,255,.75);
+    box-shadow: 0 0 9px rgba(174,117,255,.82);
 }
 .board-square.projectq-xu-target::after {
     content: "";
@@ -134,11 +134,11 @@
     inset: 8%;
     width: auto;
     height: auto;
-    border: 2px solid rgba(78,226,255,.98);
+    border: 2px solid rgba(185,128,255,.99);
     border-radius: 3px;
     clip-path: polygon(50% 0, 100% 50%, 50% 100%, 0 50%);
-    background: rgba(56,205,255,.17);
-    box-shadow: 0 0 17px rgba(45,207,255,.76);
+    background: rgba(149,85,255,.22);
+    box-shadow: 0 0 17px rgba(178,111,255,.86);
     opacity: 1;
     transform: scale(1);
     animation: projectq-xu-marker 920ms ease-in-out infinite alternate;
@@ -220,20 +220,20 @@
     animation-delay: 45ms;
 }
 
-/* QU: a short warm pulse, then the target contracts into a bright point. */
+/* QU: violet energy charges, then contracts the selected target to a point. */
 .projectq-qu-charge {
     inset: 8%;
-    border: 2px solid rgba(255,211,127,.96);
+    border: 2px solid rgba(225,203,255,.98);
     border-radius: 50%;
-    box-shadow: inset 0 0 15px rgba(255,190,82,.58), 0 0 18px rgba(255,174,61,.86);
+    box-shadow: inset 0 0 15px rgba(177,119,255,.72), 0 0 20px rgba(157,91,255,.94);
     animation: projectq-charge 570ms ease-out both;
 }
 .projectq-qu-erase {
     inset: 2%;
-    border: 2px solid rgba(255,244,213,.98);
+    border: 2px solid rgba(241,229,255,.99);
     border-radius: 50%;
-    background: radial-gradient(circle, rgba(255,245,215,.34), rgba(255,184,65,.24) 46%, transparent 73%);
-    box-shadow: 0 0 18px rgba(255,183,70,.8);
+    background: radial-gradient(circle, rgba(243,232,255,.4), rgba(164,99,255,.32) 46%, transparent 73%);
+    box-shadow: 0 0 21px rgba(166,103,255,.94);
     animation: projectq-erase 620ms cubic-bezier(.14,.8,.2,1) both;
 }
 .projectq-qu-ghost {
@@ -252,18 +252,18 @@
     width: 6px;
     height: 6px;
     border: 1px solid rgba(255,255,255,.98);
-    background: rgba(255,211,130,.96);
-    box-shadow: 0 0 9px 3px rgba(255,181,68,.92);
+    background: rgba(221,198,255,.99);
+    box-shadow: 0 0 10px 4px rgba(171,112,255,.98);
     transform: translate(-50%,-50%) rotate(45deg);
     animation: projectq-spark-out 520ms ease-out both;
 }
 
-/* XU: two portals; no long full-board laser. */
+/* XU: paired violet portals; no long full-board laser. */
 .projectq-xu-gate {
     inset: 4%;
-    border: 2px solid rgba(119,235,255,.98);
+    border: 2px solid rgba(190,139,255,.99);
     border-radius: 50%;
-    box-shadow: inset 0 0 13px rgba(63,211,255,.65), 0 0 17px rgba(57,211,255,.9);
+    box-shadow: inset 0 0 14px rgba(155,93,255,.78), 0 0 19px rgba(157,91,255,.98);
     animation: projectq-portal 650ms cubic-bezier(.12,.8,.2,1) both;
 }
 .projectq-xu-gate::before,
@@ -271,13 +271,13 @@
     content: "";
     position: absolute;
     inset: 14%;
-    border: 1.5px solid rgba(222,252,255,.96);
+    border: 1.5px solid rgba(239,226,255,.99);
     transform: rotate(45deg) scale(.25);
     animation: projectq-portal-core 600ms ease-out both;
 }
 .projectq-xu-gate::after { inset: 29%; transform: rotate(0deg) scale(.25); animation-delay: 50ms; }
-.projectq-xu-gate-origin { border-color: rgba(74,218,255,.98); }
-.projectq-xu-gate-destination { border-color: rgba(210,250,255,.98); }
+.projectq-xu-gate-origin { border-color: rgba(177,118,255,.99); }
+.projectq-xu-gate-destination { border-color: rgba(231,214,255,.99); }
 
 /* A very short straight ribbon, positioned from square center to center. */
 .projectq-move-ribbon,
@@ -314,8 +314,8 @@
 }
 .projectq-qu-beam::before {
     height: 4px;
-    background: linear-gradient(90deg, transparent, rgba(255,188,73,.86), #fff1cc);
-    box-shadow: 0 0 10px 3px rgba(255,184,66,.92), 0 0 22px 5px rgba(236,145,37,.5);
+    background: linear-gradient(90deg, transparent, rgba(179,124,255,.92), #f1e6ff);
+    box-shadow: 0 0 11px 3px rgba(173,112,255,.98), 0 0 23px 5px rgba(130,68,232,.62);
 }
 .projectq-move-ribbon::after,
 .projectq-attack-beam::after,
@@ -336,8 +336,8 @@
     box-shadow: 0 0 10px 3px rgba(255,102,134,.88);
 }
 .projectq-qu-beam::after {
-    background: radial-gradient(circle, #fff 0 12%, rgba(255,227,166,.94) 45%, transparent 78%);
-    box-shadow: 0 0 10px 3px rgba(255,187,75,.88);
+    background: radial-gradient(circle, #fff 0 12%, rgba(225,207,255,.98) 45%, transparent 78%);
+    box-shadow: 0 0 11px 4px rgba(174,116,255,.98);
 }
 .projectq-move-afterimage {
     position: absolute;
@@ -376,7 +376,7 @@
 @keyframes projectq-erase { 0% { opacity: 0; transform: scale(.24); } 27% { opacity: 1; transform: scale(1.08); } 100% { opacity: 0; transform: scale(.22) rotate(65deg); } }
 @keyframes projectq-ghost-erase {
     0% { opacity: 1; transform: scale(1); filter: brightness(1); }
-    30% { opacity: 1; transform: scale(1.13); filter: brightness(2) drop-shadow(0 0 14px rgba(255,203,121,.98)); }
+    30% { opacity: 1; transform: scale(1.13); filter: brightness(2) drop-shadow(0 0 14px rgba(190,139,255,.99)); }
     100% { opacity: 0; transform: scale(.08) rotate(80deg); filter: brightness(2.3) blur(4px); }
 }
 @keyframes projectq-spark-out {
