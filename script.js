@@ -27,6 +27,8 @@
         pendingSummon: null,
         pendingLagaxyTeleportUnitId: null,
         pendingFiplerShotUnitId: null,
+        pendingProjectQQuUnitId: null,
+        pendingProjectQXuUnitId: null,
         selectedUnitId: null,
         zoom: 1,
         panX: 0,
@@ -63,11 +65,15 @@
         infoCost: document.getElementById("info-cost"),
         infoDescription: document.getElementById("info-description"),
         infoAbilityButton: document.getElementById("info-ability-button"),
+        projectQAbilityButtons: document.getElementById("project-q-ability-buttons"),
+        infoProjectQQuButton: document.getElementById("info-projectq-qu-button"),
+        infoProjectQXuButton: document.getElementById("info-projectq-xu-button"),
         tacticalPopup: document.getElementById("tactical-popup"),
         tacticalPopupTitle: document.getElementById("tactical-popup-title"),
         tacticalPopupDescription: document.getElementById("tactical-popup-description"),
         tacticalPopupStatus: document.getElementById("tactical-popup-status"),
         tacticalPopupButton: document.getElementById("tactical-popup-button"),
+        tacticalPopupSecondaryButton: document.getElementById("tactical-popup-secondary-button"),
         tacticalPopupClose: document.getElementById("tactical-popup-close")
     };
 
@@ -160,6 +166,12 @@
         elements.infoAbilityButton.disabled = true;
         elements.infoAbilityButton.classList.remove("is-armed");
         elements.infoAbilityButton.dataset.unitId = "";
+        elements.projectQAbilityButtons.hidden = true;
+        for (const button of [elements.infoProjectQQuButton, elements.infoProjectQXuButton]) {
+            button.disabled = true;
+            button.classList.remove("is-armed");
+            button.dataset.unitId = "";
+        }
     }
 
     function getHardcoreButtonState(entity) {
@@ -248,6 +260,36 @@
         if (typeof piece?.getAttackTargets !== "function") return [];
         return piece.getAttackTargets(unit.row, unit.col, getUnitAt, unit)
             .filter(pos => inBounds(pos.row, pos.col) && !getUnitAt(pos.row, pos.col));
+    }
+
+    // QU uses a circular five-square radius measured between tile centers.
+    // It can remove either team's units, but never targets Project. Q itself.
+    function getProjectQQuTargets(unit) {
+        if (!unit || unit.pieceId !== "projectq") return [];
+        const radiusSquared = 5 * 5;
+        return gameState.units
+            .filter(candidate => candidate.id !== unit.id)
+            .filter(candidate => {
+                const rowDistance = candidate.row - unit.row;
+                const colDistance = candidate.col - unit.col;
+                return rowDistance * rowDistance + colDistance * colDistance <= radiusSquared;
+            })
+            .map(candidate => ({ row: candidate.row, col: candidate.col }));
+    }
+
+    // XU can only land on one of the four exact corner squares, and only if empty.
+    function getProjectQXuTargets(unit) {
+        if (!unit || unit.pieceId !== "projectq") return [];
+        const corners = [
+            { row: 0, col: 0 },
+            { row: 0, col: BOARD_SIZE - 1 },
+            { row: BOARD_SIZE - 1, col: 0 },
+            { row: BOARD_SIZE - 1, col: BOARD_SIZE - 1 }
+        ];
+        return corners.filter(pos =>
+            (pos.row !== unit.row || pos.col !== unit.col) &&
+            !getUnitAt(pos.row, pos.col)
+        );
     }
 
     function getFiplerShotRay(unit, dr, dc) {
@@ -340,8 +382,50 @@
         return { text, disabled: !canActivate || !hasCoins, armed: false, status };
     }
 
+    function getProjectQButtonState(entity, ability) {
+        const isQu = ability === "qu";
+        const pendingId = isQu ? gameState.pendingProjectQQuUnitId : gameState.pendingProjectQXuUnitId;
+        const cost = isQu ? 10 : 3;
+        const targets = isQu ? getProjectQQuTargets(entity) : getProjectQXuTargets(entity);
+        const abilityName = isQu ? "QU" : "XU";
+
+        if (entity?.isPreview) {
+            return { text: `${abilityName} · ${cost} COINS`, disabled: true, armed: false };
+        }
+        if (pendingId === entity.id) {
+            return {
+                text: `CANCEL ${abilityName}`,
+                disabled: false,
+                armed: true
+            };
+        }
+        const canActivate = gameState.phase === "PLAY" &&
+            entity.team === gameState.currentTurn &&
+            canUseAction("move", entity.team);
+        const hasCoins = gameState.cheatEnabled || gameState.coins[entity.team] >= cost;
+        const hasTargets = targets.length > 0;
+        const text = !hasTargets
+            ? (isQu ? "NO UNITS IN RANGE" : "NO CORNER AVAILABLE")
+            : !hasCoins
+                ? `NEED ${cost} COINS`
+                : canActivate
+                    ? gameState.cheatEnabled ? `SELECT ${abilityName} · FREE` : `SELECT ${abilityName} · ${cost} COINS`
+                    : "YOUR TURN ONLY";
+        return { text, disabled: !canActivate || !hasCoins || !hasTargets, armed: false };
+    }
+
+    function applyProjectQButtonState(button, entity, ability) {
+        if (!button || !entity) return;
+        const state = getProjectQButtonState(entity, ability);
+        button.dataset.unitId = entity.isPreview ? "" : String(entity.id);
+        button.textContent = state.text;
+        button.disabled = state.disabled;
+        button.classList.toggle("is-armed", state.armed);
+    }
+
     function hasTacticalAbility(entity) {
-        return entity?.pieceId === "raes" ||
+        return entity?.pieceId === "projectq" ||
+            entity?.pieceId === "raes" ||
             entity?.pieceId === "kilikal" ||
             entity?.pieceId === "lumin" ||
             entity?.pieceId === "lagaxy" ||
@@ -367,10 +451,17 @@
 
     function updateInfoAbilityButton(entity) {
         const hasAbility = hasTacticalAbility(entity);
+        const isProjectQ = entity?.pieceId === "projectq";
         const actions = elements.infoAbilityButton.closest(".unit-info-actions");
-        elements.infoAbilityButton.hidden = !hasAbility;
+        elements.infoAbilityButton.hidden = !hasAbility || isProjectQ;
+        elements.projectQAbilityButtons.hidden = !isProjectQ;
         actions.hidden = !hasAbility;
-        if (hasAbility) applyTacticalAbilityButtonState(elements.infoAbilityButton, entity);
+        if (hasAbility && isProjectQ) {
+            applyProjectQButtonState(elements.infoProjectQQuButton, entity, "qu");
+            applyProjectQButtonState(elements.infoProjectQXuButton, entity, "xu");
+        } else if (hasAbility) {
+            applyTacticalAbilityButtonState(elements.infoAbilityButton, entity);
+        }
 
         if (tacticalPopupUnitId === entity?.id && hasAbility) {
             updateTacticalPopupContent(entity);
@@ -1054,6 +1145,201 @@
         return true;
     }
 
+    function activateProjectQQu(unitId) {
+        const unit = gameState.units.find(candidate => candidate.id === unitId);
+        if (!unit || unit.pieceId !== "projectq") return false;
+
+        if (gameState.pendingProjectQQuUnitId === unit.id) {
+            gameState.pendingProjectQQuUnitId = null;
+            updateBoardHighlights();
+            showUnitInfo(unit);
+            updateTacticalPopupContent(unit);
+            setBoardHint("PROJECT. Q QU canceled. No coins or move action were spent.");
+            return true;
+        }
+        if (gameState.phase !== "PLAY" || unit.team !== gameState.currentTurn || !canUseAction("move", unit.team)) {
+            setBoardHint("QU can only be selected by your Project. Q during your turn when an action is available.");
+            return false;
+        }
+        if (!gameState.cheatEnabled && gameState.coins[unit.team] < 10) {
+            setBoardHint("QU requires 10 coins.");
+            return false;
+        }
+        if (getProjectQQuTargets(unit).length === 0) {
+            setBoardHint("QU has no units within its five-square radius.");
+            return false;
+        }
+
+        gameState.pendingSummon = null;
+        gameState.pendingLagaxyTeleportUnitId = null;
+        gameState.pendingFiplerShotUnitId = null;
+        gameState.pendingProjectQXuUnitId = null;
+        gameState.pendingProjectQQuUnitId = unit.id;
+        gameState.selectedUnitId = unit.id;
+        hideTacticalPopup();
+        renderSummonLists();
+        renderUnits();
+        showUnitInfo(unit);
+        setBoardHint("PROJECT. Q · QU: choose any highlighted unit within five tiles. QU removes that unit and costs 10 coins; it does not use a move action.");
+        return true;
+    }
+
+    function performProjectQQu(unit, row, col) {
+        if (!unit || unit.pieceId !== "projectq" || gameState.pendingProjectQQuUnitId !== unit.id) return false;
+        if (unit.team !== gameState.currentTurn || !canUseAction("move", unit.team)) return false;
+        if (!containsPosition(getProjectQQuTargets(unit), row, col)) {
+            setBoardHint("QU can only remove a unit within five tiles of Project. Q.");
+            return false;
+        }
+        const target = getUnitAt(row, col);
+        if (!target || target.id === unit.id) return false;
+        if (!gameState.cheatEnabled && gameState.coins[unit.team] < 10) {
+            gameState.pendingProjectQQuUnitId = null;
+            updateBoardHighlights();
+            showUnitInfo(unit);
+            setBoardHint("QU requires 10 coins.");
+            return false;
+        }
+        if (!spendCoins(unit.team, 10)) return false;
+
+        const sourceSquare = elements.board.querySelector(
+            `.board-square[data-row="${unit.row}"][data-col="${unit.col}"]`
+        );
+        const targetSquare = elements.board.querySelector(
+            `.board-square[data-row="${row}"][data-col="${col}"]`
+        );
+        const targetSnapshot = { ...target };
+        animateProjectQQu(sourceSquare, targetSquare);
+        gameState.units = gameState.units.filter(candidate => candidate.id !== target.id);
+        gameState.pendingProjectQQuUnitId = null;
+        gameState.selectedUnitId = unit.id;
+        renderUnits();
+
+        window.dispatchEvent(new CustomEvent("nullfield:abilityactivated", {
+            detail: {
+                unit: { ...unit },
+                ability: "QU",
+                coinCost: 10,
+                target: targetSnapshot,
+                removed: targetSnapshot,
+                enemyCaptureReward: 0
+            }
+        }));
+
+        if (checkGameOver()) return true;
+        showUnitInfo(unit);
+        updateTacticalPopupContent(unit);
+        setBoardHint(`${unit.team} Project. Q used QU and erased ${targetSnapshot.team} ${targetSnapshot.name} at ${targetSnapshot.coordinate}. 10 coins spent; no move action consumed.`);
+        return true;
+    }
+
+    function activateProjectQXu(unitId) {
+        const unit = gameState.units.find(candidate => candidate.id === unitId);
+        if (!unit || unit.pieceId !== "projectq") return false;
+
+        if (gameState.pendingProjectQXuUnitId === unit.id) {
+            gameState.pendingProjectQXuUnitId = null;
+            updateBoardHighlights();
+            showUnitInfo(unit);
+            updateTacticalPopupContent(unit);
+            setBoardHint("PROJECT. Q XU canceled. No coins or move action were spent.");
+            return true;
+        }
+        if (gameState.phase !== "PLAY" || unit.team !== gameState.currentTurn || !canUseAction("move", unit.team)) {
+            setBoardHint("XU can only be selected by your Project. Q during your turn when a move action is available.");
+            return false;
+        }
+        if (!gameState.cheatEnabled && gameState.coins[unit.team] < 3) {
+            setBoardHint("XU requires 3 coins.");
+            return false;
+        }
+        if (getProjectQXuTargets(unit).length === 0) {
+            setBoardHint("XU has no empty corner square available.");
+            return false;
+        }
+
+        gameState.pendingSummon = null;
+        gameState.pendingLagaxyTeleportUnitId = null;
+        gameState.pendingFiplerShotUnitId = null;
+        gameState.pendingProjectQQuUnitId = null;
+        gameState.pendingProjectQXuUnitId = unit.id;
+        gameState.selectedUnitId = unit.id;
+        hideTacticalPopup();
+        renderSummonLists();
+        renderUnits();
+        showUnitInfo(unit);
+        setBoardHint("PROJECT. Q · XU: choose one of the highlighted empty corner squares. Teleporting costs 3 coins and uses one move action.");
+        return true;
+    }
+
+    function performProjectQXu(unit, row, col) {
+        if (!unit || unit.pieceId !== "projectq" || gameState.pendingProjectQXuUnitId !== unit.id) return false;
+        if (unit.team !== gameState.currentTurn || !canUseAction("move", unit.team)) return false;
+        if (!containsPosition(getProjectQXuTargets(unit), row, col)) {
+            setBoardHint("XU can only land on one of the four empty corner squares.");
+            return false;
+        }
+        if (!gameState.cheatEnabled && gameState.coins[unit.team] < 3) {
+            gameState.pendingProjectQXuUnitId = null;
+            updateBoardHighlights();
+            showUnitInfo(unit);
+            setBoardHint("XU requires 3 coins.");
+            return false;
+        }
+
+        const fromRow = unit.row;
+        const fromCol = unit.col;
+        const fromCoordinate = unit.coordinate;
+        const fromSquare = elements.board.querySelector(
+            `.board-square[data-row="${fromRow}"][data-col="${fromCol}"]`
+        );
+        const fromRect = fromSquare?.getBoundingClientRect();
+        const destinationSquare = elements.board.querySelector(
+            `.board-square[data-row="${row}"][data-col="${col}"]`
+        );
+        if (!useAction("move", unit.team)) return false;
+        if (!spendCoins(unit.team, 3)) {
+            gameState.actions.moveCount = Math.max(0, gameState.actions.moveCount - 1);
+            gameState.actions.totalCount = Math.max(0, gameState.actions.totalCount - 1);
+            updateTurnUI();
+            return false;
+        }
+
+        animateProjectQXu(fromSquare, destinationSquare);
+        unit.row = row;
+        unit.col = col;
+        unit.coordinate = getCoordinate(row, col);
+        gameState.pendingProjectQXuUnitId = null;
+        gameState.selectedUnitId = unit.id;
+        renderUnits({
+            type: "projectq-xu",
+            unitId: unit.id,
+            fromRow,
+            fromCol,
+            fromRect,
+            duration: 620
+        });
+        const arrivalSquare = elements.board.querySelector(
+            `.board-square[data-row="${row}"][data-col="${col}"]`
+        );
+        addTimedSquareEffect(arrivalSquare, "projectq-xu-gate", 720);
+        showUnitInfo(unit);
+        updateTacticalPopupContent(unit);
+        setBoardHint(`${unit.team} Project. Q used XU to fold from ${fromCoordinate} to ${unit.coordinate}. 3 coins spent; one move action used.`);
+        window.dispatchEvent(new CustomEvent("nullfield:abilityactivated", {
+            detail: {
+                unit: { ...unit },
+                ability: "XU",
+                coinCost: 3,
+                from: fromCoordinate,
+                to: unit.coordinate,
+                landing: { row, col, coordinate: unit.coordinate }
+            }
+        }));
+        if (!checkGameOver()) finishTurnIfReady();
+        return true;
+    }
+
     function activateTacticalAbility(unitId) {
         const unit = gameState.units.find(candidate => candidate.id === unitId);
         if (!unit) return false;
@@ -1062,12 +1348,32 @@
         if (unit.pieceId === "lumin") return activateSolvern(unitId);
         if (unit.pieceId === "lagaxy") return activateLagaxyTeleport(unitId);
         if (unit.pieceId === "fipler") return activateFiplerHyperShot(unitId);
+        if (unit.pieceId === "projectq") return activateProjectQQu(unitId);
         return false;
     }
 
     function updateTacticalPopupContent(unit) {
         if (!hasTacticalAbility(unit)) return;
 
+        if (unit.pieceId === "projectq") {
+            const quState = getProjectQButtonState(unit, "qu");
+            const xuState = getProjectQButtonState(unit, "xu");
+            elements.tacticalPopupTitle.textContent = `${unit.team} PROJECT. Q · QU / XU`;
+            elements.tacticalPopupDescription.textContent = "QU costs 10 coins: choose and erase one unit within a five-square radius (either team). XU costs 3 coins: teleport to an empty corner square and use one move action.";
+            elements.tacticalPopupStatus.textContent = `QU: ${quState.disabled ? quState.text : "READY"}  ·  XU: ${xuState.disabled ? xuState.text : "READY"}`;
+            elements.tacticalPopupButton.dataset.unitId = String(unit.id);
+            elements.tacticalPopupButton.textContent = quState.text;
+            elements.tacticalPopupButton.disabled = quState.disabled;
+            elements.tacticalPopupButton.classList.toggle("is-armed", quState.armed);
+            elements.tacticalPopupSecondaryButton.hidden = false;
+            elements.tacticalPopupSecondaryButton.dataset.unitId = String(unit.id);
+            elements.tacticalPopupSecondaryButton.textContent = xuState.text;
+            elements.tacticalPopupSecondaryButton.disabled = xuState.disabled;
+            elements.tacticalPopupSecondaryButton.classList.toggle("is-armed", xuState.armed);
+            return;
+        }
+
+        elements.tacticalPopupSecondaryButton.hidden = true;
         const state = getTacticalAbilityState(unit);
         if (unit.pieceId === "kilikal") {
             elements.tacticalPopupTitle.textContent = `${unit.team} KILIKAL · KILLUST`;
@@ -1137,7 +1443,27 @@
     elements.tacticalPopupButton?.addEventListener("click", event => {
         event.preventDefault();
         event.stopPropagation();
-        activateTacticalAbility(Number(elements.tacticalPopupButton.dataset.unitId));
+        const unitId = Number(elements.tacticalPopupButton.dataset.unitId);
+        if (gameState.units.find(unit => unit.id === unitId)?.pieceId === "projectq") activateProjectQQu(unitId);
+        else activateTacticalAbility(unitId);
+    });
+
+    elements.infoProjectQQuButton?.addEventListener("click", event => {
+        event.preventDefault();
+        event.stopPropagation();
+        activateProjectQQu(Number(elements.infoProjectQQuButton.dataset.unitId));
+    });
+
+    elements.infoProjectQXuButton?.addEventListener("click", event => {
+        event.preventDefault();
+        event.stopPropagation();
+        activateProjectQXu(Number(elements.infoProjectQXuButton.dataset.unitId));
+    });
+
+    elements.tacticalPopupSecondaryButton?.addEventListener("click", event => {
+        event.preventDefault();
+        event.stopPropagation();
+        activateProjectQXu(Number(elements.tacticalPopupSecondaryButton.dataset.unitId));
     });
 
     elements.tacticalPopupClose?.addEventListener("click", event => {
@@ -1188,7 +1514,7 @@
     function renderUnits(animation = null) {
         elements.board.querySelectorAll(".board-piece-image").forEach(image => image.remove());
         elements.board.querySelectorAll(".board-square").forEach(square => {
-            square.classList.remove("occupied", "selected-unit", "hardcore-armed", "killust-armed", "lagaxy-teleport-target");
+            square.classList.remove("occupied", "selected-unit", "hardcore-armed", "killust-armed", "lagaxy-teleport-target", "projectq-qu-target", "projectq-xu-target");
             square.setAttribute("aria-label", `${square.dataset.coordinate}, empty square`);
         });
 
@@ -1238,7 +1564,16 @@
                         { transform: "scale(.98) rotate(0deg)", filter: "brightness(1.4) drop-shadow(0 0 10px rgba(185,125,255,.76))", offset: .74 },
                         { transform: "scale(1) rotate(0deg)", filter: "brightness(1) drop-shadow(0 1px 1px rgba(0,0,0,.28))" }
                     ], { duration: 440, easing: "cubic-bezier(.12,.82,.2,1)" });
-                } else if (animation.type === "move" && typeof image.animate === "function") {
+                } else if ((animation.type === "move" || animation.type === "projectq-xu") && typeof image.animate === "function") {
+                    if (unit.pieceId === "projectq" && animation.type === "projectq-xu") {
+                        image.animate([
+                            { transform: "scale(.58) rotate(0deg)", opacity: .28, filter: "brightness(1.7) drop-shadow(0 0 8px rgba(193,150,255,.8))" },
+                            { transform: "scale(.08) rotate(90deg)", opacity: 0, offset: .42, filter: "brightness(2.4) drop-shadow(0 0 18px rgba(207,174,255,1))" },
+                            { transform: "scale(.12) rotate(180deg)", opacity: 0, offset: .58 },
+                            { transform: "scale(1.18) rotate(360deg)", opacity: 1, offset: .83, filter: "brightness(1.8) drop-shadow(0 0 16px rgba(193,150,255,.96))" },
+                            { transform: "scale(1) rotate(360deg)", opacity: 1, filter: "brightness(1) drop-shadow(0 1px 1px rgba(0,0,0,.28))" }
+                        ], { duration: animation.duration || 620, easing: "cubic-bezier(.12,.82,.2,1)" });
+                    }
                     if (unit.pieceId === "lumin") {
                         image.classList.add("lumin-move-glow");
                         image.addEventListener("animationend", () => image.classList.remove("lumin-move-glow"), { once: true });
@@ -1248,10 +1583,16 @@
                     );
                     const fromRect = animation.fromRect || fromSquare?.getBoundingClientRect();
                     const toRect = image.getBoundingClientRect();
-                    if (fromRect && toRect) {
+                    if (fromRect && toRect && animation.type !== "projectq-xu") {
                         const dx = fromRect.left - toRect.left;
                         const dy = fromRect.top - toRect.top;
-                        if (unit.pieceId === "fipler") {
+                        if (unit.pieceId === "projectq") {
+                            image.animate([
+                                { transform: `translate(${dx}px, ${dy}px) scale(.68) rotate(-18deg)`, opacity: .32, filter: "brightness(1.65) drop-shadow(0 0 12px rgba(194,151,255,.88))" },
+                                { transform: `translate(${dx * .1}px, ${dy * .1}px) scale(1.12) rotate(7deg)`, opacity: 1, offset: .72, filter: "brightness(1.8) drop-shadow(0 0 14px rgba(206,174,255,.98))" },
+                                { transform: "translate(0, 0) scale(1) rotate(0deg)", opacity: 1, filter: "brightness(1) drop-shadow(0 1px 1px rgba(0,0,0,.28))" }
+                            ], { duration: animation.duration || 310, easing: "cubic-bezier(.12,.86,.2,1)" });
+                        } else if (unit.pieceId === "fipler") {
                             image.animate([
                                 { transform: `translate(${dx}px, ${dy}px) scale(.74) skew(-8deg, 6deg)`, opacity: .34, filter: "brightness(1.55) drop-shadow(0 0 10px rgba(196,151,255,.72))" },
                                 { transform: `translate(${dx * .12}px, ${dy * .12}px) scale(1.12) skew(2deg, -1deg)`, opacity: 1, offset: .72, filter: "brightness(1.7) drop-shadow(0 0 13px rgba(219,192,255,.92))" },
@@ -1306,6 +1647,71 @@
         effect.addEventListener("animationend", cleanup, { once: true });
         window.setTimeout(cleanup, fallbackDuration);
         return effect;
+    }
+
+    function animateProjectQMoveTrail(fromSquare, toSquare) {
+        if (!fromSquare || !toSquare) return;
+        const original = fromSquare.querySelector(".board-piece-image");
+        if (original) {
+            const ghost = original.cloneNode(true);
+            ghost.className = "projectq-move-afterimage";
+            ghost.removeAttribute("alt");
+            ghost.setAttribute("aria-hidden", "true");
+            ghost.draggable = false;
+            fromSquare.appendChild(ghost);
+            window.setTimeout(() => { if (ghost.isConnected) ghost.remove(); }, 430);
+        }
+        createPieceScreenBeam(fromSquare, toSquare, "projectq-move-ribbon", 285);
+        addTimedSquareEffect(fromSquare, "projectq-move-departure", 470);
+        addTimedSquareEffect(toSquare, "projectq-move-arrival", 570);
+    }
+
+    function animateProjectQAttack(fromSquare, toSquare) {
+        if (!fromSquare || !toSquare) return;
+        createPieceScreenBeam(fromSquare, toSquare, "projectq-attack-beam", 250);
+        addTimedSquareEffect(fromSquare, "projectq-move-departure", 390);
+        addTimedSquareEffect(toSquare, "projectq-attack-impact", 540);
+    }
+
+    function animateProjectQQu(sourceSquare, targetSquare) {
+        if (!targetSquare) return;
+        if (sourceSquare) {
+            addTimedSquareEffect(sourceSquare, "projectq-qu-charge", 660);
+            createPieceScreenBeam(sourceSquare, targetSquare, "projectq-qu-beam", 450);
+        }
+        const targetImage = targetSquare.querySelector(".board-piece-image");
+        if (targetImage) {
+            const rect = targetImage.getBoundingClientRect();
+            const ghost = targetImage.cloneNode(true);
+            ghost.className = "projectq-qu-ghost";
+            ghost.removeAttribute("alt");
+            ghost.setAttribute("aria-hidden", "true");
+            ghost.style.left = `${rect.left}px`;
+            ghost.style.top = `${rect.top}px`;
+            ghost.style.width = `${rect.width}px`;
+            ghost.style.height = `${rect.height}px`;
+            document.body.appendChild(ghost);
+            ghost.addEventListener("animationend", () => ghost.remove(), { once: true });
+            window.setTimeout(() => { if (ghost.isConnected) ghost.remove(); }, 700);
+        }
+        addTimedSquareEffect(targetSquare, "projectq-qu-erase", 700);
+        for (let index = 0; index < 8; index += 1) {
+            const spark = document.createElement("span");
+            spark.className = "projectq-qu-spark";
+            const angle = index * Math.PI / 4;
+            spark.style.setProperty("--spark-x", `${Math.cos(angle) * 34}px`);
+            spark.style.setProperty("--spark-y", `${Math.sin(angle) * 34}px`);
+            spark.style.animationDelay = `${index * 16}ms`;
+            targetSquare.appendChild(spark);
+            window.setTimeout(() => { if (spark.isConnected) spark.remove(); }, 620);
+        }
+    }
+
+    function animateProjectQXu(fromSquare, toSquare) {
+        if (!fromSquare || !toSquare) return;
+        addTimedSquareEffect(fromSquare, "projectq-xu-gate", 720);
+        addTimedSquareEffect(toSquare, "projectq-xu-gate", 720);
+        createPieceScreenBeam(fromSquare, toSquare, "projectq-xu-beam", 570);
     }
 
     function animateOertAfterimage(square) {
@@ -1717,13 +2123,18 @@
         const targetingLagaxy = Boolean(lagaxyPendingUnit);
         const fiplerPendingUnit = gameState.units.find(unit => unit.id === gameState.pendingFiplerShotUnitId) || null;
         const targetingFipler = Boolean(fiplerPendingUnit);
+        const projectQQuPendingUnit = gameState.units.find(unit => unit.id === gameState.pendingProjectQQuUnitId) || null;
+        const targetingProjectQQu = Boolean(projectQQuPendingUnit);
+        const projectQXuPendingUnit = gameState.units.find(unit => unit.id === gameState.pendingProjectQXuUnitId) || null;
+        const targetingProjectQXu = Boolean(projectQXuPendingUnit);
+        const targetingProjectQ = targetingProjectQQu || targetingProjectQXu;
         const canShowRanges = Boolean(selected &&
             selected.team === gameState.currentTurn &&
             canUseAction("move", selected.team) &&
-            !targetingLagaxy && !targetingFipler);
+            !targetingLagaxy && !targetingFipler && !targetingProjectQ);
         const targets = getLegalTargets(selected);
-        const moveKeys = new Set(((targetingLagaxy || targetingFipler) ? [] : targets.moves).map(pos => `${pos.row},${pos.col}`));
-        const attackKeys = new Set(((targetingLagaxy || targetingFipler) ? [] : targets.attacks).map(pos => `${pos.row},${pos.col}`));
+        const moveKeys = new Set(((targetingLagaxy || targetingFipler || targetingProjectQ) ? [] : targets.moves).map(pos => `${pos.row},${pos.col}`));
+        const attackKeys = new Set(((targetingLagaxy || targetingFipler || targetingProjectQ) ? [] : targets.attacks).map(pos => `${pos.row},${pos.col}`));
         const attackPreviewKeys = new Set();
 
         // Show the theoretical attack-only area faintly, but don't paint an
@@ -1740,6 +2151,8 @@
         const hardcoreKeys = new Set(getHardcorePreviewTargets(selected, targets).map(pos => `${pos.row},${pos.col}`));
         const lagaxyKeys = new Set(getLagaxyTeleportTargets(lagaxyPendingUnit).map(pos => `${pos.row},${pos.col}`));
         const fiplerKeys = new Set(getFiplerShotHighlightPositions(fiplerPendingUnit).map(pos => `${pos.row},${pos.col}`));
+        const projectQQuKeys = new Set(getProjectQQuTargets(projectQQuPendingUnit).map(pos => `${pos.row},${pos.col}`));
+        const projectQXuKeys = new Set(getProjectQXuTargets(projectQXuPendingUnit).map(pos => `${pos.row},${pos.col}`));
         const pending = gameState.pendingSummon;
 
         elements.board.querySelectorAll(".board-square").forEach(square => {
@@ -1754,6 +2167,8 @@
             square.classList.toggle("hardcore-target", !pending && hardcoreKeys.has(key));
             square.classList.toggle("lagaxy-teleport-target", !pending && targetingLagaxy && lagaxyKeys.has(key));
             square.classList.toggle("fipler-hypershot-target", !pending && targetingFipler && fiplerKeys.has(key));
+            square.classList.toggle("projectq-qu-target", !pending && targetingProjectQQu && projectQQuKeys.has(key));
+            square.classList.toggle("projectq-xu-target", !pending && targetingProjectQXu && projectQXuKeys.has(key));
         });
     }
 
@@ -1960,6 +2375,8 @@
         gameState.pendingSummon = null;
         gameState.pendingLagaxyTeleportUnitId = null;
         gameState.pendingFiplerShotUnitId = null;
+        gameState.pendingProjectQQuUnitId = null;
+        gameState.pendingProjectQXuUnitId = null;
         gameState.selectedUnitId = null;
         clearUnitInfo();
         hideTacticalPopup();
@@ -2002,6 +2419,8 @@
         gameState.phase = "GAME_OVER";
         gameState.gameOver = { winner, loser, reason: "all-units-captured" };
         gameState.pendingSummon = null;
+        gameState.pendingProjectQQuUnitId = null;
+        gameState.pendingProjectQXuUnitId = null;
         gameState.selectedUnitId = null;
         clearUnitInfo();
         hideTacticalPopup();
@@ -2041,6 +2460,8 @@
         gameState.pendingSummon = null;
         gameState.pendingLagaxyTeleportUnitId = null;
         gameState.pendingFiplerShotUnitId = null;
+        gameState.pendingProjectQQuUnitId = null;
+        gameState.pendingProjectQXuUnitId = null;
         gameState.selectedUnitId = null;
         clearUnitInfo();
         hideTacticalPopup();
@@ -2113,6 +2534,8 @@
         if (!piece || !isValidTeam(team)) return;
         gameState.pendingLagaxyTeleportUnitId = null;
         gameState.pendingFiplerShotUnitId = null;
+        gameState.pendingProjectQQuUnitId = null;
+        gameState.pendingProjectQXuUnitId = null;
         updateBoardHighlights();
         showPiecePreview(piece, team);
         if (team !== gameState.currentTurn) {
@@ -2226,6 +2649,8 @@
         gameState.pendingSummon = null;
         gameState.pendingLagaxyTeleportUnitId = null;
         gameState.pendingFiplerShotUnitId = null;
+        gameState.pendingProjectQQuUnitId = null;
+        gameState.pendingProjectQXuUnitId = null;
         gameState.selectedUnitId = unit.id;
         renderSummonLists();
         renderUnits();
@@ -2350,6 +2775,7 @@
                 `.board-square[data-row="${row}"][data-col="${col}"]`
             );
             if (unit.pieceId === "oert") animateOertAfterimage(fromSquare);
+            if (unit.pieceId === "projectq") animateProjectQMoveTrail(fromSquare, moveDestinationSquare);
             if (unit.pieceId === "lagaxy") animateLagaxyAfterimage(fromSquare);
             if (unit.pieceId === "fipler") animateFiplerMoveTrail(fromSquare, fromRow, fromCol, row, col);
             if (unit.pieceId === "y") animateYPathAfterimages(fromRow, fromCol, row, col);
@@ -2405,7 +2831,9 @@
             const targetSquare = elements.board.querySelector(
                 `.board-square[data-row="${row}"][data-col="${col}"]`
             );
-            if (unit.pieceId === "lagaxy") {
+            if (unit.pieceId === "projectq") {
+                animateProjectQAttack(attackerSquare, targetSquare);
+            } else if (unit.pieceId === "lagaxy") {
                 animateLagaxyAttackBeam(attackerSquare, targetSquare);
             } else if (unit.pieceId === "fipler") {
                 animateFiplerBasicShot(attackerSquare, targetSquare);
@@ -2455,6 +2883,12 @@
                     if (unit.pieceId === "fipler") animateFiplerWeaponRecoil(attackerSquare);
                 } else {
                     if (unit.pieceId === "oert") animateOertAfterimage(attackerSquare);
+                    if (unit.pieceId === "projectq") {
+                        const projectQDestination = elements.board.querySelector(
+                            `.board-square[data-row="${row}"][data-col="${col}"]`
+                        );
+                        animateProjectQMoveTrail(attackerSquare, projectQDestination);
+                    }
                     if (unit.pieceId === "lagaxy") animateLagaxyAfterimage(attackerSquare);
                     if (unit.pieceId === "fipler") animateFiplerMoveTrail(attackerSquare, attackerFromRow, attackerFromCol, row, col);
                     if (unit.pieceId === "y") animateYPathAfterimages(attackerFromRow, attackerFromCol, row, col);
@@ -2561,6 +2995,18 @@
             return;
         }
 
+        if (gameState.pendingProjectQQuUnitId !== null) {
+            const projectQ = gameState.units.find(unit => unit.id === gameState.pendingProjectQQuUnitId);
+            if (projectQ) performProjectQQu(projectQ, row, col);
+            return;
+        }
+
+        if (gameState.pendingProjectQXuUnitId !== null) {
+            const projectQ = gameState.units.find(unit => unit.id === gameState.pendingProjectQXuUnitId);
+            if (projectQ) performProjectQXu(projectQ, row, col);
+            return;
+        }
+
         const selected = getSelectedUnit();
         if (selected && selected.team === gameState.currentTurn && canUseAction("move", selected.team)) {
             const legal = getLegalTargets(selected);
@@ -2614,6 +3060,8 @@
         gameState.pendingSummon = null;
         gameState.pendingLagaxyTeleportUnitId = null;
         gameState.pendingFiplerShotUnitId = null;
+        gameState.pendingProjectQQuUnitId = null;
+        gameState.pendingProjectQXuUnitId = null;
         gameState.selectedUnitId = null;
         clearUnitInfo();
         hideTacticalPopup();
@@ -2709,6 +3157,8 @@
         gameState.pendingSummon = null;
         gameState.pendingLagaxyTeleportUnitId = null;
         gameState.pendingFiplerShotUnitId = null;
+        gameState.pendingProjectQQuUnitId = null;
+        gameState.pendingProjectQXuUnitId = null;
         gameState.selectedUnitId = null;
         hideTacticalPopup();
         gameState.zoom = 1;
@@ -2738,6 +3188,8 @@
                 units: gameState.units.map(unit => ({ ...unit })),
                 pendingSummon: gameState.pendingSummon ? { ...gameState.pendingSummon } : null,
                 pendingLagaxyTeleportUnitId: gameState.pendingLagaxyTeleportUnitId,
+                pendingProjectQQuUnitId: gameState.pendingProjectQQuUnitId,
+                pendingProjectQXuUnitId: gameState.pendingProjectQXuUnitId,
                 zoom: gameState.zoom,
                 pan: { x: gameState.panX, y: gameState.panY }
             };
