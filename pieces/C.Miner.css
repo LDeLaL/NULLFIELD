@@ -16,3 +16,62 @@
     border-color: rgba(232, 200, 117, .9);
     box-shadow: 0 0 14px rgba(232, 200, 117, .17);
 }
+
+/* A coin rises directly from each C. Miner when its turn income is generated. */
+.cminer-coin-pop {
+    position: absolute;
+    z-index: 9;
+    inset: 0;
+    display: block;
+    pointer-events: none;
+}
+.cminer-coin-disc {
+    position: absolute;
+    left: 50%;
+    top: 51%;
+    width: clamp(16px, 2.2vw, 23px);
+    height: clamp(16px, 2.2vw, 23px);
+    display: grid;
+    place-items: center;
+    border: 1.5px solid #FFF0B0;
+    border-radius: 50%;
+    color: #765018;
+    background: radial-gradient(circle at 32% 27%, #FFF9D3 0 9%, #F4D77F 35%, #DDAA43 72%, #B77B26 100%);
+    box-shadow: 0 0 8px rgba(242, 198, 91, .72), inset 0 0 0 1px rgba(255, 246, 202, .5);
+    font-size: clamp(7px, .9vw, 9px);
+    font-weight: 900;
+    line-height: 1;
+    text-shadow: 0 1px 0 rgba(255, 244, 194, .7);
+    transform: translate(-50%, 5px) scale(.62) rotate(-18deg);
+    animation: cminer-coin-rise 880ms cubic-bezier(.16, .78, .22, 1) both;
+}
+.cminer-coin-disc::after {
+    content: "";
+    position: absolute;
+    inset: 3px;
+    border: 1px solid rgba(255, 247, 204, .58);
+    border-radius: 50%;
+}
+.cminer-coin-pop::after {
+    content: "+";
+    position: absolute;
+    left: 66%;
+    top: 29%;
+    color: #FFF0B0;
+    font-size: clamp(9px, 1vw, 12px);
+    font-weight: 900;
+    line-height: 1;
+    text-shadow: 0 0 6px rgba(239, 190, 76, .9);
+    animation: cminer-coin-plus 720ms ease-out both;
+}
+@keyframes cminer-coin-rise {
+    0% { opacity: 0; transform: translate(-50%, 7px) scale(.55) rotate(-20deg); }
+    19% { opacity: 1; transform: translate(-50%, -4px) scale(1.08) rotate(8deg); }
+    58% { opacity: 1; transform: translate(-50%, -22px) scale(1) rotate(0deg); }
+    100% { opacity: 0; transform: translate(-50%, -39px) scale(.78) rotate(12deg); }
+}
+@keyframes cminer-coin-plus {
+    0% { opacity: 0; transform: translate(2px, 5px) scale(.6); }
+    24% { opacity: 1; transform: translate(0, 0) scale(1.12); }
+    100% { opacity: 0; transform: translate(3px, -17px) scale(.82); }
+}
