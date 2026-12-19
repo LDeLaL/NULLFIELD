@@ -295,6 +295,45 @@
         return edgeSquares;
     }
 
+    // ENFUSE affects every other unit inside a circular three-square radius.
+    // Friendly units are intentionally included; ChromeMAC itself is excluded.
+    function getChromeMACEnfuseTargets(unit) {
+        if (!unit || unit.pieceId !== "chromemac") return [];
+        const radiusSquared = 3 * 3;
+        return gameState.units.filter(candidate => {
+            if (candidate.id === unit.id) return false;
+            const rowDistance = candidate.row - unit.row;
+            const colDistance = candidate.col - unit.col;
+            return rowDistance * rowDistance + colDistance * colDistance <= radiusSquared;
+        });
+    }
+
+    function getChromeMACButtonState(entity) {
+        if (entity.isPreview) {
+            return { text: "AVAILABLE AFTER SUMMON", disabled: true, armed: false, status: "Deploy ChromeMAC before activating ENFUSE." };
+        }
+        const canActivate = gameState.phase === "PLAY" &&
+            entity.team === gameState.currentTurn &&
+            canUseAction("move", entity.team);
+        const hasTargets = getChromeMACEnfuseTargets(entity).length > 0;
+        const hasCoins = gameState.cheatEnabled || gameState.coins[entity.team] >= 7;
+        const text = !hasTargets
+            ? "NO UNITS WITHIN RANGE"
+            : !hasCoins
+                ? "NEED 7 COINS"
+                : canActivate
+                    ? gameState.cheatEnabled ? "ACTIVATE ENFUSE · FREE" : "ACTIVATE ENFUSE · 7 COINS"
+                    : "YOUR TURN ONLY";
+        const status = !hasTargets
+            ? "There are no other units within ChromeMAC's three-square radius."
+            : !hasCoins
+                ? "You need 7 coins to activate ENFUSE."
+                : canActivate
+                    ? `${gameState.cheatEnabled ? "CHEAT MODE: no coins will be spent. " : "Costs 7 coins. "}Deals 5 damage to every unit within a three-square radius, including allies. Does not consume a move action.`
+                    : `Available during ${entity.team}'s turn when a move action is available.`;
+        return { text, disabled: !canActivate || !hasTargets || !hasCoins, armed: false, status };
+    }
+
     function getFiplerShotRay(unit, dr, dc) {
         if (!unit || !FIPLER_DIAGONALS.some(([r, c]) => r === dr && c === dc)) return [];
         const ray = [];
@@ -432,7 +471,8 @@
             entity?.pieceId === "kilikal" ||
             entity?.pieceId === "lumin" ||
             entity?.pieceId === "lagaxy" ||
-            entity?.pieceId === "fipler";
+            entity?.pieceId === "fipler" ||
+            entity?.pieceId === "chromemac";
     }
 
     function getTacticalAbilityState(entity) {
@@ -440,6 +480,7 @@
         if (entity.pieceId === "lumin") return getSolvernButtonState(entity);
         if (entity.pieceId === "lagaxy") return getLagaxyButtonState(entity);
         if (entity.pieceId === "fipler") return getFiplerButtonState(entity);
+        if (entity.pieceId === "chromemac") return getChromeMACButtonState(entity);
         return getHardcoreButtonState(entity);
     }
 
@@ -1420,6 +1461,104 @@
         return true;
     }
 
+    function activateChromeMACEnfuse(unitId) {
+        const unit = gameState.units.find(candidate => candidate.id === unitId);
+        if (!unit || unit.pieceId !== "chromemac") return false;
+
+        if (gameState.phase !== "PLAY" || unit.team !== gameState.currentTurn || !canUseAction("move", unit.team)) {
+            setBoardHint("ENFUSE can only be activated for your ChromeMAC during its team's turn when a move action is available.");
+            showUnitInfo(unit);
+            updateTacticalPopupContent(unit);
+            return false;
+        }
+        if (!gameState.cheatEnabled && gameState.coins[unit.team] < 7) {
+            setBoardHint("ENFUSE requires 7 coins.");
+            showUnitInfo(unit);
+            updateTacticalPopupContent(unit);
+            return false;
+        }
+
+        const targets = getChromeMACEnfuseTargets(unit);
+        if (targets.length === 0) {
+            setBoardHint("ENFUSE cannot be activated because there are no other units within its three-square radius.");
+            showUnitInfo(unit);
+            updateTacticalPopupContent(unit);
+            return false;
+        }
+        if (!spendCoins(unit.team, 7)) return false;
+
+        const sourceSquare = elements.board.querySelector(
+            `.board-square[data-row="${unit.row}"][data-col="${unit.col}"]`
+        );
+        addTimedSquareEffect(sourceSquare, "chromemac-enfuse-core", 930);
+
+        const affected = [];
+        const captured = [];
+        const hitUnitIds = [];
+        for (let index = 0; index < targets.length; index += 1) {
+            const target = targets[index];
+            const before = { ...target };
+            const targetSquare = elements.board.querySelector(
+                `.board-square[data-row="${target.row}"][data-col="${target.col}"]`
+            );
+            createPieceScreenBeam(sourceSquare, targetSquare, "chromemac-enfuse-beam", 390 + index * 12);
+            addTimedSquareEffect(targetSquare, "chromemac-enfuse-impact", 720);
+
+            target.health = Math.max(0, (Number(target.health) || 0) - 5);
+            const destroyed = target.health <= 0;
+            animateDamageImpact(targetSquare, 5);
+            if (destroyed) {
+                animateCapturedPiece(targetSquare);
+                captured.push(before);
+            } else {
+                hitUnitIds.push(target.id);
+            }
+            affected.push({ target: before, damage: 5, healthAfter: target.health, destroyed });
+
+            window.dispatchEvent(new CustomEvent("nullfield:unitattacked", {
+                detail: {
+                    attacker: { ...unit },
+                    target: { ...before, health: target.health },
+                    damage: 5,
+                    destroyed,
+                    coinReward: destroyed && before.team !== unit.team ? 1 : 0,
+                    attackerFrom: unit.coordinate,
+                    attackerTo: unit.coordinate,
+                    ability: "ENFUSE"
+                }
+            }));
+        }
+
+        if (captured.length) {
+            const capturedIds = new Set(captured.map(target => target.id));
+            gameState.units = gameState.units.filter(candidate => !capturedIds.has(candidate.id));
+        }
+        const enemyCaptureReward = captured.filter(target => target.team !== unit.team).length;
+        if (enemyCaptureReward > 0) addCoins(unit.team, enemyCaptureReward);
+
+        renderUnits({ hitUnitIds });
+        window.dispatchEvent(new CustomEvent("nullfield:abilityactivated", {
+            detail: {
+                unit: { ...unit },
+                ability: "ENFUSE",
+                coinCost: 7,
+                damage: 5,
+                radius: 3,
+                affected,
+                captured,
+                enemyCaptureReward
+            }
+        }));
+
+        if (checkGameOver()) return true;
+
+        showUnitInfo(unit);
+        updateTacticalPopupContent(unit);
+        const message = `ENFUSE dealt 5 damage to ${affected.length} unit${affected.length === 1 ? "" : "s"} within a three-square radius. ${captured.length} unit${captured.length === 1 ? " was" : "s were"} removed${enemyCaptureReward ? `; +${enemyCaptureReward} coin${enemyCaptureReward === 1 ? "" : "s"} for enemy capture${enemyCaptureReward === 1 ? "" : "s"}` : ""}.`;
+        setBoardHint(`${unit.team} ChromeMAC activated ENFUSE. ${message}`);
+        return true;
+    }
+
     function activateTacticalAbility(unitId) {
         const unit = gameState.units.find(candidate => candidate.id === unitId);
         if (!unit) return false;
@@ -1428,6 +1567,7 @@
         if (unit.pieceId === "lumin") return activateSolvern(unitId);
         if (unit.pieceId === "lagaxy") return activateLagaxyTeleport(unitId);
         if (unit.pieceId === "fipler") return activateFiplerHyperShot(unitId);
+        if (unit.pieceId === "chromemac") return activateChromeMACEnfuse(unitId);
         if (unit.pieceId === "projectq") return activateProjectQQu(unitId);
         return false;
     }
@@ -1467,6 +1607,9 @@
         } else if (unit.pieceId === "fipler") {
             elements.tacticalPopupTitle.textContent = `${unit.team} FIPLER · HYPER SHOT`;
             elements.tacticalPopupDescription.textContent = "Spend 5 coins and choose one diagonal direction. HYPER SHOT travels to the board edge and deals 6 damage to every enemy unit along that ray, passing through units. It does not consume a turn action.";
+        } else if (unit.pieceId === "chromemac") {
+            elements.tacticalPopupTitle.textContent = `${unit.team} CHROMEMAC · ENFUSE`;
+            elements.tacticalPopupDescription.textContent = "Spend 7 coins to deal 5 damage to every other unit within a three-square radius. ENFUSE hits both teams and does not consume a move action.";
         } else {
             elements.tacticalPopupTitle.textContent = `${unit.team} RAES · HARDCORE`;
             elements.tacticalPopupDescription.textContent = "Arms the next successful move or capture. On landing, deals 1 damage to every enemy unit in the surrounding 8 squares.";
@@ -1708,6 +1851,16 @@
                             ], {
                                 duration: animation.duration || 215,
                                 easing: "cubic-bezier(.12,.86,.2,1)"
+                            });
+                        } else if (unit.pieceId === "chromemac") {
+                            image.animate([
+                                { transform: `translate(${dx}px, ${dy}px) scale(.68) rotate(-4deg)`, opacity: .38, filter: "brightness(1.55) drop-shadow(0 0 9px rgba(178,139,246,.82))" },
+                                { transform: `translate(${dx * .52}px, ${dy * .52 - 15}px) scale(1.15) rotate(2deg)`, opacity: 1, offset: .52, filter: "brightness(1.82) drop-shadow(0 0 15px rgba(206,183,255,.98))" },
+                                { transform: `translate(${dx * .08}px, ${dy * .08}px) scale(1.06) rotate(0deg)`, opacity: 1, offset: .82, filter: "brightness(1.25) drop-shadow(0 0 9px rgba(178,139,246,.68))" },
+                                { transform: "translate(0, 0) scale(1) rotate(0deg)", opacity: 1, filter: "brightness(1) drop-shadow(0 1px 1px rgba(0,0,0,.28))" }
+                            ], {
+                                duration: animation.duration || 360,
+                                easing: "cubic-bezier(.14,.78,.2,1)"
                             });
                         } else {
                             image.animate([
@@ -2884,6 +3037,85 @@
         return true;
     }
 
+    function animateChromeMACMove(fromSquare, toSquare) {
+        if (!fromSquare || !toSquare) return;
+        const original = fromSquare.querySelector(".board-piece-image");
+        if (original) {
+            const ghost = original.cloneNode(true);
+            ghost.className = "chromemac-move-afterimage";
+            ghost.removeAttribute("alt");
+            ghost.setAttribute("aria-hidden", "true");
+            ghost.draggable = false;
+            fromSquare.appendChild(ghost);
+            window.setTimeout(() => { if (ghost.isConnected) ghost.remove(); }, 380);
+        }
+        createPieceScreenBeam(fromSquare, toSquare, "chromemac-move-beam", 280);
+        addTimedSquareEffect(fromSquare, "chromemac-launch-flash", 410);
+        addTimedSquareEffect(toSquare, "chromemac-landing-flash", 520);
+    }
+
+    // A successful ChromeMAC move automatically hits enemy units in the two
+    // squares immediately ahead of its landing square, along the move vector.
+    function resolveChromeMACForwardAttack(unit, dr, dc, fromCoordinate) {
+        if (!unit || unit.pieceId !== "chromemac" || (!dr && !dc)) return null;
+
+        const affected = [];
+        const captured = [];
+        const hitUnitIds = [];
+        const damage = 3;
+
+        for (let distance = 1; distance <= 2; distance += 1) {
+            const row = unit.row + dr * distance;
+            const col = unit.col + dc * distance;
+            if (!inBounds(row, col)) break;
+
+            const target = getUnitAt(row, col);
+            if (!target || target.team === unit.team) continue;
+
+            const before = { ...target };
+            const targetSquare = elements.board.querySelector(
+                `.board-square[data-row="${row}"][data-col="${col}"]`
+            );
+            target.health = Math.max(0, (Number(target.health) || 0) - damage);
+            const destroyed = target.health <= 0;
+
+            addTimedSquareEffect(targetSquare, "chromemac-forward-impact", 620);
+            animateDamageImpact(targetSquare, damage);
+            if (destroyed) {
+                animateCapturedPiece(targetSquare);
+                captured.push(before);
+            } else {
+                hitUnitIds.push(target.id);
+            }
+
+            affected.push({ target: before, damage, healthAfter: target.health, destroyed });
+            window.dispatchEvent(new CustomEvent("nullfield:unitattacked", {
+                detail: {
+                    attacker: { ...unit },
+                    target: { ...before, health: target.health },
+                    damage,
+                    destroyed,
+                    coinReward: destroyed ? 1 : 0,
+                    attackerFrom: fromCoordinate,
+                    attackerTo: unit.coordinate,
+                    ability: "CHROMEMAC FORWARD STRIKE"
+                }
+            }));
+        }
+
+        if (captured.length) {
+            const capturedIds = new Set(captured.map(target => target.id));
+            gameState.units = gameState.units.filter(candidate => !capturedIds.has(candidate.id));
+            addCoins(unit.team, captured.length);
+        }
+
+        const message = affected.length
+            ? `Its forward strike dealt 3 damage to ${affected.length} enemy unit${affected.length === 1 ? "" : "s"}${captured.length ? ` and captured ${captured.length}` : ""}${captured.length ? `; +${captured.length} coin${captured.length === 1 ? "" : "s"}` : ""}.`
+            : "No enemy units were in its two-square forward lane.";
+
+        return { affected, captured, hitUnitIds, message };
+    }
+
     function performMoveOrAttack(unit, row, col) {
         if (!unit || unit.team !== gameState.currentTurn || !canUseAction("move", unit.team)) return false;
         const target = getUnitAt(row, col);
@@ -2909,9 +3141,13 @@
             if (unit.pieceId === "y") animateYPathAfterimages(fromRow, fromCol, row, col);
             if (unit.pieceId === "pifer") animatePifeRMoveTrail(fromSquare, moveDestinationSquare);
             if (unit.pieceId === "lumin") animateLuminMoveBeam(fromSquare, moveDestinationSquare);
+            if (unit.pieceId === "chromemac") animateChromeMACMove(fromSquare, moveDestinationSquare);
             unit.row = row;
             unit.col = col;
             unit.coordinate = getCoordinate(row, col);
+            const chromeMACAttack = unit.pieceId === "chromemac"
+                ? resolveChromeMACForwardAttack(unit, Math.sign(row - fromRow), Math.sign(col - fromCol), from)
+                : null;
             const hardcoreResult = resolveHardcoreOnLanding(unit);
             renderUnits({
                 type: "move",
@@ -2919,7 +3155,10 @@
                 fromRow,
                 fromCol,
                 fromRect,
-                hitUnitIds: hardcoreResult?.hitUnitIds || []
+                hitUnitIds: [
+                    ...(hardcoreResult?.hitUnitIds || []),
+                    ...(chromeMACAttack?.hitUnitIds || [])
+                ]
             });
             const destinationSquare = elements.board.querySelector(
                 `.board-square[data-row="${row}"][data-col="${col}"]`
@@ -2939,9 +3178,9 @@
                 addTimedSquareEffect(destinationSquare, "fipler-dash-arrival", 430);
             }
             showUnitInfo(unit);
-            setBoardHint(`${unit.team} ${unit.name} moved from ${from} to ${unit.coordinate}.${hardcoreResult ? ` ${hardcoreResult.message}` : ""}`);
+            setBoardHint(`${unit.team} ${unit.name} moved from ${from} to ${unit.coordinate}.${hardcoreResult ? ` ${hardcoreResult.message}` : ""}${chromeMACAttack ? ` ${chromeMACAttack.message}` : ""}`);
             window.dispatchEvent(new CustomEvent("nullfield:unitmoved", {
-                detail: { unit: { ...unit }, from, to: unit.coordinate, hardcore: hardcoreResult }
+                detail: { unit: { ...unit }, from, to: unit.coordinate, hardcore: hardcoreResult, chromeMACAttack }
             }));
             consumeKilikalKillust(unit);
             if (!checkGameOver()) finishTurnIfReady();
