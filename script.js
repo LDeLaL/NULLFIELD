@@ -47,6 +47,8 @@
         blackCoins: document.getElementById("black-coins"),
         whitePieceList: document.getElementById("white-piece-list"),
         blackPieceList: document.getElementById("black-piece-list"),
+        whiteSpecialPieceList: document.getElementById("white-special-piece-list"),
+        blackSpecialPieceList: document.getElementById("black-special-piece-list"),
         restartButton: document.getElementById("restart-button"),
         boardThemeToggleButton: document.getElementById("board-theme-toggle-button"),
         cheatToggleButton: document.getElementById("cheat-toggle-button"),
@@ -342,6 +344,10 @@
             const col = unit.col + dc * distance;
             if (!inBounds(row, col)) break;
             ray.push({ row, col });
+
+            // HYPER SHOT still pierces ordinary units, but a Barrier is designed
+            // to stop the projectile. The Barrier tile itself remains hittable.
+            if (getUnitAt(row, col)?.pieceId === "barrier") break;
         }
         return ray;
     }
@@ -655,10 +661,12 @@
             return false;
         }
         const targets = gameState.units.filter(candidate =>
-            candidate.team === enemyOf(unit.team) && candidate.row === unit.row
+            candidate.team === enemyOf(unit.team) &&
+            candidate.row === unit.row &&
+            !hasBarrierBetweenOnRow(unit, candidate)
         );
         if (targets.length === 0) {
-            setBoardHint("SOLVERN cannot be activated because there are no enemy units on Lumin's horizontal row.");
+            setBoardHint("SOLVERN cannot be activated because no enemy units are visible on the unobstructed part of Lumin's row.");
             showUnitInfo(unit);
             updateTacticalPopupContent(unit);
             return false;
@@ -676,6 +684,19 @@
         const captured = [];
         const survivingHitIds = [];
         const impactSquares = [];
+
+        // Capture the clear firing lanes before any Barrier is removed by this
+        // same activation, so the visual wave stops at the original wall tile.
+        for (const direction of [-1, 1]) {
+            for (let col = unit.col + direction; col >= 0 && col < BOARD_SIZE; col += direction) {
+                const square = elements.board.querySelector(
+                    `.board-square[data-row="${unit.row}"][data-col="${col}"]`
+                );
+                animateLuminSolvernFlare(square, Math.abs(col - unit.col) * 18);
+                if (getUnitAt(unit.row, col)?.pieceId === "barrier") break;
+            }
+        }
+        animateLuminSolvernCore(unit);
 
         for (const target of targets) {
             const targetSquare = elements.board.querySelector(
@@ -713,14 +734,6 @@
             );
             animateDamageImpact(square, 3);
         }
-        for (let col = 0; col < BOARD_SIZE; col += 1) {
-            const square = elements.board.querySelector(
-                `.board-square[data-row="${unit.row}"][data-col="${col}"]`
-            );
-            animateLuminSolvernFlare(square, Math.abs(col - unit.col) * 18);
-        }
-        animateLuminSolvernCore(unit);
-
         const affectedCount = targets.length;
         const destroyedCount = captured.length;
         const message = `SOLVERN dealt 3 damage to ${affectedCount} unit${affectedCount === 1 ? "" : "s"} on row ${BOARD_SIZE - unit.row}. ${destroyedCount} unit${destroyedCount === 1 ? " was" : "s were"} removed${enemyCaptures ? `; +${enemyCaptures} coin${enemyCaptures === 1 ? "" : "s"} for enemy capture${enemyCaptures === 1 ? "" : "s"}` : ""}.`;
@@ -972,7 +985,7 @@
         renderSummonLists();
         renderUnits();
         showUnitInfo(unit);
-        setBoardHint("FIPLER HYPER SHOT: choose any highlighted square along one diagonal direction. Every enemy unit on that ray will take 6 damage. The shot passes through units.");
+        setBoardHint("FIPLER HYPER SHOT: choose a highlighted diagonal direction. The shot deals 6 damage to enemy units along the ray, passes through ordinary units, and stops at a Barrier.");
         return true;
     }
 
@@ -1608,7 +1621,7 @@
             elements.tacticalPopupDescription.textContent = "Spend 10 coins, then choose an empty square in Lagaxy's three vertical attack columns. Teleporting consumes one move action and deals 8 damage to enemy units in the eight surrounding squares.";
         } else if (unit.pieceId === "fipler") {
             elements.tacticalPopupTitle.textContent = `${unit.team} FIPLER · HYPER SHOT`;
-            elements.tacticalPopupDescription.textContent = "Spend 5 coins and choose one diagonal direction. HYPER SHOT travels to the board edge and deals 6 damage to every enemy unit along that ray, passing through units. It does not consume a turn action.";
+            elements.tacticalPopupDescription.textContent = "Spend 5 coins and choose one diagonal direction. HYPER SHOT deals 6 damage to every enemy unit along that ray, passing through ordinary units. A Barrier stops the shot. It does not consume a turn action.";
         } else if (getNormalizedPieceId(unit) === "chromemac") {
             elements.tacticalPopupTitle.textContent = `${unit.team} CHROMEMAC · ENFUSE`;
             elements.tacticalPopupDescription.textContent = "Spend 7 coins to deal 5 damage to enemy units only within a three-square radius. Allied units are unaffected. ENFUSE does not consume a move action.";
@@ -2255,7 +2268,7 @@
         addTimedSquareEffect(square, "lumin-hit-flare", 700);
     }
 
-    // SOLVERN: light travels outward from Lumin across its entire horizontal row.
+    // SOLVERN: light travels along each unobstructed segment of Lumin's row.
     function animateLuminSolvernFlare(square, delay = 0) {
         const effect = addTimedSquareEffect(square, "lumin-solvern-flare", 900 + delay);
         if (effect) effect.style.animationDelay = `${delay}ms`;
@@ -2275,14 +2288,17 @@
             `.board-square[data-row="${unit.row}"][data-col="${unit.col}"]`
         );
         addTimedSquareEffect(casterSquare, "lumin-solvern-core", 950);
-        const leftEdge = elements.board.querySelector(
-            `.board-square[data-row="${unit.row}"][data-col="0"]`
-        );
-        const rightEdge = elements.board.querySelector(
-            `.board-square[data-row="${unit.row}"][data-col="${BOARD_SIZE - 1}"]`
-        );
-        createPieceScreenBeam(casterSquare, leftEdge, "lumin-solvern-wave", 650);
-        createPieceScreenBeam(casterSquare, rightEdge, "lumin-solvern-wave", 650);
+
+        for (const direction of [-1, 1]) {
+            let endpoint = casterSquare;
+            for (let col = unit.col + direction; col >= 0 && col < BOARD_SIZE; col += direction) {
+                endpoint = elements.board.querySelector(
+                    `.board-square[data-row="${unit.row}"][data-col="${col}"]`
+                ) || endpoint;
+                if (getUnitAt(unit.row, col)?.pieceId === "barrier") break;
+            }
+            createPieceScreenBeam(casterSquare, endpoint, "lumin-solvern-wave", 650);
+        }
     }
 
     function animateDamageImpact(square, damage = 1) {
@@ -2379,19 +2395,78 @@
         window.setTimeout(cleanup, 620);
     }
 
+    function hasBarrierBetweenOnRow(unit, target) {
+        if (!unit || !target || target.row !== unit.row) return false;
+        const step = Math.sign(target.col - unit.col);
+        if (!step) return false;
+
+        for (let col = unit.col + step; col !== target.col; col += step) {
+            if (getUnitAt(unit.row, col)?.pieceId === "barrier") return true;
+        }
+        return false;
+    }
+
+    function hasBarrierBetweenOnLagaxyLane(unit, target) {
+        if (!unit || !target || Math.abs(target.col - unit.col) > 1) return false;
+        const step = Math.sign(target.row - unit.row);
+        if (!step) return false;
+
+        // Lagaxy attacks its own column and the columns immediately beside it.
+        // A Barrier in the target's attack lane blocks every square beyond it.
+        for (let row = unit.row + step; row !== target.row; row += step) {
+            if (getUnitAt(row, target.col)?.pieceId === "barrier") return true;
+        }
+        return false;
+    }
+
+    function hasBarrierBetweenOnStraightLine(unit, target) {
+        if (!unit || !target) return false;
+        const rowDistance = target.row - unit.row;
+        const colDistance = target.col - unit.col;
+        const isStraight = rowDistance === 0 || colDistance === 0 ||
+            Math.abs(rowDistance) === Math.abs(colDistance);
+        if (!isStraight) return false;
+
+        const steps = Math.max(Math.abs(rowDistance), Math.abs(colDistance));
+        if (steps < 2) return false;
+        const rowStep = Math.sign(rowDistance);
+        const colStep = Math.sign(colDistance);
+
+        for (let step = 1; step < steps; step += 1) {
+            if (getUnitAt(unit.row + rowStep * step, unit.col + colStep * step)?.pieceId === "barrier") {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    function isBarrierBlockingRangedAttack(unit, target) {
+        if (unit?.pieceId === "lumin") return hasBarrierBetweenOnRow(unit, target);
+        if (unit?.pieceId === "lagaxy") return hasBarrierBetweenOnLagaxyLane(unit, target);
+        // These units can target a fixed distant square without checking the
+        // intermediate tile for ordinary units; a Barrier still blocks that shot.
+        if (unit?.pieceId === "projectq" || unit?.pieceId === "alipadra") {
+            return hasBarrierBetweenOnStraightLine(unit, target);
+        }
+        return false;
+    }
+
     function getPieceTargets(unit, targetType) {
         const piece = getPieceById(unit.pieceId);
         const method = targetType === "attack" ? piece?.getAttackTargets : piece?.getMoveTargets;
+        let targets;
         if (typeof method === "function") {
-            return method.call(piece, unit.row, unit.col, getUnitAt, unit)
-                .filter(pos => inBounds(pos.row, pos.col));
+            targets = method.call(piece, unit.row, unit.col, getUnitAt, unit);
+        } else {
+            const offsets = targetType === "attack"
+                ? (piece?.attackOffsets || unit.movementOffsets || [])
+                : (piece?.movementOffsets || unit.movementOffsets || []);
+            targets = offsets.map(([dr, dc]) => ({ row: unit.row + dr, col: unit.col + dc }));
         }
-        const offsets = targetType === "attack"
-            ? (piece?.attackOffsets || unit.movementOffsets || [])
-            : (piece?.movementOffsets || unit.movementOffsets || []);
-        return offsets
-            .map(([dr, dc]) => ({ row: unit.row + dr, col: unit.col + dc }))
-            .filter(pos => inBounds(pos.row, pos.col));
+
+        return targets
+            .filter(pos => inBounds(pos.row, pos.col))
+            .filter(pos => targetType !== "attack" || !isBarrierBlockingRangedAttack(unit, pos));
     }
 
     function getLegalTargets(unit) {
@@ -2779,7 +2854,7 @@
             gameState.actions.summonCount = 0;
             gameState.actions.moveCount = 0;
             gameState.actions.totalCount = 0;
-            setBoardHint("Initial deployment complete. WHITE's first turn begins. Each turn has 2 actions, and the active team gains 1 coin when its turn ends.");
+            setBoardHint("Initial deployment complete. WHITE's first turn begins. Each turn has 2 actions and grants 1 base coin at turn end; each owned C. Miner adds another coin.");
         }
 
         updateBoardHighlights();
@@ -2828,6 +2903,10 @@
     function endTurn() {
         if (gameState.phase !== "PLAY" || gameState.gameOver || gameState.cheatEnabled) return false;
         const completedTeam = gameState.currentTurn;
+        const cMinerCount = gameState.units.filter(unit =>
+            unit.team === completedTeam && unit.pieceId === "cminer"
+        ).length;
+        const turnIncome = 1 + cMinerCount;
         let killustExpired = false;
         for (const unit of gameState.units) {
             if (unit.team === completedTeam) {
@@ -2838,8 +2917,8 @@
                 unit.killustUsedThisTurn = false;
             }
         }
-        // Turn income is granted to the team whose turn has just finished.
-        gameState.coins[completedTeam] += 1;
+        // Base income is one coin. Each surviving C. Miner adds one more coin.
+        gameState.coins[completedTeam] += turnIncome;
         updateCoins();
         animateCoinChange(completedTeam);
 
@@ -2859,8 +2938,17 @@
         if (killustExpired) renderUnits();
         else updateBoardHighlights();
         updateTurnUI();
-        setBoardHint(`${gameState.currentTurn} turn. Summon or move/attack. ${completedTeam} received +1 coin for completing its turn.${killustExpired ? " KILLUST has expired." : ""}`);
-        window.dispatchEvent(new CustomEvent("nullfield:turnchange", { detail: { currentTurn: gameState.currentTurn, incomeTeam: completedTeam, income: 1 } }));
+        setBoardHint(`${gameState.currentTurn} turn. Summon or move/attack. ${completedTeam} received +${turnIncome} coin${turnIncome === 1 ? "" : "s"} for completing its turn${cMinerCount ? ` (${cMinerCount} C. Miner bonus)` : ""}.${killustExpired ? " KILLUST has expired." : ""}`);
+        window.dispatchEvent(new CustomEvent("nullfield:turnchange", {
+            detail: {
+                currentTurn: gameState.currentTurn,
+                incomeTeam: completedTeam,
+                income: turnIncome,
+                baseIncome: 1,
+                cMinerCount,
+                cMinerIncome: cMinerCount
+            }
+        }));
         return true;
     }
 
@@ -2875,18 +2963,20 @@
 
     // ---------- Summoning ----------
     function renderSummonLists() {
-        renderSummonList("WHITE", elements.whitePieceList);
-        renderSummonList("BLACK", elements.blackPieceList);
+        renderSummonList("WHITE", elements.whitePieceList, false);
+        renderSummonList("BLACK", elements.blackPieceList, false);
+        renderSummonList("WHITE", elements.whiteSpecialPieceList, true);
+        renderSummonList("BLACK", elements.blackSpecialPieceList, true);
     }
 
-    function renderSummonList(team, container) {
+    function renderSummonList(team, container, specialOnly = false) {
         if (!container) return;
         container.innerHTML = "";
-        const pieces = Object.values(pieceRegistry);
+        const pieces = Object.values(pieceRegistry).filter(piece => Boolean(piece.special) === specialOnly);
         if (!pieces.length) {
             const empty = document.createElement("div");
             empty.className = "empty-piece-list";
-            empty.textContent = "NO UNITS REGISTERED";
+            empty.textContent = specialOnly ? "NO SPECIAL UNITS" : "NO UNITS REGISTERED";
             container.appendChild(empty);
             return;
         }
@@ -2897,7 +2987,7 @@
             const canSummon = team === gameState.currentTurn && canUseAction("summon", team) && affordable;
             const button = document.createElement("button");
             button.type = "button";
-            button.className = `summon-button${active ? " selected" : ""}`;
+            button.className = `${specialOnly ? "summon-button special-summon-button" : "summon-button"}${active ? " selected" : ""}`;
             button.setAttribute("aria-disabled", String(!canSummon));
             button.dataset.pieceId = piece.id;
             button.dataset.team = team;
