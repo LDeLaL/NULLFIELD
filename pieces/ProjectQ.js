@@ -22,7 +22,7 @@
         movement: MOVE_DISTANCE,
         range: MOVE_DISTANCE,
         description:
-            "Moves exactly two squares in any of the eight directions. It can attack an enemy on any of those destination squares for 2 damage. QU costs 10 coins and removes one unit within a five-square radius. XU costs 3 coins and teleports to any empty square along the board's outer perimeter; XU uses one move action.",
+            "Moves exactly two squares in any of the eight directions. It can attack an enemy on any of those destination squares for 2 damage. QU costs 10 coins and removes one enemy unit within a five-square radius. XU costs 3 coins and teleports to any empty square along the board's outer perimeter; XU uses one move action.",
         images: {
             WHITE: "./assets/pieces/Project.Q-white.png",
             BLACK: "./assets/pieces/Project.Q-black.png"
