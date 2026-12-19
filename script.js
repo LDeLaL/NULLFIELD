@@ -1036,6 +1036,83 @@
         addTimedSquareEffect(square, "fipler-precision-impact", 520);
     }
 
+    // ALIPADRA: dusty western movement, a sharp quick-draw strike, and
+    // a sheriff-star capture burst. These effects are visual-only.
+    function animateAlipadraMoveTrail(fromSquare, toSquare, drawTrail = true) {
+        if (!fromSquare || !toSquare) return;
+
+        const original = fromSquare.querySelector(".board-piece-image");
+        if (original) {
+            const afterimage = original.cloneNode(true);
+            afterimage.className = "alipadra-move-afterimage";
+            afterimage.removeAttribute("alt");
+            afterimage.setAttribute("aria-hidden", "true");
+            afterimage.draggable = false;
+            fromSquare.appendChild(afterimage);
+            const cleanup = () => { if (afterimage.isConnected) afterimage.remove(); };
+            afterimage.addEventListener("animationend", cleanup, { once: true });
+            window.setTimeout(cleanup, 390);
+        }
+
+        addTimedSquareEffect(fromSquare, "alipadra-dust-kickup", 520);
+        if (drawTrail) createPieceScreenBeam(fromSquare, toSquare, "alipadra-dust-trail", 330);
+    }
+
+    function animateAlipadraLanding(square) {
+        addTimedSquareEffect(square, "alipadra-landing-dust", 650);
+    }
+
+    function animateAlipadraQuickdraw(fromSquare, toSquare) {
+        if (!fromSquare || !toSquare) return;
+        createPieceScreenBeam(fromSquare, toSquare, "alipadra-quickdraw-tracer", 205);
+        addTimedSquareEffect(fromSquare, "alipadra-quickdraw-muzzle", 390);
+        const image = fromSquare.querySelector(".board-piece-image");
+        if (image && typeof image.animate === "function") {
+            image.animate([
+                { transform: "translate(0,0) scale(1) rotate(0deg)", filter: "brightness(1)" },
+                { transform: "translate(-3px,1px) scale(.91) rotate(-3deg)", filter: "brightness(1.65) sepia(.2) drop-shadow(0 0 9px rgba(242,190,104,.88))", offset: .32 },
+                { transform: "translate(1px,0) scale(1.045) rotate(1deg)", filter: "brightness(1.28) drop-shadow(0 0 6px rgba(219,164,91,.62))", offset: .68 },
+                { transform: "translate(0,0) scale(1) rotate(0deg)", filter: "brightness(1)" }
+            ], { duration: 245, easing: "cubic-bezier(.12,.82,.2,1)" });
+        }
+    }
+
+    function animateAlipadraCapturedPiece(square) {
+        const original = square?.querySelector(".board-piece-image");
+        if (original) {
+            const rect = original.getBoundingClientRect();
+            const ghost = original.cloneNode(true);
+            ghost.className = "alipadra-capture-ghost";
+            ghost.removeAttribute("alt");
+            ghost.setAttribute("aria-hidden", "true");
+            ghost.draggable = false;
+            ghost.style.left = `${rect.left}px`;
+            ghost.style.top = `${rect.top}px`;
+            ghost.style.width = `${rect.width}px`;
+            ghost.style.height = `${rect.height}px`;
+            document.body.appendChild(ghost);
+            const cleanup = () => { if (ghost.isConnected) ghost.remove(); };
+            ghost.addEventListener("animationend", cleanup, { once: true });
+            window.setTimeout(cleanup, 620);
+        }
+
+        const burst = addTimedSquareEffect(square, "alipadra-capture-burst", 760);
+        if (burst) {
+            for (let index = 0; index < 8; index += 1) {
+                const spark = document.createElement("span");
+                spark.className = "alipadra-capture-spark";
+                spark.style.setProperty("--alipadra-spark-angle", `${index * 45 + 10}deg`);
+                spark.style.setProperty("--alipadra-spark-delay", `${(index % 4) * 18}ms`);
+                burst.appendChild(spark);
+            }
+        }
+    }
+
+    function animateAlipadraImpact(square, damage) {
+        addTimedSquareEffect(square, "alipadra-quickdraw-impact", 560);
+        animateDamageImpact(square, damage);
+    }
+
     function animateFiplerHyperShotRay(unit, ray) {
         const sourceSquare = elements.board.querySelector(
             `.board-square[data-row="${unit.row}"][data-col="${unit.col}"]`
@@ -1595,6 +1672,34 @@
                                 { transform: `translate(${dx * .1}px, ${dy * .1}px) scale(1.12) rotate(7deg)`, opacity: 1, offset: .72, filter: "brightness(1.8) drop-shadow(0 0 14px rgba(206,174,255,.98))" },
                                 { transform: "translate(0, 0) scale(1) rotate(0deg)", opacity: 1, filter: "brightness(1) drop-shadow(0 1px 1px rgba(0,0,0,.28))" }
                             ], { duration: animation.duration || 310, easing: "cubic-bezier(.12,.86,.2,1)" });
+                        } else if (unit.pieceId === "alipadra") {
+                            // Low launch, short airborne arc, and dusty landing.
+                            const colTravel = unit.col - animation.fromCol;
+                            const lean = Math.max(-9, Math.min(9, colTravel * 3));
+                            image.animate([
+                                {
+                                    transform: `translate(${dx}px, ${dy}px) translateY(2px) scale(.74,.82) rotate(${-lean}deg)`,
+                                    opacity: .34,
+                                    filter: "sepia(.18) brightness(1.22) drop-shadow(0 0 7px rgba(219,164,91,.5))"
+                                },
+                                {
+                                    transform: `translate(${dx * .57}px, ${dy * .57 - 17}px) scale(1.08,1.13) rotate(${lean * .45}deg)`,
+                                    opacity: 1,
+                                    offset: .5,
+                                    filter: "sepia(.12) brightness(1.18) drop-shadow(0 7px 5px rgba(106,69,35,.28))"
+                                },
+                                {
+                                    transform: `translate(${dx * .07}px, ${dy * .07}px) scale(1.13,.91) rotate(${lean * .2}deg)`,
+                                    opacity: 1,
+                                    offset: .82,
+                                    filter: "brightness(1.18) drop-shadow(0 0 9px rgba(231,183,105,.58))"
+                                },
+                                {
+                                    transform: "translate(0, 0) scale(1) rotate(0deg)",
+                                    opacity: 1,
+                                    filter: "brightness(1) drop-shadow(0 1px 1px rgba(0,0,0,.28))"
+                                }
+                            ], { duration: animation.duration || 430, easing: "cubic-bezier(.16,.78,.2,1)" });
                         } else if (unit.pieceId === "fipler") {
                             image.animate([
                                 { transform: `translate(${dx}px, ${dy}px) scale(.74) skew(-8deg, 6deg)`, opacity: .34, filter: "brightness(1.55) drop-shadow(0 0 10px rgba(196,151,255,.72))" },
@@ -2800,6 +2905,7 @@
             if (unit.pieceId === "projectq") animateProjectQMoveTrail(fromSquare, moveDestinationSquare);
             if (unit.pieceId === "lagaxy") animateLagaxyAfterimage(fromSquare);
             if (unit.pieceId === "fipler") animateFiplerMoveTrail(fromSquare, fromRow, fromCol, row, col);
+            if (unit.pieceId === "alipadra") animateAlipadraMoveTrail(fromSquare, moveDestinationSquare);
             if (unit.pieceId === "y") animateYPathAfterimages(fromRow, fromCol, row, col);
             if (unit.pieceId === "pifer") animatePifeRMoveTrail(fromSquare, moveDestinationSquare);
             if (unit.pieceId === "lumin") animateLuminMoveBeam(fromSquare, moveDestinationSquare);
@@ -2820,7 +2926,9 @@
             );
             if (unit.pieceId === "oert") animateOertMoveImpact(destinationSquare);
             if (unit.pieceId === "y") animateYMoveImpact(destinationSquare);
-            if (unit.pieceId === "raes") {
+            if (unit.pieceId === "alipadra") {
+                animateAlipadraLanding(destinationSquare);
+            } else if (unit.pieceId === "raes") {
                 animateRaesMoveFlash(destinationSquare);
                 animateRaesHeavyLanding(destinationSquare);
             } else if (unit.pieceId === "kilikal") {
@@ -2855,6 +2963,8 @@
             );
             if (unit.pieceId === "projectq") {
                 animateProjectQAttack(attackerSquare, targetSquare);
+            } else if (unit.pieceId === "alipadra") {
+                animateAlipadraQuickdraw(attackerSquare, targetSquare);
             } else if (unit.pieceId === "lagaxy") {
                 animateLagaxyAttackBeam(attackerSquare, targetSquare);
             } else if (unit.pieceId === "fipler") {
@@ -2891,7 +3001,8 @@
             if (wasDestroyed) {
                 // Captures normally advance the attacker. Lagaxy only stays put
                 // when the target was reached by its long-range column attack.
-                animateCapturedPiece(targetSquare);
+                if (unit.pieceId === "alipadra") animateAlipadraCapturedPiece(targetSquare);
+                else animateCapturedPiece(targetSquare);
                 gameState.units = gameState.units.filter(candidate => candidate.id !== target.id);
                 gameState.selectedUnitId = unit.id;
                 addCoins(unit.team, 1);
@@ -2905,6 +3016,7 @@
                     if (unit.pieceId === "fipler") animateFiplerWeaponRecoil(attackerSquare);
                 } else {
                     if (unit.pieceId === "oert") animateOertAfterimage(attackerSquare);
+                    if (unit.pieceId === "alipadra") animateAlipadraMoveTrail(attackerSquare, targetSquare, false);
                     if (unit.pieceId === "projectq") {
                         const projectQDestination = elements.board.querySelector(
                             `.board-square[data-row="${row}"][data-col="${col}"]`
@@ -2941,7 +3053,9 @@
                     });
                     if (unit.pieceId === "oert") animateOertMoveImpact(targetSquare);
                     if (unit.pieceId === "y") animateYMoveImpact(targetSquare);
-                    if (unit.pieceId === "raes") {
+                    if (unit.pieceId === "alipadra") {
+                        animateAlipadraLanding(targetSquare);
+                    } else if (unit.pieceId === "raes") {
                         animateRaesMoveFlash(targetSquare);
                         animateRaesHeavyLanding(targetSquare);
                     } else if (unit.pieceId === "kilikal") animateKilikalMoveBlood(targetSquare);
@@ -2955,7 +3069,8 @@
                 }
                 showUnitInfo(unit);
             } else {
-                animateDamageImpact(targetSquare, damage);
+                if (unit.pieceId === "alipadra") animateAlipadraImpact(targetSquare, damage);
+                else animateDamageImpact(targetSquare, damage);
                 renderUnits({ type: "hit", unitId: target.id });
                 if (unit.pieceId === "fipler") animateFiplerWeaponRecoil(attackerSquare);
             }
