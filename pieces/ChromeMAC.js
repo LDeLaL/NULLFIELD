@@ -1,7 +1,7 @@
 /* =========================================
    NULLFIELD - CHROMEMAC
    Exact three-square movement in all eight directions.
-   Basic forward damage is resolved after a successful move.
+   Landing strike damages all eight adjacent squares after a successful move.
    ========================================= */
 (function () {
     "use strict";
@@ -21,9 +21,9 @@
         health: 5,
         attack: 0,
         movement: MOVE_DISTANCE,
-        range: "2 FORWARD",
+        range: "8 ADJACENT",
         description:
-            "Moves exactly three squares in any of the eight directions. It jumps directly to the destination; the two intermediate squares are not destinations. The landing square must be empty. After moving, it deals 3 damage to enemy units on the next two squares in the same direction. Its own landing square is never damaged. ENFUSE costs 7 coins and deals 5 damage to every other unit within a three-square radius, including allies.",
+            "Moves exactly three squares in any of the eight directions. It jumps directly to the destination; the two intermediate squares are not destinations. The landing square must be empty. After moving, it deals 2 damage to enemy units in all eight adjacent squares around its landing square. ENFUSE costs 7 coins and deals 5 damage to every other unit within a three-square radius, including allies.",
         images: {
             WHITE: "./assets/pieces/ChromeMAC-white.png",
             BLACK: "./assets/pieces/ChromeMAC-black.png"
@@ -42,7 +42,7 @@
         },
 
         // ChromeMAC has no direct click-to-attack action. Its basic damage
-        // resolves automatically along its forward lane after a move.
+        // resolves automatically around its landing square after a move.
         getAttackTargets() {
             return [];
         }
