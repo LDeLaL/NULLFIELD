@@ -1,0 +1,208 @@
+/* =========================================
+   NULLFIELD - CHROMEMAC
+   Artwork sizing and chrome-violet movement / ENFUSE effects.
+   ========================================= */
+
+.board-piece-image[src*="/ChromeMAC-"],
+.summon-piece-image[src*="/ChromeMAC-"] {
+    display: block;
+    object-fit: contain;
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-drag: none;
+}
+
+.board-piece-image[src*="/ChromeMAC-"] {
+    width: 84%;
+    height: 84%;
+    position: relative;
+    z-index: 2;
+    filter: drop-shadow(0 1px 2px rgba(0, 0, 0, .34));
+}
+
+.summon-piece-image[src*="/ChromeMAC-"] {
+    width: 42px;
+    height: 42px;
+    flex: 0 0 42px;
+}
+
+#info-image[src*="/ChromeMAC-"] {
+    object-fit: contain;
+}
+
+.chromemac-move-afterimage {
+    position: absolute;
+    z-index: 5;
+    left: 8%;
+    top: 8%;
+    width: 84%;
+    height: 84%;
+    object-fit: contain;
+    pointer-events: none;
+    user-select: none;
+    -webkit-user-drag: none;
+    filter: brightness(1.42) contrast(1.12)
+        drop-shadow(0 0 6px rgba(190, 157, 255, .95));
+    animation: chromemac-afterimage 330ms cubic-bezier(.12, .8, .2, 1) both;
+}
+
+@keyframes chromemac-afterimage {
+    0% { opacity: .82; transform: scale(.98) translate(0, 0); }
+    100% { opacity: 0; transform: scale(.72) translate(-5px, 4px); }
+}
+
+/* The dash beam remains aligned while the board is zoomed or panned. */
+.chromemac-move-beam,
+.chromemac-enfuse-beam {
+    position: fixed;
+    z-index: 10084;
+    height: 15px;
+    pointer-events: none;
+    transform: translateY(-50%) rotate(var(--piece-beam-angle, 0deg)) scaleX(0);
+    transform-origin: 0 50%;
+    animation: chromemac-beam-flight var(--piece-beam-duration, 280ms)
+        cubic-bezier(.08, .82, .16, 1) both;
+    will-change: transform, opacity;
+}
+
+.chromemac-enfuse-beam {
+    z-index: 10086;
+    height: 23px;
+}
+
+.chromemac-move-beam::before,
+.chromemac-enfuse-beam::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 50%;
+    width: 100%;
+    height: 3px;
+    transform: translateY(-50%);
+    border-radius: 999px;
+    background: linear-gradient(90deg,
+        rgba(145, 102, 213, .08),
+        rgba(177, 143, 242, .86) 48%,
+        rgba(240, 230, 255, .98) 88%,
+        #fff);
+    box-shadow: 0 0 6px rgba(197, 169, 255, .96),
+        0 0 15px rgba(146, 101, 221, .78);
+}
+
+.chromemac-enfuse-beam::before {
+    height: 5px;
+    box-shadow: 0 0 9px rgba(223, 201, 255, .98),
+        0 0 22px rgba(160, 113, 241, .9);
+}
+
+.chromemac-move-beam::after,
+.chromemac-enfuse-beam::after {
+    content: "";
+    position: absolute;
+    left: 100%;
+    top: 50%;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    transform: translate(-50%, -50%);
+    background: radial-gradient(circle, #fff 0 18%, rgba(223, 206, 255, .98) 40%, rgba(151, 104, 230, .3) 72%, transparent 78%);
+    box-shadow: 0 0 8px 2px rgba(222, 204, 255, .92),
+        0 0 17px 4px rgba(153, 108, 235, .75);
+}
+
+@keyframes chromemac-beam-flight {
+    0% { opacity: 0; transform: translateY(-50%) rotate(var(--piece-beam-angle, 0deg)) scaleX(0); }
+    24% { opacity: 1; transform: translateY(-50%) rotate(var(--piece-beam-angle, 0deg)) scaleX(1); }
+    100% { opacity: 0; transform: translateY(-50%) rotate(var(--piece-beam-angle, 0deg)) scaleX(1); }
+}
+
+.chromemac-launch-flash,
+.chromemac-landing-flash,
+.chromemac-forward-impact,
+.chromemac-enfuse-core,
+.chromemac-enfuse-impact {
+    position: absolute;
+    z-index: 7;
+    inset: 0;
+    display: block;
+    pointer-events: none;
+}
+
+.chromemac-launch-flash::before,
+.chromemac-landing-flash::before,
+.chromemac-forward-impact::before,
+.chromemac-enfuse-core::before,
+.chromemac-enfuse-impact::before {
+    content: "";
+    position: absolute;
+    inset: 13%;
+    border-radius: 50%;
+}
+
+.chromemac-launch-flash::before {
+    border: 1.5px solid rgba(194, 163, 255, .92);
+    background: rgba(139, 95, 213, .24);
+    box-shadow: 0 0 12px rgba(170, 132, 242, .72);
+    animation: chromemac-launch 360ms ease-out both;
+}
+
+.chromemac-landing-flash::before {
+    border: 2px solid rgba(232, 220, 255, .96);
+    background: radial-gradient(circle, rgba(207, 180, 255, .48), rgba(125, 82, 194, .05) 72%);
+    box-shadow: 0 0 16px rgba(183, 145, 255, .8), inset 0 0 10px rgba(211, 189, 255, .4);
+    animation: chromemac-landing 470ms cubic-bezier(.15, .75, .2, 1) both;
+}
+
+.chromemac-forward-impact::before {
+    border: 2px solid rgba(225, 204, 255, .96);
+    background: radial-gradient(circle, rgba(203, 172, 255, .46), rgba(132, 87, 208, .12) 65%, transparent 78%);
+    box-shadow: 0 0 13px rgba(181, 138, 255, .85), inset 0 0 8px rgba(216, 194, 255, .5);
+    animation: chromemac-impact 560ms cubic-bezier(.12, .72, .22, 1) both;
+}
+
+.chromemac-enfuse-core::before {
+    inset: -5%;
+    border: 2px solid rgba(231, 218, 255, .98);
+    background: radial-gradient(circle, rgba(217, 194, 255, .68), rgba(154, 107, 237, .32) 42%, transparent 72%);
+    box-shadow: 0 0 18px rgba(182, 139, 255, .98), inset 0 0 14px rgba(229, 213, 255, .75);
+    animation: chromemac-enfuse-core 880ms cubic-bezier(.12, .72, .2, 1) both;
+}
+
+.chromemac-enfuse-impact::before {
+    inset: 8%;
+    border: 2px solid rgba(231, 214, 255, .96);
+    background: radial-gradient(circle, rgba(190, 146, 255, .48), rgba(139, 89, 224, .14) 64%, transparent 78%);
+    box-shadow: 0 0 15px rgba(172, 125, 249, .88);
+    animation: chromemac-enfuse-hit 680ms cubic-bezier(.12, .72, .22, 1) both;
+}
+
+@keyframes chromemac-launch {
+    0% { opacity: 0; transform: scale(.35); }
+    35% { opacity: 1; transform: scale(1.08); }
+    100% { opacity: 0; transform: scale(1.34); }
+}
+
+@keyframes chromemac-landing {
+    0% { opacity: 0; transform: scale(.35); }
+    38% { opacity: 1; transform: scale(1.05); }
+    100% { opacity: 0; transform: scale(1.42); }
+}
+
+@keyframes chromemac-impact {
+    0% { opacity: 0; transform: scale(.42) rotate(0deg); }
+    32% { opacity: 1; transform: scale(1.06) rotate(25deg); }
+    100% { opacity: 0; transform: scale(1.34) rotate(50deg); }
+}
+
+@keyframes chromemac-enfuse-core {
+    0% { opacity: 0; transform: scale(.18); }
+    25% { opacity: 1; transform: scale(.72); }
+    72% { opacity: .9; transform: scale(1.34); }
+    100% { opacity: 0; transform: scale(1.72); }
+}
+
+@keyframes chromemac-enfuse-hit {
+    0% { opacity: 0; transform: scale(.28) rotate(-22deg); }
+    35% { opacity: 1; transform: scale(1.08) rotate(0deg); }
+    100% { opacity: 0; transform: scale(1.5) rotate(22deg); }
+}
