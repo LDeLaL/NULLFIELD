@@ -1180,7 +1180,7 @@
         renderSummonLists();
         renderUnits();
         showUnitInfo(unit);
-        setBoardHint("PROJECT. Q · QU: choose any highlighted unit within five tiles. QU removes that unit and costs 10 coins; it does not use a move action.");
+        setBoardHint("PROJECT. Q · QU: choose a GOLD-highlighted unit within five tiles. QU removes that unit and costs 10 coins; it does not use a move action.");
         return true;
     }
 
@@ -1268,7 +1268,7 @@
         renderSummonLists();
         renderUnits();
         showUnitInfo(unit);
-        setBoardHint("PROJECT. Q · XU: choose one of the highlighted empty corner squares. Teleporting costs 3 coins and uses one move action.");
+        setBoardHint("PROJECT. Q · XU: choose a CYAN-highlighted empty corner square. Teleporting costs 3 coins and uses one move action.");
         return true;
     }
 
@@ -1319,10 +1319,6 @@
             fromRect,
             duration: 620
         });
-        const arrivalSquare = elements.board.querySelector(
-            `.board-square[data-row="${row}"][data-col="${col}"]`
-        );
-        addTimedSquareEffect(arrivalSquare, "projectq-xu-gate", 720);
         showUnitInfo(unit);
         updateTacticalPopupContent(unit);
         setBoardHint(`${unit.team} Project. Q used XU to fold from ${fromCoordinate} to ${unit.coordinate}. 3 coins spent; one move action used.`);
@@ -1659,18 +1655,35 @@
             ghost.setAttribute("aria-hidden", "true");
             ghost.draggable = false;
             fromSquare.appendChild(ghost);
-            window.setTimeout(() => { if (ghost.isConnected) ghost.remove(); }, 430);
+            window.setTimeout(() => { if (ghost.isConnected) ghost.remove(); }, 390);
         }
-        createPieceScreenBeam(fromSquare, toSquare, "projectq-move-ribbon", 285);
-        addTimedSquareEffect(fromSquare, "projectq-move-departure", 470);
-        addTimedSquareEffect(toSquare, "projectq-move-arrival", 570);
+        createPieceScreenBeam(fromSquare, toSquare, "projectq-move-ribbon", 260);
+        addTimedSquareEffect(fromSquare, "projectq-move-departure", 390);
+        addTimedSquareEffect(toSquare, "projectq-move-arrival", 470);
+    }
+
+    // A successful capture already showed the attack beam and impact. Only add
+    // a quiet landing cue here; do not draw a second beam over the attack.
+    function animateProjectQCaptureLanding(fromSquare, toSquare) {
+        if (!fromSquare || !toSquare) return;
+        const original = fromSquare.querySelector(".board-piece-image");
+        if (original) {
+            const ghost = original.cloneNode(true);
+            ghost.className = "projectq-move-afterimage projectq-capture-afterimage";
+            ghost.removeAttribute("alt");
+            ghost.setAttribute("aria-hidden", "true");
+            ghost.draggable = false;
+            fromSquare.appendChild(ghost);
+            window.setTimeout(() => { if (ghost.isConnected) ghost.remove(); }, 330);
+        }
+        addTimedSquareEffect(toSquare, "projectq-move-arrival", 420);
     }
 
     function animateProjectQAttack(fromSquare, toSquare) {
         if (!fromSquare || !toSquare) return;
-        createPieceScreenBeam(fromSquare, toSquare, "projectq-attack-beam", 250);
-        addTimedSquareEffect(fromSquare, "projectq-move-departure", 390);
-        addTimedSquareEffect(toSquare, "projectq-attack-impact", 540);
+        createPieceScreenBeam(fromSquare, toSquare, "projectq-attack-beam", 235);
+        addTimedSquareEffect(fromSquare, "projectq-attack-launch", 310);
+        addTimedSquareEffect(toSquare, "projectq-attack-impact", 490);
     }
 
     function animateProjectQQu(sourceSquare, targetSquare) {
@@ -1709,9 +1722,10 @@
 
     function animateProjectQXu(fromSquare, toSquare) {
         if (!fromSquare || !toSquare) return;
-        addTimedSquareEffect(fromSquare, "projectq-xu-gate", 720);
-        addTimedSquareEffect(toSquare, "projectq-xu-gate", 720);
-        createPieceScreenBeam(fromSquare, toSquare, "projectq-xu-beam", 570);
+        // XU is a fold/teleport, not a projectile: paired portals are clearer
+        // than a long beam crossing the entire board.
+        addTimedSquareEffect(fromSquare, "projectq-xu-gate projectq-xu-gate-origin", 690);
+        addTimedSquareEffect(toSquare, "projectq-xu-gate projectq-xu-gate-destination", 690);
     }
 
     function animateOertAfterimage(square) {
@@ -2167,6 +2181,8 @@
             square.classList.toggle("hardcore-target", !pending && hardcoreKeys.has(key));
             square.classList.toggle("lagaxy-teleport-target", !pending && targetingLagaxy && lagaxyKeys.has(key));
             square.classList.toggle("fipler-hypershot-target", !pending && targetingFipler && fiplerKeys.has(key));
+            square.classList.toggle("projectq-move-target", !pending && selected?.pieceId === "projectq" && !targetingProjectQ && moveKeys.has(key));
+            square.classList.toggle("projectq-attack-target", !pending && selected?.pieceId === "projectq" && !targetingProjectQ && attackKeys.has(key));
             square.classList.toggle("projectq-qu-target", !pending && targetingProjectQQu && projectQQuKeys.has(key));
             square.classList.toggle("projectq-xu-target", !pending && targetingProjectQXu && projectQXuKeys.has(key));
         });
@@ -2887,7 +2903,7 @@
                         const projectQDestination = elements.board.querySelector(
                             `.board-square[data-row="${row}"][data-col="${col}"]`
                         );
-                        animateProjectQMoveTrail(attackerSquare, projectQDestination);
+                        animateProjectQCaptureLanding(attackerSquare, projectQDestination);
                     }
                     if (unit.pieceId === "lagaxy") animateLagaxyAfterimage(attackerSquare);
                     if (unit.pieceId === "fipler") animateFiplerMoveTrail(attackerSquare, attackerFromRow, attackerFromCol, row, col);
