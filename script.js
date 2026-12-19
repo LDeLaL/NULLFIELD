@@ -263,12 +263,12 @@
     }
 
     // QU uses a circular five-square radius measured between tile centers.
-    // It can remove either team's units, but never targets Project. Q itself.
+    // It can remove enemy units only; friendly units are never valid targets.
     function getProjectQQuTargets(unit) {
         if (!unit || unit.pieceId !== "projectq") return [];
         const radiusSquared = 5 * 5;
         return gameState.units
-            .filter(candidate => candidate.id !== unit.id)
+            .filter(candidate => candidate.team === enemyOf(unit.team))
             .filter(candidate => {
                 const rowDistance = candidate.row - unit.row;
                 const colDistance = candidate.col - unit.col;
@@ -1169,7 +1169,7 @@
             return false;
         }
         if (getProjectQQuTargets(unit).length === 0) {
-            setBoardHint("QU has no units within its five-square radius.");
+            setBoardHint("QU has no enemy units within its five-square radius.");
             return false;
         }
 
@@ -1183,7 +1183,7 @@
         renderSummonLists();
         renderUnits();
         showUnitInfo(unit);
-        setBoardHint("PROJECT. Q · QU: choose a PURPLE-highlighted unit within five tiles. QU removes that unit and costs 10 coins; it does not use a move action.");
+        setBoardHint("PROJECT. Q · QU: choose a PURPLE-highlighted enemy unit within five tiles. QU removes that enemy and costs 10 coins; it does not use a move action.");
         return true;
     }
 
@@ -1191,11 +1191,15 @@
         if (!unit || unit.pieceId !== "projectq" || gameState.pendingProjectQQuUnitId !== unit.id) return false;
         if (unit.team !== gameState.currentTurn || !canUseAction("move", unit.team)) return false;
         if (!containsPosition(getProjectQQuTargets(unit), row, col)) {
-            setBoardHint("QU can only remove a unit within five tiles of Project. Q.");
+            setBoardHint("QU can only remove an enemy unit within five tiles of Project. Q.");
             return false;
         }
         const target = getUnitAt(row, col);
-        if (!target || target.id === unit.id) return false;
+        if (!target || target.id === unit.id || target.team !== enemyOf(unit.team)) {
+            setBoardHint("QU can only remove an enemy unit within five tiles of Project. Q.");
+            updateBoardHighlights();
+            return false;
+        }
         if (!gameState.cheatEnabled && gameState.coins[unit.team] < 10) {
             gameState.pendingProjectQQuUnitId = null;
             updateBoardHighlights();
@@ -1358,7 +1362,7 @@
             const quState = getProjectQButtonState(unit, "qu");
             const xuState = getProjectQButtonState(unit, "xu");
             elements.tacticalPopupTitle.textContent = `${unit.team} PROJECT. Q · QU / XU`;
-            elements.tacticalPopupDescription.textContent = "QU costs 10 coins: choose and erase one unit within a five-square radius (either team). XU costs 3 coins: teleport to any empty square along the board edge and use one move action.";
+            elements.tacticalPopupDescription.textContent = "QU costs 10 coins: choose and erase one enemy unit within a five-square radius. XU costs 3 coins: teleport to any empty square along the board edge and use one move action.";
             elements.tacticalPopupStatus.textContent = `QU: ${quState.disabled ? quState.text : "READY"}  ·  XU: ${xuState.disabled ? xuState.text : "READY"}`;
             elements.tacticalPopupButton.dataset.unitId = String(unit.id);
             elements.tacticalPopupButton.textContent = quState.text;
@@ -2184,7 +2188,6 @@
             square.classList.toggle("hardcore-target", !pending && hardcoreKeys.has(key));
             square.classList.toggle("lagaxy-teleport-target", !pending && targetingLagaxy && lagaxyKeys.has(key));
             square.classList.toggle("fipler-hypershot-target", !pending && targetingFipler && fiplerKeys.has(key));
-            square.classList.toggle("projectq-move-target", !pending && selected?.pieceId === "projectq" && !targetingProjectQ && moveKeys.has(key));
             square.classList.toggle("projectq-attack-target", !pending && selected?.pieceId === "projectq" && !targetingProjectQ && attackKeys.has(key));
             square.classList.toggle("projectq-qu-target", !pending && targetingProjectQQu && projectQQuKeys.has(key));
             square.classList.toggle("projectq-xu-target", !pending && targetingProjectQXu && projectQXuKeys.has(key));
