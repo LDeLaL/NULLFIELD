@@ -6,7 +6,7 @@
     "use strict";
 
     const BOARD_SIZE = 20;
-    const INITIAL_COINS = 5;
+    const INITIAL_COINS = 7;
     const DEPLOYMENT_DEPTH = 7;
     const MAX_ACTIONS_PER_TURN = 2;
     const ZOOM_MIN = 0.4;
@@ -25,10 +25,10 @@
         units: [],
         nextUnitId: 1,
         pendingSummon: null,
-        pendingLagaxyTeleportUnitId: null,
-        pendingFiplerShotUnitId: null,
-        pendingProjectQQuUnitId: null,
-        pendingProjectQXuUnitId: null,
+        pendingLagaxyTeleportUnitId: { WHITE: null, BLACK: null },
+        pendingFiplerShotUnitId: { WHITE: null, BLACK: null },
+        pendingProjectQQuUnitId: { WHITE: null, BLACK: null },
+        pendingProjectQXuUnitId: { WHITE: null, BLACK: null },
         selectedUnitId: null,
         zoom: 1,
         panX: 0,
@@ -112,6 +112,63 @@
     const getSelectedUnit = () => gameState.units.find(unit => unit.id === gameState.selectedUnitId) || null;
     const getCoordinate = (row, col) => `${String.fromCharCode(65 + col)}${BOARD_SIZE - row}`;
     const inBounds = (row, col) => row >= 0 && row < BOARD_SIZE && col >= 0 && col < BOARD_SIZE;
+    const PENDING_TACTICAL_KEYS = [
+        "pendingLagaxyTeleportUnitId",
+        "pendingFiplerShotUnitId",
+        "pendingProjectQQuUnitId",
+        "pendingProjectQXuUnitId"
+    ];
+
+    function getPendingUnitId(stateKey, team) {
+        if (!isValidTeam(team)) return null;
+        const pendingByTeam = gameState[stateKey];
+        return pendingByTeam && typeof pendingByTeam === "object"
+            ? pendingByTeam[team] ?? null
+            : null;
+    }
+
+    function setPendingUnitId(stateKey, team, unitId) {
+        if (!isValidTeam(team)) return false;
+        if (!gameState[stateKey] || typeof gameState[stateKey] !== "object") {
+            gameState[stateKey] = { WHITE: null, BLACK: null };
+        }
+        gameState[stateKey][team] = unitId;
+        return true;
+    }
+
+    function clearPendingUnitId(stateKey, team, expectedUnitId = null) {
+        if (!isValidTeam(team)) return false;
+        const pendingByTeam = gameState[stateKey];
+        if (!pendingByTeam || typeof pendingByTeam !== "object") return false;
+        if (expectedUnitId !== null && pendingByTeam[team] !== expectedUnitId) return false;
+        pendingByTeam[team] = null;
+        return true;
+    }
+
+    function clearAllPendingTacticalActions() {
+        for (const stateKey of PENDING_TACTICAL_KEYS) {
+            gameState[stateKey] = { WHITE: null, BLACK: null };
+        }
+    }
+
+    function clearPendingActionsForUnit(unitId) {
+        for (const stateKey of PENDING_TACTICAL_KEYS) {
+            for (const team of ["WHITE", "BLACK"]) {
+                clearPendingUnitId(stateKey, team, unitId);
+            }
+        }
+    }
+
+    function prunePendingTacticalActions() {
+        for (const stateKey of PENDING_TACTICAL_KEYS) {
+            for (const team of ["WHITE", "BLACK"]) {
+                const pendingId = getPendingUnitId(stateKey, team);
+                if (pendingId !== null && !gameState.units.some(unit => unit.id === pendingId && unit.team === team)) {
+                    clearPendingUnitId(stateKey, team, pendingId);
+                }
+            }
+        }
+    }
 
     function setBoardHint(message) {
         if (elements.boardStatus) elements.boardStatus.textContent = message;
@@ -181,22 +238,22 @@
             return { text: "AVAILABLE AFTER SUMMON", disabled: true, armed: false, status: "Deploy Raes before activating HARDCORE." };
         }
         if (entity.hardcoreArmed) {
-            return { text: "HARDCORE ARMED · NEXT MOVE", disabled: true, armed: true, status: "Armed. The next successful landing will damage adjacent enemies." };
+            return { text: "HARDCORE ARMED · NEXT MOVE", disabled: true, armed: true, status: "HARDCORE remains armed across turns. Its next successful landing deals 1 damage to adjacent enemies." };
         }
 
         const canActivate = gameState.phase === "PLAY" &&
             entity.team === gameState.currentTurn &&
             canUseAction("move", entity.team);
-        const hasCoins = gameState.cheatEnabled || gameState.coins[entity.team] >= 2;
+        const hasCoins = gameState.cheatEnabled || gameState.coins[entity.team] >= 3;
         const text = !hasCoins
-            ? "NEED 2 COINS"
+            ? "NEED 3 COINS"
             : canActivate
-                ? gameState.cheatEnabled ? "ACTIVATE HARDCORE · FREE" : "ACTIVATE HARDCORE · 2 COINS"
+                ? gameState.cheatEnabled ? "ACTIVATE HARDCORE · FREE" : "ACTIVATE HARDCORE · 3 COINS"
                 : "YOUR TURN ONLY";
         const status = !hasCoins
-            ? "You need 2 coins to activate this ability."
+            ? "You need 3 coins to activate this ability."
             : canActivate
-                ? `${gameState.cheatEnabled ? "CHEAT MODE: no coins will be spent. " : "Costs 2 coins. "}Does not consume a turn action.`
+                ? `${gameState.cheatEnabled ? "CHEAT MODE: no coins will be spent. " : "Costs 3 coins. "}Consumes one turn action. The charge remains armed until its next successful landing.`
                 : `Available during ${entity.team}'s turn when a move action is available.`;
         return { text, disabled: !canActivate || !hasCoins, armed: false, status };
     }
@@ -206,7 +263,7 @@
             return { text: "AVAILABLE AFTER SUMMON", disabled: true, armed: false, status: "Deploy Kilikal before activating KILLUST." };
         }
         if (entity.killustActive) {
-            return { text: "KILLUST ACTIVE · NEXT ACTION", disabled: true, armed: true, status: "KILLUST is active. Its next move or attack consumes the effect." };
+            return { text: "KILLUST ACTIVE · NEXT MOVE / ATTACK", disabled: true, armed: true, status: "KILLUST is active. Its next successful move or attack consumes the effect; it persists across turns until then." };
         }
         if (entity.killustUsedThisTurn) {
             return { text: "KILLUST USED · THIS TURN", disabled: true, armed: false, status: "KILLUST can only be activated once per turn." };
@@ -224,7 +281,7 @@
         const status = !hasCoins
             ? "You need 3 coins to activate KILLUST."
             : canActivate
-                ? `${gameState.cheatEnabled ? "CHEAT MODE: no coins will be spent. " : "Costs 3 coins. "}Does not consume a turn action. Active until your current turn ends.`
+                ? `${gameState.cheatEnabled ? "CHEAT MODE: no coins will be spent. " : "Costs 3 coins. "}Consumes one turn action. The effect remains armed across turns until Kilikal's next successful move or attack.`
                 : `Available during ${entity.team}'s turn when a move action is available.`;
         return { text, disabled: !canActivate || !hasCoins, armed: false, status };
     }
@@ -251,7 +308,7 @@
         const status = !hasCoins
             ? "You need 8 coins to activate SOLVERN."
             : canActivate
-                ? `${gameState.cheatEnabled ? "CHEAT MODE: no coins will be spent. " : "Costs 8 coins. "}Deals 3 damage to enemy units on Lumin's horizontal row. Does not consume a turn action.`
+                ? `${gameState.cheatEnabled ? "CHEAT MODE: no coins will be spent. " : "Costs 8 coins. "}Deals 2 damage to enemy units on Lumin's horizontal row. Consumes one turn action.`
                 : `Available during ${entity.team}'s turn when a move action is available.`;
         return { text, disabled: !canActivate || !hasCoins, armed: false, status };
     }
@@ -318,20 +375,20 @@
             entity.team === gameState.currentTurn &&
             canUseAction("move", entity.team);
         const hasTargets = getChromeMACEnfuseTargets(entity).length > 0;
-        const hasCoins = gameState.cheatEnabled || gameState.coins[entity.team] >= 7;
+        const hasCoins = gameState.cheatEnabled || gameState.coins[entity.team] >= 8;
         const text = !hasTargets
             ? "ENFUSE · NO TARGETS"
             : !hasCoins
-                ? "ENFUSE · NEED 7 COINS"
+                ? "ENFUSE · NEED 8 COINS"
                 : canActivate
-                    ? gameState.cheatEnabled ? "ACTIVATE ENFUSE · FREE" : "ACTIVATE ENFUSE · 7 COINS"
+                    ? gameState.cheatEnabled ? "ACTIVATE ENFUSE · FREE" : "ACTIVATE ENFUSE · 8 COINS"
                     : "ENFUSE · YOUR TURN ONLY";
         const status = !hasTargets
             ? "There are no enemy units within ChromeMAC's three-square radius."
             : !hasCoins
-                ? "You need 7 coins to activate ENFUSE."
+                ? "You need 8 coins to activate ENFUSE."
                 : canActivate
-                    ? `${gameState.cheatEnabled ? "CHEAT MODE: no coins will be spent. " : "Costs 7 coins. "}Deals 5 damage to enemy units only within a three-square radius. Allied units are unaffected. Does not consume a move action.`
+                    ? `${gameState.cheatEnabled ? "CHEAT MODE: no coins will be spent. " : "Costs 8 coins. "}Deals 4 damage to enemy units only within a three-square radius. Allied units are unaffected. Consumes one turn action.`
                     : `Available during ${entity.team}'s turn when a move action is available.`;
         return { text, disabled: !canActivate || !hasTargets || !hasCoins, armed: false, status };
     }
@@ -379,28 +436,28 @@
         if (entity.isPreview) {
             return { text: "AVAILABLE AFTER SUMMON", disabled: true, armed: false, status: "Deploy Fipler before activating HYPER SHOT." };
         }
-        if (gameState.pendingFiplerShotUnitId === entity.id) {
-            return { text: "CANCEL HYPER SHOT", disabled: false, armed: true, status: "Choose one highlighted diagonal direction. Canceling spends no coins." };
+        if (getPendingUnitId("pendingFiplerShotUnitId", entity.team) === entity.id) {
+            return { text: "CANCEL HYPER SHOT", disabled: false, armed: true, status: "Choose a highlighted diagonal target. The 7-coin cost and activation action were already spent; canceling does not refund them." };
         }
 
         const canActivate = gameState.phase === "PLAY" &&
             entity.team === gameState.currentTurn &&
             canUseAction("move", entity.team);
         const hasTargets = getFiplerAvailableDirections(entity).length > 0;
-        const hasCoins = gameState.cheatEnabled || gameState.coins[entity.team] >= 5;
+        const hasCoins = gameState.cheatEnabled || gameState.coins[entity.team] >= 7;
         const text = !hasTargets
             ? "NO DIAGONAL TARGETS"
             : !hasCoins
-                ? "NEED 5 COINS"
+                ? "NEED 7 COINS"
                 : canActivate
-                    ? gameState.cheatEnabled ? "SELECT HYPER SHOT · FREE" : "SELECT HYPER SHOT · 5 COINS"
+                    ? gameState.cheatEnabled ? "SELECT HYPER SHOT · FREE" : "SELECT HYPER SHOT · 7 COINS"
                     : "YOUR TURN ONLY";
         const status = !hasTargets
             ? "There are no enemy units on any diagonal ray."
             : !hasCoins
-                ? "You need 5 coins to activate HYPER SHOT."
+                ? "You need 7 coins to activate HYPER SHOT."
                 : canActivate
-                    ? `${gameState.cheatEnabled ? "CHEAT MODE: no coins will be spent. " : "Costs 5 coins. "}Choose a diagonal direction to deal 6 damage to every enemy unit along that ray. Does not consume a turn action.`
+                    ? `${gameState.cheatEnabled ? "CHEAT MODE: no coins will be spent. " : "Costs 7 coins. "}Choose a diagonal direction to deal 4 damage to every enemy unit along that ray. Activation consumes one turn action; the armed shot remains available until used or canceled.`
                     : `Available during ${entity.team}'s turn when a move action is available.`;
         return { text, disabled: !canActivate || !hasTargets || !hasCoins, armed: false, status };
     }
@@ -409,31 +466,34 @@
         if (entity.isPreview) {
             return { text: "AVAILABLE AFTER SUMMON", disabled: true, armed: false, status: "Deploy Lagaxy before activating its tactical ability." };
         }
-        if (gameState.pendingLagaxyTeleportUnitId === entity.id) {
-            return { text: "CANCEL TELEPORT", disabled: false, armed: true, status: "Choose an empty highlighted square in the three vertical attack columns. Canceling does not spend coins or an action." };
+        if (getPendingUnitId("pendingLagaxyTeleportUnitId", entity.team) === entity.id) {
+            return { text: "CANCEL TELEPORT", disabled: false, armed: true, status: "Choose an empty highlighted square in the three vertical attack columns. The 12-coin cost and activation action were already spent; canceling does not refund them." };
         }
 
         const canActivate = gameState.phase === "PLAY" &&
             entity.team === gameState.currentTurn &&
             canUseAction("move", entity.team);
-        const hasCoins = gameState.cheatEnabled || gameState.coins[entity.team] >= 10;
+        const hasCoins = gameState.cheatEnabled || gameState.coins[entity.team] >= 12;
         const text = !hasCoins
-            ? "NEED 10 COINS"
+            ? "NEED 12 COINS"
             : canActivate
-                ? gameState.cheatEnabled ? "SELECT TELEPORT · FREE" : "SELECT TELEPORT · 10 COINS"
+                ? gameState.cheatEnabled ? "SELECT TELEPORT · FREE" : "SELECT TELEPORT · 12 COINS"
                 : "YOUR TURN ONLY";
         const status = !hasCoins
-            ? "You need 10 coins to activate LAGAXY."
+            ? "You need 12 coins to activate LAGAXY."
             : canActivate
-                ? `${gameState.cheatEnabled ? "CHEAT MODE: no coins will be spent. " : "Costs 10 coins. "}Choose an empty square in the three vertical attack columns. Teleporting uses one move action and deals 8 damage to enemy units in the surrounding eight squares.`
+                ? `${gameState.cheatEnabled ? "CHEAT MODE: no coins will be spent. " : "Costs 12 coins. "}Choose an empty square in the three vertical attack columns. Activation consumes one turn action. Choose an empty square in the three columns; the armed teleport remains available until used or canceled and deals 6 damage to adjacent enemies.`
                 : `Available during ${entity.team}'s turn when a move action is available.`;
         return { text, disabled: !canActivate || !hasCoins, armed: false, status };
     }
 
     function getProjectQButtonState(entity, ability) {
         const isQu = ability === "qu";
-        const pendingId = isQu ? gameState.pendingProjectQQuUnitId : gameState.pendingProjectQXuUnitId;
-        const cost = isQu ? 10 : 3;
+        const pendingId = getPendingUnitId(
+            isQu ? "pendingProjectQQuUnitId" : "pendingProjectQXuUnitId",
+            entity.team
+        );
+        const cost = isQu ? 13 : 3;
         const targets = isQu ? getProjectQQuTargets(entity) : getProjectQXuTargets(entity);
         const abilityName = isQu ? "QU" : "XU";
 
@@ -444,7 +504,8 @@
             return {
                 text: `CANCEL ${abilityName}`,
                 disabled: false,
-                armed: true
+                armed: true,
+                status: `${abilityName} is armed and will remain available across turns until used or canceled. The ${cost}-coin cost and activation action have already been spent; canceling does not refund them.`
             };
         }
         const canActivate = gameState.phase === "PLAY" &&
@@ -459,7 +520,14 @@
                 : canActivate
                     ? gameState.cheatEnabled ? `SELECT ${abilityName} · FREE` : `SELECT ${abilityName} · ${cost} COINS`
                     : "YOUR TURN ONLY";
-        return { text, disabled: !canActivate || !hasCoins || !hasTargets, armed: false };
+        const status = !hasTargets
+            ? (isQu ? "QU has no enemy units within five squares." : "XU has no empty outer-edge square available.")
+            : !hasCoins
+                ? `You need ${cost} coins to activate ${abilityName}.`
+                : canActivate
+                    ? `${gameState.cheatEnabled ? "CHEAT MODE: no coins will be spent. " : `Costs ${cost} coins. `}Activation consumes one turn action. The target selection stays armed across turns until used or canceled.`
+                    : `Available during ${entity.team}'s turn when a move action is available.`;
+        return { text, disabled: !canActivate || !hasCoins || !hasTargets, armed: false, status };
     }
 
     function applyProjectQButtonState(button, entity, ability) {
@@ -587,21 +655,25 @@
         if (!unit || unit.pieceId !== "raes" || unit.hardcoreArmed) return false;
 
         if (gameState.phase !== "PLAY" || unit.team !== gameState.currentTurn || !canUseAction("move", unit.team)) {
-            setBoardHint("HARDCORE can only be activated for your Raes during your turn when a move action is available.");
+            setBoardHint("HARDCORE can only be activated for your Raes during your turn when an action is available.");
             showUnitInfo(unit);
             updateTacticalPopupContent(unit);
             return false;
         }
-        if ((!gameState.cheatEnabled && gameState.coins[unit.team] < 2) || !spendCoins(unit.team, 2)) {
-            setBoardHint("HARDCORE requires 2 coins.");
+        if (!gameState.cheatEnabled && gameState.coins[unit.team] < 3) {
+            setBoardHint("HARDCORE requires 3 coins.");
             showUnitInfo(unit);
             updateTacticalPopupContent(unit);
+            return false;
+        }
+        if (!spendCoins(unit.team, 3)) return false;
+        if (!useAction("move", unit.team)) {
+            addCoins(unit.team, 3);
             return false;
         }
 
         unit.hardcoreArmed = true;
         gameState.selectedUnitId = unit.id;
-        // Refresh the board immediately so the pending blast radius is visible.
         renderUnits({ type: "hardcore", unitId: unit.id });
         const chargeSquare = elements.board.querySelector(
             `.board-square[data-row="${unit.row}"][data-col="${unit.col}"]`
@@ -609,10 +681,11 @@
         animateRaesHardcoreCharge(chargeSquare);
         showUnitInfo(unit);
         updateTacticalPopupContent(unit);
-        setBoardHint(`${unit.team} Raes activated HARDCORE. Red marks show the possible blast squares around its next legal landing.`);
+        setBoardHint(`${unit.team} Raes activated HARDCORE. One action and 3 coins were spent. The charge remains armed until its next successful landing, even across turns.`);
         window.dispatchEvent(new CustomEvent("nullfield:abilityactivated", {
-            detail: { unit: { ...unit }, ability: "HARDCORE", coinCost: 2 }
+            detail: { unit: { ...unit }, ability: "HARDCORE", coinCost: 3, actionCost: 1 }
         }));
+        finishTurnIfReady();
         return true;
     }
 
@@ -621,15 +694,20 @@
         if (!unit || unit.pieceId !== "kilikal" || unit.killustActive) return false;
 
         if (gameState.phase !== "PLAY" || unit.team !== gameState.currentTurn || !canUseAction("move", unit.team)) {
-            setBoardHint("KILLUST can only be activated for your Kilikal during your turn when a move action is available.");
+            setBoardHint("KILLUST can only be activated for your Kilikal during its turn when an action is available.");
             showUnitInfo(unit);
             updateTacticalPopupContent(unit);
             return false;
         }
-        if ((!gameState.cheatEnabled && gameState.coins[unit.team] < 3) || !spendCoins(unit.team, 3)) {
+        if (!gameState.cheatEnabled && gameState.coins[unit.team] < 3) {
             setBoardHint("KILLUST requires 3 coins.");
             showUnitInfo(unit);
             updateTacticalPopupContent(unit);
+            return false;
+        }
+        if (!spendCoins(unit.team, 3)) return false;
+        if (!useAction("move", unit.team)) {
+            addCoins(unit.team, 3);
             return false;
         }
 
@@ -643,10 +721,11 @@
         animateKilikalKillustCharge(chargeSquare);
         showUnitInfo(unit);
         updateTacticalPopupContent(unit);
-        setBoardHint(`${unit.team} Kilikal activated KILLUST. Its movement and attack range are now two orthogonal squares until the end of this turn.`);
+        setBoardHint(`${unit.team} Kilikal activated KILLUST. One action and 3 coins were spent. Its movement and attack range is now two orthogonal squares until its next successful move or attack, even across turns.`);
         window.dispatchEvent(new CustomEvent("nullfield:abilityactivated", {
-            detail: { unit: { ...unit }, ability: "KILLUST", coinCost: 3, duration: "current-turn" }
+            detail: { unit: { ...unit }, ability: "KILLUST", coinCost: 3, actionCost: 1, duration: "until-next-successful-action" }
         }));
+        finishTurnIfReady();
         return true;
     }
 
@@ -680,6 +759,10 @@
             updateTacticalPopupContent(unit);
             return false;
         }
+        if (!useAction("move", unit.team)) {
+            addCoins(unit.team, 8);
+            return false;
+        }
 
         const captured = [];
         const survivingHitIds = [];
@@ -707,7 +790,7 @@
                 `.board-square[data-row="${target.row}"][data-col="${target.col}"]`
             );
             impactSquares.push({ row: target.row, col: target.col, isBarrier: target.pieceId === "barrier" });
-            target.health -= 3;
+            target.health -= 2;
 
             if (target.health <= 0) {
                 animateCapturedPiece(targetSquare);
@@ -736,18 +819,19 @@
             const square = elements.board.querySelector(
                 `.board-square[data-row="${pos.row}"][data-col="${pos.col}"]`
             );
-            if (!pos.isBarrier) animateDamageImpact(square, 3);
+            if (!pos.isBarrier) animateDamageImpact(square, 2);
         }
         const affectedCount = targets.length;
         const destroyedCount = captured.length;
-        const message = `SOLVERN dealt 3 damage to ${affectedCount} unit${affectedCount === 1 ? "" : "s"} on row ${BOARD_SIZE - unit.row}. ${destroyedCount} unit${destroyedCount === 1 ? " was" : "s were"} removed${enemyCaptures ? `; +${enemyCaptures} coin${enemyCaptures === 1 ? "" : "s"} for enemy capture${enemyCaptures === 1 ? "" : "s"}` : ""}.`;
+        const message = `SOLVERN dealt 2 damage to ${affectedCount} unit${affectedCount === 1 ? "" : "s"} on row ${BOARD_SIZE - unit.row}. ${destroyedCount} unit${destroyedCount === 1 ? " was" : "s were"} removed${enemyCaptures ? `; +${enemyCaptures} coin${enemyCaptures === 1 ? "" : "s"} for enemy capture${enemyCaptures === 1 ? "" : "s"}` : ""}.`;
 
         window.dispatchEvent(new CustomEvent("nullfield:abilityactivated", {
             detail: {
                 unit: { ...unit },
                 ability: "SOLVERN",
                 coinCost: 8,
-                damage: 3,
+                damage: 2,
+                actionCost: 1,
                 affected: targets.map(target => ({ ...target })),
                 captured,
                 enemyCaptureReward: enemyCaptures
@@ -759,6 +843,7 @@
         showUnitInfo(unit);
         updateTacticalPopupContent(unit);
         setBoardHint(`${unit.team} Lumin activated SOLVERN. ${message}`);
+        finishTurnIfReady();
         return true;
     }
 
@@ -766,25 +851,28 @@
         const unit = gameState.units.find(candidate => candidate.id === unitId);
         if (!unit || unit.pieceId !== "lagaxy") return false;
 
-        // Pressing the button again cancels target selection without charging anything.
-        if (gameState.pendingLagaxyTeleportUnitId === unit.id) {
-            gameState.pendingLagaxyTeleportUnitId = null;
-            gameState.pendingFiplerShotUnitId = null;
+        if (getPendingUnitId("pendingLagaxyTeleportUnitId", unit.team) === unit.id) {
+            clearPendingUnitId("pendingLagaxyTeleportUnitId", unit.team, unit.id);
             updateBoardHighlights();
             showUnitInfo(unit);
             updateTacticalPopupContent(unit);
-            setBoardHint("LAGAXY teleport canceled. No coins or move action were spent.");
+            setBoardHint("LAGAXY teleport selection canceled. The 12-coin cost and activation action are not refunded.");
             return true;
         }
 
+        const existingLagaxyPending = getPendingUnitId("pendingLagaxyTeleportUnitId", unit.team);
+        if (existingLagaxyPending !== null && existingLagaxyPending !== unit.id) {
+            setBoardHint("Your team already has a LAGAXY teleport armed. Use or cancel it before arming another.");
+            return false;
+        }
         if (gameState.phase !== "PLAY" || unit.team !== gameState.currentTurn || !canUseAction("move", unit.team)) {
-            setBoardHint("LAGAXY's tactical ability can only be used by your Lagaxy during your turn when a move action is available.");
+            setBoardHint("LAGAXY's tactical ability can only be activated during your turn when an action is available.");
             showUnitInfo(unit);
             updateTacticalPopupContent(unit);
             return false;
         }
-        if (!gameState.cheatEnabled && gameState.coins[unit.team] < 10) {
-            setBoardHint("LAGAXY's tactical ability requires 10 coins.");
+        if (!gameState.cheatEnabled && gameState.coins[unit.team] < 12) {
+            setBoardHint("LAGAXY's tactical ability requires 12 coins.");
             showUnitInfo(unit);
             updateTacticalPopupContent(unit);
             return false;
@@ -795,21 +883,29 @@
             updateTacticalPopupContent(unit);
             return false;
         }
+        if (!spendCoins(unit.team, 12)) return false;
+        if (!useAction("move", unit.team)) {
+            addCoins(unit.team, 12);
+            return false;
+        }
 
         gameState.pendingSummon = null;
+        clearPendingActionsForUnit(unit.id);
         gameState.selectedUnitId = unit.id;
-        gameState.pendingLagaxyTeleportUnitId = unit.id;
+        setPendingUnitId("pendingLagaxyTeleportUnitId", unit.team, unit.id);
         hideTacticalPopup();
         renderSummonLists();
         renderUnits();
         showUnitInfo(unit);
-        setBoardHint("LAGAXY TELEPORT: choose an empty highlighted square in the three vertical attack columns. The landing uses one move action and deals 8 damage to enemy units in the eight surrounding squares.");
+        setBoardHint("LAGAXY TELEPORT ARMED: 12 coins and one action were spent. Choose an empty square in the three vertical attack columns when it is your turn; the selection remains active across turns until used or canceled.");
+        finishTurnIfReady();
         return true;
     }
 
     function performLagaxyTeleport(unit, row, col) {
-        if (!unit || unit.pieceId !== "lagaxy" || gameState.pendingLagaxyTeleportUnitId !== unit.id) return false;
-        if (unit.team !== gameState.currentTurn || !canUseAction("move", unit.team)) return false;
+        if (!unit || unit.pieceId !== "lagaxy" ||
+            getPendingUnitId("pendingLagaxyTeleportUnitId", unit.team) !== unit.id) return false;
+        if (gameState.phase !== "PLAY" || unit.team !== gameState.currentTurn) return false;
         if (!containsPosition(getLagaxyTeleportTargets(unit), row, col)) {
             setBoardHint("Choose an empty highlighted square within Lagaxy's three vertical attack columns.");
             return false;
@@ -823,30 +919,11 @@
         );
         const fromRect = fromSquare?.getBoundingClientRect();
 
-        // The move is checked before charging; CHEAT mode bypasses only the coin cost.
-        if (!gameState.cheatEnabled && gameState.coins[unit.team] < 10) {
-            gameState.pendingLagaxyTeleportUnitId = null;
-            gameState.pendingFiplerShotUnitId = null;
-            updateBoardHighlights();
-            showUnitInfo(unit);
-            setBoardHint("LAGAXY's tactical ability requires 10 coins.");
-            return false;
-        }
-        if (!useAction("move", unit.team)) return false;
-        if (!spendCoins(unit.team, 10)) {
-            // This should only be reachable if the balance changed between validation and payment.
-            gameState.actions.moveCount = Math.max(0, gameState.actions.moveCount - 1);
-            gameState.actions.totalCount = Math.max(0, gameState.actions.totalCount - 1);
-            updateTurnUI();
-            return false;
-        }
-
         animateLagaxyPortalGate(fromSquare, "out");
         unit.row = row;
         unit.col = col;
         unit.coordinate = getCoordinate(row, col);
-        gameState.pendingLagaxyTeleportUnitId = null;
-        gameState.pendingFiplerShotUnitId = null;
+        clearPendingUnitId("pendingLagaxyTeleportUnitId", unit.team, unit.id);
 
         const adjacentOffsets = [
             [-1, -1], [-1, 0], [-1, 1],
@@ -869,7 +946,7 @@
                 `.board-square[data-row="${targetRow}"][data-col="${targetCol}"]`
             );
             const before = { ...target };
-            target.health = Math.max(0, (Number(target.health) || 0) - 8);
+            target.health = Math.max(0, (Number(target.health) || 0) - 6);
             const destroyed = target.health <= 0;
             impactSquares.push({ row: targetRow, col: targetCol, destroyed, isBarrier: target.pieceId === "barrier" });
 
@@ -879,7 +956,7 @@
             } else {
                 hitUnitIds.push(target.id);
             }
-            affected.push({ target: before, damage: 8, healthAfter: target.health, destroyed });
+            affected.push({ target: before, damage: 6, healthAfter: target.health, destroyed });
         }
 
         // The tactical blast emits a blue pulse over all eight surrounding
@@ -920,22 +997,23 @@
                 `.board-square[data-row="${impact.row}"][data-col="${impact.col}"]`
             );
             if (impact.isBarrier) animateBarrierBlockImpact(square);
-            else if (!impact.destroyed) animateDamageImpact(square, 8);
+            else if (!impact.destroyed) animateDamageImpact(square, 6);
         }
 
         showUnitInfo(unit);
         updateTacticalPopupContent(unit);
         const message = affected.length
-            ? `The blast dealt 8 damage to ${affected.length} unit${affected.length === 1 ? "" : "s"}${captured.length ? ` and removed ${captured.length}` : ""}${enemyCaptures ? `; +${enemyCaptures} coin${enemyCaptures === 1 ? "" : "s"} for enemy capture` : ""}.`
+            ? `The blast dealt 6 damage to ${affected.length} unit${affected.length === 1 ? "" : "s"}${captured.length ? ` and removed ${captured.length}` : ""}${enemyCaptures ? `; +${enemyCaptures} coin${enemyCaptures === 1 ? "" : "s"} for enemy capture` : ""}.`
             : "No units were in the eight surrounding squares, so the blast hit nothing.";
-        setBoardHint(`${unit.team} Lagaxy teleported from ${fromCoordinate} to ${unit.coordinate}. ${message}`);
+        setBoardHint(`${unit.team} Lagaxy teleported from ${fromCoordinate} to ${unit.coordinate}. ${message} The 12-coin cost and action were already paid when the ability was armed.`);
 
         window.dispatchEvent(new CustomEvent("nullfield:abilityactivated", {
             detail: {
                 unit: { ...unit },
                 ability: "LAGAXY",
-                coinCost: 10,
-                damage: 8,
+                coinCost: 12,
+                actionCost: 1,
+                damage: 6,
                 landing: { row, col, coordinate: unit.coordinate },
                 affected,
                 captured,
@@ -951,24 +1029,28 @@
         const unit = gameState.units.find(candidate => candidate.id === unitId);
         if (!unit || unit.pieceId !== "fipler") return false;
 
-        // Re-activating the button cancels directional selection without payment.
-        if (gameState.pendingFiplerShotUnitId === unit.id) {
-            gameState.pendingFiplerShotUnitId = null;
+        if (getPendingUnitId("pendingFiplerShotUnitId", unit.team) === unit.id) {
+            clearPendingUnitId("pendingFiplerShotUnitId", unit.team, unit.id);
             updateBoardHighlights();
             showUnitInfo(unit);
             updateTacticalPopupContent(unit);
-            setBoardHint("HYPER SHOT canceled. No coins were spent.");
+            setBoardHint("HYPER SHOT selection canceled. The 7-coin cost and activation action are not refunded.");
             return true;
         }
 
+        const existingFiplerPending = getPendingUnitId("pendingFiplerShotUnitId", unit.team);
+        if (existingFiplerPending !== null && existingFiplerPending !== unit.id) {
+            setBoardHint("Your team already has a HYPER SHOT armed. Use or cancel it before arming another.");
+            return false;
+        }
         if (gameState.phase !== "PLAY" || unit.team !== gameState.currentTurn || !canUseAction("move", unit.team)) {
-            setBoardHint("HYPER SHOT can only be activated for your Fipler during its team's turn when a move action is available.");
+            setBoardHint("HYPER SHOT can only be activated during your turn when an action is available.");
             showUnitInfo(unit);
             updateTacticalPopupContent(unit);
             return false;
         }
-        if (!gameState.cheatEnabled && gameState.coins[unit.team] < 5) {
-            setBoardHint("HYPER SHOT requires 5 coins.");
+        if (!gameState.cheatEnabled && gameState.coins[unit.team] < 7) {
+            setBoardHint("HYPER SHOT requires 7 coins.");
             showUnitInfo(unit);
             updateTacticalPopupContent(unit);
             return false;
@@ -979,21 +1061,27 @@
             updateTacticalPopupContent(unit);
             return false;
         }
+        if (!spendCoins(unit.team, 7)) return false;
+        if (!useAction("move", unit.team)) {
+            addCoins(unit.team, 7);
+            return false;
+        }
 
         gameState.pendingSummon = null;
-        gameState.pendingLagaxyTeleportUnitId = null;
+        clearPendingActionsForUnit(unit.id);
         gameState.selectedUnitId = unit.id;
-        gameState.pendingFiplerShotUnitId = unit.id;
+        setPendingUnitId("pendingFiplerShotUnitId", unit.team, unit.id);
         hideTacticalPopup();
         renderSummonLists();
         renderUnits();
         showUnitInfo(unit);
-        setBoardHint("FIPLER HYPER SHOT: choose a highlighted diagonal direction. The shot deals 6 damage to enemy units along the ray, passes through ordinary units, and stops at a Barrier.");
+        setBoardHint("FIPLER HYPER SHOT ARMED: 7 coins and one action were spent. Choose a highlighted diagonal direction on your turn; the shot deals 4 damage and remains armed across turns until used or canceled.");
+        finishTurnIfReady();
         return true;
     }
 
 
-    // Shared screen-space beam helper for effects that must stay aligned while the
+        // Shared screen-space beam helper for effects that must stay aligned while the
     // board is zoomed or panned. It is deliberately visual-only.
     function createPieceScreenBeam(startSquare, endSquare, className, duration = 260, delay = 0) {
         if (!startSquare || !endSquare) return null;
@@ -1206,8 +1294,9 @@
     }
 
     function performFiplerHyperShot(unit, row, col) {
-        if (!unit || unit.pieceId !== "fipler" || gameState.pendingFiplerShotUnitId !== unit.id) return false;
-        if (unit.team !== gameState.currentTurn || !canUseAction("move", unit.team)) return false;
+        if (!unit || unit.pieceId !== "fipler" ||
+            getPendingUnitId("pendingFiplerShotUnitId", unit.team) !== unit.id) return false;
+        if (gameState.phase !== "PLAY" || unit.team !== gameState.currentTurn) return false;
 
         const rowDiff = row - unit.row;
         const colDiff = col - unit.col;
@@ -1224,15 +1313,7 @@
             setBoardHint("There are no enemy units along that diagonal. Choose another highlighted direction.");
             return false;
         }
-        if (!spendCoins(unit.team, 5)) {
-            gameState.pendingFiplerShotUnitId = null;
-            updateBoardHighlights();
-            showUnitInfo(unit);
-            setBoardHint("HYPER SHOT requires 5 coins.");
-            return false;
-        }
-
-        gameState.pendingFiplerShotUnitId = null;
+        clearPendingUnitId("pendingFiplerShotUnitId", unit.team, unit.id);
         const captured = [];
         const survivingHitIds = [];
         const affected = [];
@@ -1243,11 +1324,11 @@
             const targetSquare = elements.board.querySelector(
                 `.board-square[data-row="${target.row}"][data-col="${target.col}"]`
             );
-            target.health -= 6;
+            target.health -= 4;
             const destroyed = target.health <= 0;
-            affected.push({ target: before, damage: 6, healthAfter: Math.max(0, target.health), destroyed });
+            affected.push({ target: before, damage: 4, healthAfter: Math.max(0, target.health), destroyed });
             if (target.pieceId !== "barrier") {
-                animateDamageImpact(targetSquare, 6);
+                animateDamageImpact(targetSquare, 4);
                 animateFiplerPrecisionImpact(targetSquare);
             }
 
@@ -1271,8 +1352,9 @@
             detail: {
                 unit: { ...unit },
                 ability: "HYPER SHOT",
-                coinCost: 5,
-                damage: 6,
+                coinCost: 7,
+                actionCost: 1,
+                damage: 4,
                 direction: { row: dr, col: dc },
                 affected: affected.map(item => ({ ...item.target, healthAfter: item.healthAfter, destroyed: item.destroyed })),
                 captured: captured.map(target => ({ ...target })),
@@ -1282,7 +1364,7 @@
 
         const destroyedCount = captured.length;
         const rayName = dr < 0 ? (dc < 0 ? "northwest" : "northeast") : (dc < 0 ? "southwest" : "southeast");
-        setBoardHint(`${unit.team} Fipler fired HYPER SHOT ${rayName}. ${targets.length} enemy unit${targets.length === 1 ? "" : "s"} took 6 damage; ${destroyedCount} captured${destroyedCount ? `, +${destroyedCount} coin${destroyedCount === 1 ? "" : "s"}` : ""}.`);
+        setBoardHint(`${unit.team} Fipler fired HYPER SHOT ${rayName}. ${targets.length} enemy unit${targets.length === 1 ? "" : "s"} took 4 damage; ${destroyedCount} captured${destroyedCount ? `, +${destroyedCount} coin${destroyedCount === 1 ? "" : "s"}` : ""}.`);
 
         if (checkGameOver()) return true;
         showUnitInfo(unit);
@@ -1294,44 +1376,58 @@
         const unit = gameState.units.find(candidate => candidate.id === unitId);
         if (!unit || unit.pieceId !== "projectq") return false;
 
-        if (gameState.pendingProjectQQuUnitId === unit.id) {
-            gameState.pendingProjectQQuUnitId = null;
+        if (getPendingUnitId("pendingProjectQQuUnitId", unit.team) === unit.id) {
+            clearPendingUnitId("pendingProjectQQuUnitId", unit.team, unit.id);
             updateBoardHighlights();
             showUnitInfo(unit);
             updateTacticalPopupContent(unit);
-            setBoardHint("PROJECT. Q QU canceled. No coins or move action were spent.");
+            setBoardHint("PROJECT. Q QU selection canceled. The 13-coin cost and activation action are not refunded.");
             return true;
         }
-        if (gameState.phase !== "PLAY" || unit.team !== gameState.currentTurn || !canUseAction("move", unit.team)) {
-            setBoardHint("QU can only be selected by your Project. Q during your turn when an action is available.");
+        if (getPendingUnitId("pendingProjectQXuUnitId", unit.team) !== null) {
+            setBoardHint("XU is already armed. Use it or cancel it before activating QU.");
             return false;
         }
-        if (!gameState.cheatEnabled && gameState.coins[unit.team] < 10) {
-            setBoardHint("QU requires 10 coins.");
+        const existingQuPending = getPendingUnitId("pendingProjectQQuUnitId", unit.team);
+        if (existingQuPending !== null && existingQuPending !== unit.id) {
+            setBoardHint("Your team already has a QU selection armed. Use or cancel it before arming another.");
+            return false;
+        }
+        if (gameState.phase !== "PLAY" || unit.team !== gameState.currentTurn || !canUseAction("move", unit.team)) {
+            setBoardHint("QU can only be activated by your Project. Q during its turn when an action is available.");
+            return false;
+        }
+        if (!gameState.cheatEnabled && gameState.coins[unit.team] < 13) {
+            setBoardHint("QU requires 13 coins.");
             return false;
         }
         if (getProjectQQuTargets(unit).length === 0) {
             setBoardHint("QU has no enemy units within its five-square radius.");
             return false;
         }
+        if (!spendCoins(unit.team, 13)) return false;
+        if (!useAction("move", unit.team)) {
+            addCoins(unit.team, 13);
+            return false;
+        }
 
         gameState.pendingSummon = null;
-        gameState.pendingLagaxyTeleportUnitId = null;
-        gameState.pendingFiplerShotUnitId = null;
-        gameState.pendingProjectQXuUnitId = null;
-        gameState.pendingProjectQQuUnitId = unit.id;
+        clearPendingActionsForUnit(unit.id);
+        setPendingUnitId("pendingProjectQQuUnitId", unit.team, unit.id);
         gameState.selectedUnitId = unit.id;
         hideTacticalPopup();
         renderSummonLists();
         renderUnits();
         showUnitInfo(unit);
-        setBoardHint("PROJECT. Q · QU: choose a PURPLE-highlighted enemy unit within five tiles. QU removes that enemy and costs 10 coins; it does not use a move action.");
+        setBoardHint("PROJECT. Q · QU ARMED: 13 coins and one action were spent. Choose an enemy within five tiles on your turn; the selection remains active across turns until used or canceled.");
+        finishTurnIfReady();
         return true;
     }
 
     function performProjectQQu(unit, row, col) {
-        if (!unit || unit.pieceId !== "projectq" || gameState.pendingProjectQQuUnitId !== unit.id) return false;
-        if (unit.team !== gameState.currentTurn || !canUseAction("move", unit.team)) return false;
+        if (!unit || unit.pieceId !== "projectq" ||
+            getPendingUnitId("pendingProjectQQuUnitId", unit.team) !== unit.id) return false;
+        if (gameState.phase !== "PLAY" || unit.team !== gameState.currentTurn) return false;
         if (!containsPosition(getProjectQQuTargets(unit), row, col)) {
             setBoardHint("QU can only remove an enemy unit within five tiles of Project. Q.");
             return false;
@@ -1342,14 +1438,6 @@
             updateBoardHighlights();
             return false;
         }
-        if (!gameState.cheatEnabled && gameState.coins[unit.team] < 10) {
-            gameState.pendingProjectQQuUnitId = null;
-            updateBoardHighlights();
-            showUnitInfo(unit);
-            setBoardHint("QU requires 10 coins.");
-            return false;
-        }
-        if (!spendCoins(unit.team, 10)) return false;
 
         const sourceSquare = elements.board.querySelector(
             `.board-square[data-row="${unit.row}"][data-col="${unit.col}"]`
@@ -1360,7 +1448,7 @@
         const targetSnapshot = { ...target };
         animateProjectQQu(sourceSquare, targetSquare);
         gameState.units = gameState.units.filter(candidate => candidate.id !== target.id);
-        gameState.pendingProjectQQuUnitId = null;
+        clearPendingUnitId("pendingProjectQQuUnitId", unit.team, unit.id);
         gameState.selectedUnitId = unit.id;
         renderUnits();
 
@@ -1368,7 +1456,8 @@
             detail: {
                 unit: { ...unit },
                 ability: "QU",
-                coinCost: 10,
+                coinCost: 13,
+                actionCost: 1,
                 target: targetSnapshot,
                 removed: targetSnapshot,
                 enemyCaptureReward: 0
@@ -1378,7 +1467,7 @@
         if (checkGameOver()) return true;
         showUnitInfo(unit);
         updateTacticalPopupContent(unit);
-        setBoardHint(`${unit.team} Project. Q used QU and erased ${targetSnapshot.team} ${targetSnapshot.name} at ${targetSnapshot.coordinate}. 10 coins spent; no move action consumed.`);
+        setBoardHint(`${unit.team} Project. Q used QU and erased ${targetSnapshot.team} ${targetSnapshot.name} at ${targetSnapshot.coordinate}. The 13-coin cost and action were already paid when QU was armed.`);
         return true;
     }
 
@@ -1386,16 +1475,25 @@
         const unit = gameState.units.find(candidate => candidate.id === unitId);
         if (!unit || unit.pieceId !== "projectq") return false;
 
-        if (gameState.pendingProjectQXuUnitId === unit.id) {
-            gameState.pendingProjectQXuUnitId = null;
+        if (getPendingUnitId("pendingProjectQXuUnitId", unit.team) === unit.id) {
+            clearPendingUnitId("pendingProjectQXuUnitId", unit.team, unit.id);
             updateBoardHighlights();
             showUnitInfo(unit);
             updateTacticalPopupContent(unit);
-            setBoardHint("PROJECT. Q XU canceled. No coins or move action were spent.");
+            setBoardHint("PROJECT. Q XU selection canceled. The 3-coin cost and activation action are not refunded.");
             return true;
         }
+        if (getPendingUnitId("pendingProjectQQuUnitId", unit.team) !== null) {
+            setBoardHint("QU is already armed. Use it or cancel it before activating XU.");
+            return false;
+        }
+        const existingXuPending = getPendingUnitId("pendingProjectQXuUnitId", unit.team);
+        if (existingXuPending !== null && existingXuPending !== unit.id) {
+            setBoardHint("Your team already has an XU selection armed. Use or cancel it before arming another.");
+            return false;
+        }
         if (gameState.phase !== "PLAY" || unit.team !== gameState.currentTurn || !canUseAction("move", unit.team)) {
-            setBoardHint("XU can only be selected by your Project. Q during your turn when a move action is available.");
+            setBoardHint("XU can only be activated by your Project. Q during its turn when an action is available.");
             return false;
         }
         if (!gameState.cheatEnabled && gameState.coins[unit.team] < 3) {
@@ -1406,33 +1504,31 @@
             setBoardHint("XU has no empty outer-edge square available.");
             return false;
         }
+        if (!spendCoins(unit.team, 3)) return false;
+        if (!useAction("move", unit.team)) {
+            addCoins(unit.team, 3);
+            return false;
+        }
 
         gameState.pendingSummon = null;
-        gameState.pendingLagaxyTeleportUnitId = null;
-        gameState.pendingFiplerShotUnitId = null;
-        gameState.pendingProjectQQuUnitId = null;
-        gameState.pendingProjectQXuUnitId = unit.id;
+        clearPendingActionsForUnit(unit.id);
+        setPendingUnitId("pendingProjectQXuUnitId", unit.team, unit.id);
         gameState.selectedUnitId = unit.id;
         hideTacticalPopup();
         renderSummonLists();
         renderUnits();
         showUnitInfo(unit);
-        setBoardHint("PROJECT. Q · XU: choose a PURPLE-highlighted empty square along the board edge. Teleporting costs 3 coins and uses one move action.");
+        setBoardHint("PROJECT. Q · XU ARMED: 3 coins and one action were spent. Choose an empty square along the board edge on your turn; the selection remains active across turns until used or canceled.");
+        finishTurnIfReady();
         return true;
     }
 
     function performProjectQXu(unit, row, col) {
-        if (!unit || unit.pieceId !== "projectq" || gameState.pendingProjectQXuUnitId !== unit.id) return false;
-        if (unit.team !== gameState.currentTurn || !canUseAction("move", unit.team)) return false;
+        if (!unit || unit.pieceId !== "projectq" ||
+            getPendingUnitId("pendingProjectQXuUnitId", unit.team) !== unit.id) return false;
+        if (gameState.phase !== "PLAY" || unit.team !== gameState.currentTurn) return false;
         if (!containsPosition(getProjectQXuTargets(unit), row, col)) {
             setBoardHint("XU can only land on an empty square along the outer edge of the board.");
-            return false;
-        }
-        if (!gameState.cheatEnabled && gameState.coins[unit.team] < 3) {
-            gameState.pendingProjectQXuUnitId = null;
-            updateBoardHighlights();
-            showUnitInfo(unit);
-            setBoardHint("XU requires 3 coins.");
             return false;
         }
 
@@ -1446,19 +1542,12 @@
         const destinationSquare = elements.board.querySelector(
             `.board-square[data-row="${row}"][data-col="${col}"]`
         );
-        if (!useAction("move", unit.team)) return false;
-        if (!spendCoins(unit.team, 3)) {
-            gameState.actions.moveCount = Math.max(0, gameState.actions.moveCount - 1);
-            gameState.actions.totalCount = Math.max(0, gameState.actions.totalCount - 1);
-            updateTurnUI();
-            return false;
-        }
 
         animateProjectQXu(fromSquare, destinationSquare);
         unit.row = row;
         unit.col = col;
         unit.coordinate = getCoordinate(row, col);
-        gameState.pendingProjectQXuUnitId = null;
+        clearPendingUnitId("pendingProjectQXuUnitId", unit.team, unit.id);
         gameState.selectedUnitId = unit.id;
         renderUnits({
             type: "projectq-xu",
@@ -1470,12 +1559,13 @@
         });
         showUnitInfo(unit);
         updateTacticalPopupContent(unit);
-        setBoardHint(`${unit.team} Project. Q used XU to fold from ${fromCoordinate} to ${unit.coordinate}. 3 coins spent; one move action used.`);
+        setBoardHint(`${unit.team} Project. Q used XU to fold from ${fromCoordinate} to ${unit.coordinate}. The 3-coin cost and action were already paid when XU was armed.`);
         window.dispatchEvent(new CustomEvent("nullfield:abilityactivated", {
             detail: {
                 unit: { ...unit },
                 ability: "XU",
                 coinCost: 3,
+                actionCost: 1,
                 from: fromCoordinate,
                 to: unit.coordinate,
                 landing: { row, col, coordinate: unit.coordinate }
@@ -1495,8 +1585,8 @@
             updateTacticalPopupContent(unit);
             return false;
         }
-        if (!gameState.cheatEnabled && gameState.coins[unit.team] < 7) {
-            setBoardHint("ENFUSE requires 7 coins.");
+        if (!gameState.cheatEnabled && gameState.coins[unit.team] < 8) {
+            setBoardHint("ENFUSE requires 8 coins.");
             showUnitInfo(unit);
             updateTacticalPopupContent(unit);
             return false;
@@ -1509,7 +1599,11 @@
             updateTacticalPopupContent(unit);
             return false;
         }
-        if (!spendCoins(unit.team, 7)) return false;
+        if (!spendCoins(unit.team, 8)) return false;
+        if (!useAction("move", unit.team)) {
+            addCoins(unit.team, 8);
+            return false;
+        }
 
         const sourceSquare = elements.board.querySelector(
             `.board-square[data-row="${unit.row}"][data-col="${unit.col}"]`
@@ -1529,23 +1623,23 @@
             const impact = addTimedSquareEffect(targetSquare, "chromemac-enfuse-impact", 760 + index * 25);
             if (impact) impact.style.setProperty("--chromemac-effect-delay", `${index * 25}ms`);
 
-            target.health = Math.max(0, (Number(target.health) || 0) - 5);
+            target.health = Math.max(0, (Number(target.health) || 0) - 4);
             const destroyed = target.health <= 0;
             if (target.pieceId === "barrier") animateBarrierBlockImpact(targetSquare);
-            else animateChromeMACDamageImpact(targetSquare, 5);
+            else animateChromeMACDamageImpact(targetSquare, 4);
             if (destroyed) {
                 animateChromeMACCapturedPiece(targetSquare);
                 captured.push(before);
             } else {
                 hitUnitIds.push(target.id);
             }
-            affected.push({ target: before, damage: 5, healthAfter: target.health, destroyed });
+            affected.push({ target: before, damage: 4, healthAfter: target.health, destroyed });
 
             window.dispatchEvent(new CustomEvent("nullfield:unitattacked", {
                 detail: {
                     attacker: { ...unit },
                     target: { ...before, health: target.health },
-                    damage: 5,
+                    damage: 4,
                     destroyed,
                     coinReward: destroyed && before.team !== unit.team ? 1 : 0,
                     attackerFrom: unit.coordinate,
@@ -1567,8 +1661,9 @@
             detail: {
                 unit: { ...unit },
                 ability: "ENFUSE",
-                coinCost: 7,
-                damage: 5,
+                coinCost: 8,
+                actionCost: 1,
+                damage: 4,
                 radius: 3,
                 affected,
                 captured,
@@ -1580,8 +1675,9 @@
 
         showUnitInfo(unit);
         updateTacticalPopupContent(unit);
-        const message = `ENFUSE dealt 5 damage to ${affected.length} enemy unit${affected.length === 1 ? "" : "s"} within a three-square radius. ${captured.length} unit${captured.length === 1 ? " was" : "s were"} removed${enemyCaptureReward ? `; +${enemyCaptureReward} coin${enemyCaptureReward === 1 ? "" : "s"} for enemy capture${enemyCaptureReward === 1 ? "" : "s"}` : ""}.`;
+        const message = `ENFUSE dealt 4 damage to ${affected.length} enemy unit${affected.length === 1 ? "" : "s"} within a three-square radius. ${captured.length} unit${captured.length === 1 ? " was" : "s were"} removed${enemyCaptureReward ? `; +${enemyCaptureReward} coin${enemyCaptureReward === 1 ? "" : "s"} for enemy capture${enemyCaptureReward === 1 ? "" : "s"}` : ""}.`;
         setBoardHint(`${unit.team} ChromeMAC activated ENFUSE. ${message}`);
+        finishTurnIfReady();
         return true;
     }
 
@@ -1605,8 +1701,8 @@
             const quState = getProjectQButtonState(unit, "qu");
             const xuState = getProjectQButtonState(unit, "xu");
             elements.tacticalPopupTitle.textContent = `${unit.team} PROJECT. Q · QU / XU`;
-            elements.tacticalPopupDescription.textContent = "QU costs 10 coins: choose and erase one enemy unit within a five-square radius. XU costs 3 coins: teleport to any empty square along the board edge and use one move action.";
-            elements.tacticalPopupStatus.textContent = `QU: ${quState.disabled ? quState.text : "READY"}  ·  XU: ${xuState.disabled ? xuState.text : "READY"}`;
+            elements.tacticalPopupDescription.textContent = "QU costs 13 coins and removes one enemy within five squares. XU costs 3 coins and teleports to an empty board-edge square. Activating either ability spends one action; target selection stays armed across turns until used or canceled.";
+            elements.tacticalPopupStatus.textContent = `QU: ${quState.armed ? "ARMED · WAITING FOR TARGET" : quState.disabled ? quState.text : "READY"}  ·  XU: ${xuState.armed ? "ARMED · WAITING FOR TARGET" : xuState.disabled ? xuState.text : "READY"}`;
             elements.tacticalPopupButton.dataset.unitId = String(unit.id);
             elements.tacticalPopupButton.textContent = quState.text;
             elements.tacticalPopupButton.disabled = quState.disabled;
@@ -1623,22 +1719,22 @@
         const state = getTacticalAbilityState(unit);
         if (unit.pieceId === "kilikal") {
             elements.tacticalPopupTitle.textContent = `${unit.team} KILIKAL · KILLUST`;
-            elements.tacticalPopupDescription.textContent = "Spend 3 coins to extend Kilikal's movement and attack range to two squares in the four orthogonal directions. The effect lasts until the end of this turn.";
+            elements.tacticalPopupDescription.textContent = "Spend 3 coins and one action to extend Kilikal's movement and attack range to two orthogonal squares. The effect remains armed across turns until its next successful move or attack.";
         } else if (unit.pieceId === "lumin") {
             elements.tacticalPopupTitle.textContent = `${unit.team} LUMIN · SOLVERN`;
-            elements.tacticalPopupDescription.textContent = "Spend 8 coins to deal 3 damage to enemy units on Lumin's horizontal row. SOLVERN does not consume a turn action.";
+            elements.tacticalPopupDescription.textContent = "Spend 8 coins and one action to deal 2 damage to enemy units on Lumin's horizontal row.";
         } else if (unit.pieceId === "lagaxy") {
             elements.tacticalPopupTitle.textContent = `${unit.team} LAGAXY · TELEPORT BLAST`;
-            elements.tacticalPopupDescription.textContent = "Spend 10 coins, then choose an empty square in Lagaxy's three vertical attack columns. Teleporting consumes one move action and deals 8 damage to enemy units in the eight surrounding squares.";
+            elements.tacticalPopupDescription.textContent = "Spend 12 coins and one action, then choose an empty square in Lagaxy's three vertical attack columns. Teleport there and deal 6 damage to enemy units in the eight surrounding squares. The selection stays armed across turns until used or canceled.";
         } else if (unit.pieceId === "fipler") {
             elements.tacticalPopupTitle.textContent = `${unit.team} FIPLER · HYPER SHOT`;
-            elements.tacticalPopupDescription.textContent = "Spend 5 coins and choose one diagonal direction. HYPER SHOT deals 6 damage to every enemy unit along that ray, passing through ordinary units. A Barrier stops the shot. It does not consume a turn action.";
+            elements.tacticalPopupDescription.textContent = "Spend 7 coins and one action, then choose one diagonal direction. HYPER SHOT deals 4 damage to every enemy unit along that ray, passing through ordinary units. A Barrier stops the shot. The selection stays armed across turns until used or canceled.";
         } else if (getNormalizedPieceId(unit) === "chromemac") {
             elements.tacticalPopupTitle.textContent = `${unit.team} CHROMEMAC · ENFUSE`;
-            elements.tacticalPopupDescription.textContent = "Spend 7 coins to deal 5 damage to enemy units only within a three-square radius. Allied units are unaffected. ENFUSE does not consume a move action.";
+            elements.tacticalPopupDescription.textContent = "Spend 8 coins and one action to deal 4 damage to enemy units only within a three-square radius. Allied units are unaffected.";
         } else {
             elements.tacticalPopupTitle.textContent = `${unit.team} RAES · HARDCORE`;
-            elements.tacticalPopupDescription.textContent = "Arms the next successful move or capture. On landing, deals 1 damage to every enemy unit in the surrounding 8 squares.";
+            elements.tacticalPopupDescription.textContent = "Spend 3 coins and one action to arm the next successful move or capture. On landing, deal 1 damage to every enemy unit in the surrounding 8 squares. The charge remains active across turns until used.";
         }
         elements.tacticalPopupStatus.textContent = state.status;
         applyTacticalAbilityButtonState(elements.tacticalPopupButton, unit);
@@ -2626,23 +2722,28 @@
 
     function updateBoardHighlights() {
         clearChromeMACHoverStrikePreview();
+        prunePendingTacticalActions();
         const selected = getSelectedUnit();
-        const lagaxyPendingUnit = gameState.units.find(unit => unit.id === gameState.pendingLagaxyTeleportUnitId) || null;
+        const activeTeam = gameState.currentTurn;
+        const getPendingUnit = stateKey => {
+            const pendingId = getPendingUnitId(stateKey, activeTeam);
+            return gameState.units.find(unit => unit.id === pendingId && unit.team === activeTeam) || null;
+        };
+        const lagaxyPendingUnit = getPendingUnit("pendingLagaxyTeleportUnitId");
         const targetingLagaxy = Boolean(lagaxyPendingUnit);
-        const fiplerPendingUnit = gameState.units.find(unit => unit.id === gameState.pendingFiplerShotUnitId) || null;
+        const fiplerPendingUnit = getPendingUnit("pendingFiplerShotUnitId");
         const targetingFipler = Boolean(fiplerPendingUnit);
-        const projectQQuPendingUnit = gameState.units.find(unit => unit.id === gameState.pendingProjectQQuUnitId) || null;
+        const projectQQuPendingUnit = getPendingUnit("pendingProjectQQuUnitId");
         const targetingProjectQQu = Boolean(projectQQuPendingUnit);
-        const projectQXuPendingUnit = gameState.units.find(unit => unit.id === gameState.pendingProjectQXuUnitId) || null;
+        const projectQXuPendingUnit = getPendingUnit("pendingProjectQXuUnitId");
         const targetingProjectQXu = Boolean(projectQXuPendingUnit);
         const targetingProjectQ = targetingProjectQQu || targetingProjectQXu;
         const canShowRanges = Boolean(selected &&
-            selected.team === gameState.currentTurn &&
-            canUseAction("move", selected.team) &&
-            !targetingLagaxy && !targetingFipler && !targetingProjectQ);
+            selected.team === activeTeam &&
+            canUseAction("move", selected.team));
         const targets = getLegalTargets(selected);
-        const moveKeys = new Set(((targetingLagaxy || targetingFipler || targetingProjectQ) ? [] : targets.moves).map(pos => `${pos.row},${pos.col}`));
-        const attackKeys = new Set(((targetingLagaxy || targetingFipler || targetingProjectQ) ? [] : targets.attacks).map(pos => `${pos.row},${pos.col}`));
+        const moveKeys = new Set(targets.moves.map(pos => `${pos.row},${pos.col}`));
+        const attackKeys = new Set(targets.attacks.map(pos => `${pos.row},${pos.col}`));
         const attackPreviewKeys = new Set();
 
         // Show the theoretical attack-only area faintly, but don't paint an
@@ -2935,10 +3036,7 @@
         if (gameState.phase !== "SETUP" || hasAffordablePiece(gameState.currentTurn)) return false;
         const completedTeam = gameState.currentTurn;
         gameState.pendingSummon = null;
-        gameState.pendingLagaxyTeleportUnitId = null;
-        gameState.pendingFiplerShotUnitId = null;
-        gameState.pendingProjectQQuUnitId = null;
-        gameState.pendingProjectQXuUnitId = null;
+        clearAllPendingTacticalActions();
         gameState.selectedUnitId = null;
         clearUnitInfo();
         hideTacticalPopup();
@@ -2981,10 +3079,7 @@
         gameState.phase = "GAME_OVER";
         gameState.gameOver = { winner, loser, reason: "all-units-captured" };
         gameState.pendingSummon = null;
-        gameState.pendingLagaxyTeleportUnitId = null;
-        gameState.pendingFiplerShotUnitId = null;
-        gameState.pendingProjectQQuUnitId = null;
-        gameState.pendingProjectQXuUnitId = null;
+        clearAllPendingTacticalActions();
         gameState.selectedUnitId = null;
         clearUnitInfo();
         hideTacticalPopup();
@@ -3006,15 +3101,9 @@
             unit.team === completedTeam && unit.pieceId === "cminer"
         ).length;
         const turnIncome = 1 + cMinerCount;
-        let killustExpired = false;
+        // KILLUST remains armed across turns; only its once-per-turn activation lock resets.
         for (const unit of gameState.units) {
-            if (unit.team === completedTeam) {
-                if (unit.killustActive) {
-                    unit.killustActive = false;
-                    killustExpired = true;
-                }
-                unit.killustUsedThisTurn = false;
-            }
+            if (unit.team === completedTeam) unit.killustUsedThisTurn = false;
         }
         // Base income is one coin. Each surviving C. Miner adds one more coin.
         gameState.coins[completedTeam] += turnIncome;
@@ -3026,21 +3115,17 @@
         gameState.actions.moveCount = 0;
         gameState.actions.totalCount = 0;
         gameState.pendingSummon = null;
-        gameState.pendingLagaxyTeleportUnitId = null;
-        gameState.pendingFiplerShotUnitId = null;
-        gameState.pendingProjectQQuUnitId = null;
-        gameState.pendingProjectQXuUnitId = null;
+        // Armed tactical choices are saved per team and survive the turn change.
         gameState.selectedUnitId = null;
         clearUnitInfo();
         hideTacticalPopup();
         elements.board.querySelectorAll(".selected-unit").forEach(square => square.classList.remove("selected-unit"));
-        if (killustExpired) renderUnits();
-        else updateBoardHighlights();
+        updateBoardHighlights();
         gameState.units
             .filter(unit => unit.team === completedTeam && unit.pieceId === "cminer")
             .forEach(animateCMinerCoinProduction);
         updateTurnUI();
-        setBoardHint(`${gameState.currentTurn} turn. Summon or move/attack. ${completedTeam} received +${turnIncome} coin${turnIncome === 1 ? "" : "s"} for completing its turn${cMinerCount ? ` (${cMinerCount} C. Miner bonus)` : ""}.${killustExpired ? " KILLUST has expired." : ""}`);
+        setBoardHint(`${gameState.currentTurn} turn. Summon or move/attack. ${completedTeam} received +${turnIncome} coin${turnIncome === 1 ? "" : "s"} for completing its turn${cMinerCount ? ` (${cMinerCount} C. Miner bonus)` : ""}. Any armed tactical selection remains saved for that team's next turn.`);
         window.dispatchEvent(new CustomEvent("nullfield:turnchange", {
             detail: {
                 currentTurn: gameState.currentTurn,
@@ -3121,10 +3206,6 @@
             setBoardHint(`${piece.name} is not in ${team}'s current draft.`);
             return false;
         }
-        gameState.pendingLagaxyTeleportUnitId = null;
-        gameState.pendingFiplerShotUnitId = null;
-        gameState.pendingProjectQQuUnitId = null;
-        gameState.pendingProjectQXuUnitId = null;
         updateBoardHighlights();
         showPiecePreview(piece, team);
         if (team !== gameState.currentTurn) {
@@ -3237,10 +3318,6 @@
     // ---------- Unit selection, movement and attacks ----------
     function selectUnit(unit) {
         gameState.pendingSummon = null;
-        gameState.pendingLagaxyTeleportUnitId = null;
-        gameState.pendingFiplerShotUnitId = null;
-        gameState.pendingProjectQQuUnitId = null;
-        gameState.pendingProjectQXuUnitId = null;
         gameState.selectedUnitId = unit.id;
         renderSummonLists();
         renderUnits();
@@ -3697,27 +3774,39 @@
             return;
         }
 
-        if (gameState.pendingLagaxyTeleportUnitId !== null) {
-            const lagaxy = gameState.units.find(unit => unit.id === gameState.pendingLagaxyTeleportUnitId);
-            if (lagaxy) performLagaxyTeleport(lagaxy, row, col);
+        const pendingLagaxy = gameState.units.find(unit =>
+            unit.id === getPendingUnitId("pendingLagaxyTeleportUnitId", gameState.currentTurn) &&
+            unit.team === gameState.currentTurn
+        );
+        if (pendingLagaxy && containsPosition(getLagaxyTeleportTargets(pendingLagaxy), row, col)) {
+            performLagaxyTeleport(pendingLagaxy, row, col);
             return;
         }
 
-        if (gameState.pendingFiplerShotUnitId !== null) {
-            const fipler = gameState.units.find(unit => unit.id === gameState.pendingFiplerShotUnitId);
-            if (fipler) performFiplerHyperShot(fipler, row, col);
+        const pendingFipler = gameState.units.find(unit =>
+            unit.id === getPendingUnitId("pendingFiplerShotUnitId", gameState.currentTurn) &&
+            unit.team === gameState.currentTurn
+        );
+        if (pendingFipler && containsPosition(getFiplerShotHighlightPositions(pendingFipler), row, col)) {
+            performFiplerHyperShot(pendingFipler, row, col);
             return;
         }
 
-        if (gameState.pendingProjectQQuUnitId !== null) {
-            const projectQ = gameState.units.find(unit => unit.id === gameState.pendingProjectQQuUnitId);
-            if (projectQ) performProjectQQu(projectQ, row, col);
+        const pendingProjectQQu = gameState.units.find(unit =>
+            unit.id === getPendingUnitId("pendingProjectQQuUnitId", gameState.currentTurn) &&
+            unit.team === gameState.currentTurn
+        );
+        if (pendingProjectQQu && containsPosition(getProjectQQuTargets(pendingProjectQQu), row, col)) {
+            performProjectQQu(pendingProjectQQu, row, col);
             return;
         }
 
-        if (gameState.pendingProjectQXuUnitId !== null) {
-            const projectQ = gameState.units.find(unit => unit.id === gameState.pendingProjectQXuUnitId);
-            if (projectQ) performProjectQXu(projectQ, row, col);
+        const pendingProjectQXu = gameState.units.find(unit =>
+            unit.id === getPendingUnitId("pendingProjectQXuUnitId", gameState.currentTurn) &&
+            unit.team === gameState.currentTurn
+        );
+        if (pendingProjectQXu && containsPosition(getProjectQXuTargets(pendingProjectQXu), row, col)) {
+            performProjectQXu(pendingProjectQXu, row, col);
             return;
         }
 
@@ -3784,10 +3873,6 @@
     // ---------- Cheat mode controls ----------
     function clearTurnSelection() {
         gameState.pendingSummon = null;
-        gameState.pendingLagaxyTeleportUnitId = null;
-        gameState.pendingFiplerShotUnitId = null;
-        gameState.pendingProjectQQuUnitId = null;
-        gameState.pendingProjectQXuUnitId = null;
         gameState.selectedUnitId = null;
         clearUnitInfo();
         hideTacticalPopup();
@@ -3815,23 +3900,15 @@
         if (!gameState.cheatEnabled || !isValidTeam(team) || gameState.phase === "GAME_OVER") return false;
         if (team === gameState.currentTurn) return true;
         const completedTeam = gameState.currentTurn;
-        let killustExpired = false;
         for (const unit of gameState.units) {
-            if (unit.team === completedTeam) {
-                if (unit.killustActive) {
-                    unit.killustActive = false;
-                    killustExpired = true;
-                }
-                unit.killustUsedThisTurn = false;
-            }
+            if (unit.team === completedTeam) unit.killustUsedThisTurn = false;
         }
         gameState.currentTurn = team;
         gameState.actions.summonCount = 0;
         gameState.actions.moveCount = 0;
         gameState.actions.totalCount = 0;
         clearTurnSelection();
-        if (killustExpired) renderUnits();
-        else updateBoardHighlights();
+        updateBoardHighlights();
         updateTurnUI();
         setBoardHint(`Cheat mode: ${team} is now the active ${gameState.phase === "SETUP" ? "deployment" : "turn"}. Select either team whenever you want.`);
         window.dispatchEvent(new CustomEvent("nullfield:turnchange", {
@@ -3882,10 +3959,7 @@
         gameState.units = [];
         gameState.nextUnitId = 1;
         gameState.pendingSummon = null;
-        gameState.pendingLagaxyTeleportUnitId = null;
-        gameState.pendingFiplerShotUnitId = null;
-        gameState.pendingProjectQQuUnitId = null;
-        gameState.pendingProjectQXuUnitId = null;
+        clearAllPendingTacticalActions();
         gameState.selectedUnitId = null;
         hideTacticalPopup();
         gameState.zoom = 1;
@@ -3916,10 +3990,10 @@
                 units: gameState.units.map(unit => ({ ...unit })),
                 nextUnitId: gameState.nextUnitId,
                 pendingSummon: gameState.pendingSummon ? { ...gameState.pendingSummon } : null,
-                pendingLagaxyTeleportUnitId: gameState.pendingLagaxyTeleportUnitId,
-                pendingFiplerShotUnitId: gameState.pendingFiplerShotUnitId,
-                pendingProjectQQuUnitId: gameState.pendingProjectQQuUnitId,
-                pendingProjectQXuUnitId: gameState.pendingProjectQXuUnitId,
+                pendingLagaxyTeleportUnitId: { ...gameState.pendingLagaxyTeleportUnitId },
+                pendingFiplerShotUnitId: { ...gameState.pendingFiplerShotUnitId },
+                pendingProjectQQuUnitId: { ...gameState.pendingProjectQQuUnitId },
+                pendingProjectQXuUnitId: { ...gameState.pendingProjectQXuUnitId },
                 selectedUnitId: gameState.selectedUnitId,
                 zoom: gameState.zoom,
                 pan: { x: gameState.panX, y: gameState.panY },
@@ -3999,10 +4073,27 @@
                 isValidTeam(saved.pendingSummon?.team) && saved.pendingSummon.team === saved.currentTurn
                 ? { pieceId: pendingSummonPiece.id, team: saved.pendingSummon.team }
                 : null;
-            gameState.pendingLagaxyTeleportUnitId = saved.phase === "GAME_OVER" ? null : getSavedUnitId(saved.pendingLagaxyTeleportUnitId, "lagaxy");
-            gameState.pendingFiplerShotUnitId = saved.phase === "GAME_OVER" ? null : getSavedUnitId(saved.pendingFiplerShotUnitId, "fipler");
-            gameState.pendingProjectQQuUnitId = saved.phase === "GAME_OVER" ? null : getSavedUnitId(saved.pendingProjectQQuUnitId, "projectq");
-            gameState.pendingProjectQXuUnitId = saved.phase === "GAME_OVER" ? null : getSavedUnitId(saved.pendingProjectQXuUnitId, "projectq");
+            const restorePendingByTeam = (savedPending, pieceId) => {
+                const restored = { WHITE: null, BLACK: null };
+                if (saved.phase === "GAME_OVER") return restored;
+                if (savedPending && typeof savedPending === "object" && !Array.isArray(savedPending)) {
+                    for (const team of ["WHITE", "BLACK"]) {
+                        const id = savedPending[team];
+                        if (!Number.isSafeInteger(id)) continue;
+                        const unit = units.find(candidate => candidate.id === id && candidate.team === team && candidate.pieceId === pieceId);
+                        if (unit) restored[team] = unit.id;
+                    }
+                } else if (Number.isSafeInteger(savedPending)) {
+                    // Backward compatibility with saves made before pending abilities were stored per team.
+                    const legacyUnit = units.find(candidate => candidate.id === savedPending && candidate.pieceId === pieceId);
+                    if (legacyUnit) restored[legacyUnit.team] = legacyUnit.id;
+                }
+                return restored;
+            };
+            gameState.pendingLagaxyTeleportUnitId = restorePendingByTeam(saved.pendingLagaxyTeleportUnitId, "lagaxy");
+            gameState.pendingFiplerShotUnitId = restorePendingByTeam(saved.pendingFiplerShotUnitId, "fipler");
+            gameState.pendingProjectQQuUnitId = restorePendingByTeam(saved.pendingProjectQQuUnitId, "projectq");
+            gameState.pendingProjectQXuUnitId = restorePendingByTeam(saved.pendingProjectQXuUnitId, "projectq");
             gameState.selectedUnitId = saved.phase === "GAME_OVER" ? null : getSavedUnitId(saved.selectedUnitId);
             gameState.zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Number(saved.zoom) || 1));
             gameState.panX = Number.isFinite(saved.pan?.x) ? saved.pan.x : 0;
