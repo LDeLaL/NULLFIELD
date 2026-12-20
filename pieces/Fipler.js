@@ -19,11 +19,11 @@
         name: "Fipler",
         cost: 10,
         health: 5,
-        attack: 6,
+        attack: 4,
         movement: 1,
         range: "DIAGONAL RAY",
         description:
-            "Moves one square in any diagonal direction. Its basic attack deals 6 damage to an enemy anywhere along a diagonal without moving, but another unit blocks the line. Capturing an enemy on an adjacent diagonal square makes Fipler move into that square. HYPER SHOT costs 5 coins: choose one diagonal direction to send a piercing shot to the board edge, dealing 6 damage to every enemy unit along that ray.",
+            "Moves one square in any diagonal direction. Its basic attack deals 4 damage to an enemy anywhere along a diagonal without moving, but another unit blocks the line. Capturing an enemy on an adjacent diagonal square makes Fipler move into that square. HYPER SHOT costs 7 coins and consumes one action when activated. Choose one diagonal direction to send a piercing shot to the board edge, dealing 4 damage to every enemy unit along that ray. The armed shot remains available until used or canceled.",
         images: {
             WHITE: "./assets/pieces/fipler-white.png",
             BLACK: "./assets/pieces/fipler-black.png"
