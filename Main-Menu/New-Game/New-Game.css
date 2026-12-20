@@ -1,0 +1,2 @@
+#new-game-button .menu-action-icon { color: #f2e9ff; border-color: rgba(236, 221, 255, .42); box-shadow: 0 0 14px rgba(194, 158, 250, .08); }
+#new-game-button:hover:not(:disabled) .menu-action-icon { color: #fff; background: rgba(205, 174, 255, .2); box-shadow: 0 0 16px rgba(194, 158, 250, .2); }
