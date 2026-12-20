@@ -35,6 +35,9 @@
 <body>
 
 <main id="main-menu" class="main-menu" aria-label="NULLFIELD main menu">
+    <div class="menu-light-orb menu-light-orb-violet" aria-hidden="true"></div>
+    <div class="menu-light-orb menu-light-orb-blue" aria-hidden="true"></div>
+    <div class="menu-light-orb menu-light-orb-rose" aria-hidden="true"></div>
     <div class="menu-ambient menu-ambient-one" aria-hidden="true"></div>
     <div class="menu-ambient menu-ambient-two" aria-hidden="true"></div>
     <div class="menu-grid-glow" aria-hidden="true"></div>
@@ -90,6 +93,20 @@
         </div>
         <footer class="archive-footer"><span>NULLFIELD FIELD GUIDE</span><span>SELECT · STUDY · DEPLOY</span></footer>
     </section>
+
+    <section id="saved-games-view" class="saved-games-view" aria-label="Saved games" hidden>
+        <header class="saved-games-header">
+            <button id="saved-games-back-button" class="archive-back-button" type="button"><span aria-hidden="true">←</span> MAIN MENU</button>
+            <div class="archive-heading">
+                <span class="archive-kicker">CONTINUE · SAVED MATCHES</span>
+                <h2>SAVED GAMES</h2>
+                <p>Choose a saved match to load, or remove a save you no longer need.</p>
+            </div>
+            <div class="archive-header-mark" aria-hidden="true">NF<span>/</span>02</div>
+        </header>
+        <div id="saved-games-list" class="saved-games-list" aria-live="polite"></div>
+        <footer class="archive-footer"><span>YOUR LOCAL SAVE LIBRARY</span><span id="saved-games-count">0 SAVES</span></footer>
+    </section>
 </main>
 
 <main id="game-container" hidden>
@@ -120,9 +137,14 @@
                     WHITE MODE
                 </button>
 
-                <button id="save-game-button" class="save-game-button" type="button" title="Save game" aria-label="Save game">
-                    <span aria-hidden="true">▣</span> SAVE
-                </button>
+                <div class="top-bar-quick-tools" aria-label="Save and menu">
+                    <button id="save-game-button" class="save-game-button" type="button" title="Save game" aria-label="Save game">
+                        <span aria-hidden="true">▣</span> SAVE
+                    </button>
+                    <button id="return-main-menu-button" class="return-main-menu-button" type="button" title="Return to main menu without saving" aria-label="Return to main menu without saving">
+                        <span aria-hidden="true">⌂</span> MENU
+                    </button>
+                </div>
 
                 <button id="restart-button"
                         type="button"
