@@ -108,6 +108,9 @@
         state.cycle += 1;
         refreshUI();
         for (const team of TEAMS) showRefreshAlert(team);
+        window.dispatchEvent(new CustomEvent("nullfield:draftrefresh", {
+            detail: { cycle: state.cycle, completedBlackTurns: BLACK_TURNS_PER_POOL }
+        }));
     }
 
     function loadState(saved) {
