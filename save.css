@@ -1,0 +1,25 @@
+.save-game-button {
+    min-height: 34px;
+    padding: 0 11px;
+    color: #e9ddfb;
+    font-size: 10px;
+    font-weight: 800;
+    letter-spacing: 1px;
+    border: 1px solid rgba(197, 167, 242, .42);
+    border-radius: 3px;
+    background: rgba(62, 46, 82, .6);
+    cursor: pointer;
+    transition: background .18s ease, border-color .18s ease, transform .18s ease;
+}
+
+.save-game-button span { margin-right: 4px; color: #d4b8ff; }
+.save-game-button:hover { transform: translateY(-1px); border-color: #d4b8ff; background: rgba(103, 76, 138, .68); }
+.save-game-button:active { transform: translateY(0); }
+.save-game-button.is-saved { border-color: rgba(121, 201, 155, .66); color: #c9f2d8; }
+.save-game-button.is-error { border-color: rgba(232, 121, 145, .72); color: #ffd1da; }
+.save-game-button:focus-visible { outline: 2px solid #d6baff; outline-offset: 2px; }
+
+@media (max-width: 650px) {
+    .save-game-button { min-height: 29px; padding: 0 7px; font-size: 8px; letter-spacing: .45px; }
+    .save-game-button span { margin-right: 2px; }
+}
