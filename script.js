@@ -3159,8 +3159,8 @@
     function renderSummonList(team, container, specialOnly = false) {
         if (!container) return;
         container.innerHTML = "";
-        const pieces = Object.values(pieceRegistry).filter(piece => Boolean(piece.special) === specialOnly);
-        if (!pieces.length) {
+        const allPieces = Object.values(pieceRegistry).filter(piece => Boolean(piece.special) === specialOnly);
+        if (!allPieces.length) {
             const empty = document.createElement("div");
             empty.className = "empty-piece-list";
             empty.textContent = specialOnly ? "NO SPECIAL UNITS" : "NO UNITS REGISTERED";
@@ -3168,34 +3168,76 @@
             return;
         }
 
-        for (const piece of pieces) {
+        const draftState = !specialOnly ? window.NULLFIELD_DRAFT?.getState?.() : null;
+        const poolOrder = Array.isArray(draftState?.pools?.[team]) ? draftState.pools[team] : [];
+        const draftPieces = poolOrder.map(id => allPieces.find(piece => piece.id === id)).filter(Boolean);
+        const draftIds = new Set(draftPieces.map(piece => piece.id));
+        const otherPieces = allPieces.filter(piece => !draftIds.has(piece.id));
+
+        const appendGroupLabel = text => {
+            const label = document.createElement("div");
+            label.className = "summon-group-label";
+            label.textContent = text;
+            container.appendChild(label);
+        };
+
+        const appendPiece = piece => {
             const active = gameState.pendingSummon?.pieceId === piece.id && gameState.pendingSummon?.team === team;
             const draftAllowed = gameState.cheatEnabled || piece.special || !window.NULLFIELD_DRAFT || window.NULLFIELD_DRAFT.isAllowed(team, piece.id);
             const affordable = gameState.cheatEnabled || gameState.coins[team] >= piece.cost;
+            const unaffordable = draftAllowed && !affordable && !gameState.cheatEnabled;
             const canSummon = team === gameState.currentTurn && canUseAction("summon", team) && affordable && draftAllowed;
             const button = document.createElement("button");
+            const statusClass = !draftAllowed ? " draft-locked" : unaffordable ? " draft-unaffordable" : canSummon ? " draft-affordable" : "";
             button.type = "button";
-            button.className = `${specialOnly ? "summon-button special-summon-button" : "summon-button"}${active ? " selected" : ""}${draftAllowed ? (canSummon ? " draft-affordable" : "") : " draft-locked"}`;
+            button.className = `${specialOnly ? "summon-button special-summon-button" : "summon-button"}${active ? " selected" : ""}${statusClass}`;
             button.setAttribute("aria-disabled", String(!canSummon));
             button.disabled = !canSummon;
             button.dataset.pieceId = piece.id;
             button.dataset.team = team;
             button.setAttribute("aria-pressed", String(active));
             if (!draftAllowed) button.title = "Not in this team's current five-unit draft.";
+            else if (unaffordable) button.title = `Need ${Number(piece.cost) - gameState.coins[team]} more coin(s) to summon.`;
+
             const image = imageElement(piece.images?.[team], `${team} ${piece.name}`, "summon-piece-image");
             const info = document.createElement("span");
             info.className = "summon-piece-info";
             const name = document.createElement("strong");
             name.textContent = piece.name;
             const cost = document.createElement("small");
-            cost.textContent = `COST ${Number(piece.cost)}`;
+            cost.textContent = unaffordable
+                ? `COST ${Number(piece.cost)} · NEED ${Number(piece.cost) - gameState.coins[team]} MORE`
+                : `COST ${Number(piece.cost)}`;
             info.append(name, cost);
             const action = document.createElement("span");
             action.className = "summon-action";
-            action.textContent = active ? "SELECTED" : gameState.phase === "SETUP" ? "DEPLOY" : "SUMMON";
+            action.textContent = active
+                ? "SELECTED"
+                : !draftAllowed
+                    ? "NOT IN DRAFT"
+                    : unaffordable
+                        ? "NOT ENOUGH COINS"
+                        : gameState.phase === "SETUP" ? "DEPLOY" : "SUMMON";
             button.append(image, info, action);
             button.addEventListener("click", () => beginSummon(piece.id, team));
             container.appendChild(button);
+        };
+
+        if (specialOnly || !poolOrder.length) {
+            allPieces.forEach(appendPiece);
+            return;
+        }
+
+        if (draftPieces.length) {
+            appendGroupLabel(`CURRENT DRAFT · ${draftPieces.length} UNITS`);
+            draftPieces.forEach(appendPiece);
+        }
+        if (otherPieces.length) {
+            appendGroupLabel("OTHER UNITS · NOT IN CURRENT DRAFT");
+            otherPieces.forEach(appendPiece);
+        }
+        if (!draftPieces.length && !otherPieces.length) {
+            allPieces.forEach(appendPiece);
         }
     }
 
