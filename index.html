@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="Main-Menu/Main-Menu.css">
     <link rel="stylesheet" href="Main-Menu/New-Game/New-Game.css">
+    <link rel="stylesheet" href="AI.css">
     <link rel="stylesheet" href="Main-Menu/Continue/Continue.css">
     <link rel="stylesheet" href="Main-Menu/Piece-Archive/Piece-Archive.css">
     <link rel="stylesheet" href="save.css">
@@ -108,6 +109,64 @@
         <div id="saved-games-list" class="saved-games-list" aria-live="polite"></div>
         <footer class="archive-footer"><span>YOUR LOCAL SAVE LIBRARY</span><span id="saved-games-count">0 SAVES</span></footer>
     </section>
+
+    <section id="new-game-dialog" class="new-game-dialog" role="dialog" aria-modal="true" aria-labelledby="new-game-dialog-title" hidden>
+        <div class="new-game-dialog-backdrop" data-close-new-game-dialog></div>
+        <div class="new-game-dialog-card">
+            <button id="new-game-dialog-close" class="new-game-dialog-close" type="button" aria-label="Close new game setup">×</button>
+            <span class="archive-kicker">MATCH CONFIGURATION</span>
+            <h2 id="new-game-dialog-title">NEW GAME</h2>
+            <p class="new-game-dialog-lead">Choose how you want to play.</p>
+
+            <div id="new-game-mode-choices" class="new-game-mode-choices">
+                <button class="new-game-mode-card" type="button" data-game-mode="solo">
+                    <span class="new-game-mode-icon" aria-hidden="true">◈</span>
+                    <strong>SOLO MATCH</strong>
+                    <small>Play both sides locally</small>
+                    <span class="new-game-mode-arrow" aria-hidden="true">↗</span>
+                </button>
+                <button class="new-game-mode-card new-game-mode-ai" type="button" data-game-mode="ai">
+                    <span class="new-game-mode-icon" aria-hidden="true">✧</span>
+                    <strong>PLAY AGAINST AI</strong>
+                    <small>Choose an AI level and side</small>
+                    <span class="new-game-mode-arrow" aria-hidden="true">↗</span>
+                </button>
+            </div>
+
+            <form id="new-game-ai-settings" class="new-game-ai-settings" hidden>
+                <label class="new-game-field-label" for="new-game-ai-level">AI LEVEL</label>
+                <select id="new-game-ai-level" class="new-game-select">
+                    <option value="beginner">Lv. 1 · Beginner</option>
+                    <option value="novice">Lv. 2 · Novice</option>
+                    <option value="casual" selected>Lv. 3 · Casual</option>
+                    <option value="tactical">Lv. 4 · Tactical</option>
+                    <option value="strategic">Lv. 5 · Strategic</option>
+                    <option value="expert">Lv. 6 · Expert</option>
+                    <option value="null">Lv. 7 · NULL</option>
+                </select>
+                <p id="new-game-ai-description" class="new-game-ai-description" aria-live="polite"></p>
+
+                <fieldset class="new-game-side-fieldset">
+                    <legend class="new-game-field-label">YOUR SIDE</legend>
+                    <div class="new-game-side-choices">
+                        <label class="new-game-side-option">
+                            <input type="radio" name="new-game-human-side" value="WHITE" checked>
+                            <span class="new-game-side-chip side-white-chip">WHITE</span>
+                        </label>
+                        <label class="new-game-side-option">
+                            <input type="radio" name="new-game-human-side" value="BLACK">
+                            <span class="new-game-side-chip side-black-chip">BLACK</span>
+                        </label>
+                    </div>
+                </fieldset>
+
+                <div class="new-game-dialog-actions">
+                    <button id="new-game-settings-back" class="new-game-secondary-button" type="button">BACK</button>
+                    <button class="new-game-start-button" type="submit">START MATCH <span aria-hidden="true">↗</span></button>
+                </div>
+            </form>
+        </div>
+    </section>
 </main>
 
 <main id="game-container" hidden>
@@ -125,6 +184,7 @@
                 <strong id="current-turn">WHITE TURN</strong>
 
                 <span id="turn-actions">SUMMON + MOVE</span>
+                <span id="ai-turn-badge" class="ai-turn-badge" hidden>AI</span>
 
             </div>
 
@@ -415,6 +475,7 @@
 <script src="script.js"></script>
 <script src="save.js"></script>
 <script src="draft.js"></script>
+<script src="AI.js"></script>
 <script src="Main-Menu/Piece-Archive/Piece-Archive.js"></script>
 <script src="Main-Menu/New-Game/New-Game.js"></script>
 <script src="Main-Menu/Continue/Continue.js"></script>
