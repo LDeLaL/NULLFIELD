@@ -27,10 +27,10 @@
     overflow-y: auto;
     color: var(--menu-paper);
     background:
-        radial-gradient(ellipse at 50% 29%, rgba(128, 82, 207, .27), transparent 39%),
-        radial-gradient(ellipse at 8% 79%, rgba(94, 66, 176, .29), transparent 39%),
-        radial-gradient(ellipse at 89% 19%, rgba(82, 107, 221, .2), transparent 32%),
-        radial-gradient(ellipse at 75% 88%, rgba(174, 71, 174, .2), transparent 34%),
+        linear-gradient(135deg, rgba(8, 5, 16, .38), rgba(14, 8, 25, .62)),
+        radial-gradient(ellipse at 50% 29%, rgba(128, 82, 207, .18), transparent 39%),
+        radial-gradient(ellipse at 8% 79%, rgba(94, 66, 176, .18), transparent 39%),
+        url("../sub-images/MainMenu-background.png") center / cover no-repeat,
         linear-gradient(135deg, #100b1c 0%, #1b142b 48%, #11101e 100%);
     opacity: 1;
     transition: opacity .48s ease, filter .48s ease, transform .48s cubic-bezier(.2,.8,.2,1);
