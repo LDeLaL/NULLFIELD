@@ -1,32 +1,32 @@
-/* NULLFIELD's five-unit pools rotate after four completed turns per team. */
+/* NULLFIELD's shared five-unit draft rotates after BLACK completes four turns. */
 (() => {
     "use strict";
 
     const TEAMS = ["WHITE", "BLACK"];
     const POOL_SIZE = 5;
-    const TURNS_PER_POOL = 4;
+    const BLACK_TURNS_PER_POOL = 4;
+    const ALERT_DURATION = 3400;
     const pieces = Object.values(window.NULLFIELD_PIECES || {});
     const regularPieces = pieces.filter(piece => !piece.special);
     const pieceById = new Map(pieces.map(piece => [piece.id, piece]));
-    const modal = document.getElementById("draft-modal");
-    const teamsHost = document.getElementById("draft-modal-teams");
-    const title = document.getElementById("draft-modal-title");
-    const kicker = document.getElementById("draft-modal-kicker");
-    const description = document.getElementById("draft-modal-description");
-    const status = document.getElementById("draft-modal-status");
-    const whiteNote = document.getElementById("white-draft-note");
-    const blackNote = document.getElementById("black-draft-note");
-    const enterButton = document.getElementById("draft-modal-enter");
-    let hideTimer = 0;
+    const notes = {
+        WHITE: document.getElementById("white-draft-note"),
+        BLACK: document.getElementById("black-draft-note")
+    };
+    const alerts = {
+        WHITE: document.getElementById("white-draft-alert"),
+        BLACK: document.getElementById("black-draft-alert")
+    };
+    const alertTimers = { WHITE: 0, BLACK: 0 };
+    const alertHideTimers = { WHITE: 0, BLACK: 0 };
 
-    if (!modal || !teamsHost || !window.NULLFIELD) return;
+    if (!window.NULLFIELD) return;
 
     const state = {
-        version: 2,
+        version: 3,
         pools: { WHITE: [], BLACK: [] },
-        turns: { WHITE: 0, BLACK: 0 },
-        cycles: { WHITE: 1, BLACK: 1 },
-        lastRefreshed: null
+        blackTurns: 0,
+        cycle: 1
     };
 
     function drawPool() {
@@ -39,12 +39,10 @@
     }
 
     function makeFreshDraft() {
-        for (const team of TEAMS) {
-            state.pools[team] = drawPool();
-            state.turns[team] = 0;
-            state.cycles[team] = 1;
-        }
-        state.lastRefreshed = null;
+        for (const team of TEAMS) state.pools[team] = drawPool();
+        state.blackTurns = 0;
+        state.cycle = 1;
+        clearAlerts();
         refreshUI();
     }
 
@@ -53,128 +51,88 @@
         return Boolean(piece && (piece.special || state.pools[team]?.includes(pieceId)));
     }
 
-    function turnsRemaining(team) {
-        return Math.max(0, TURNS_PER_POOL - (state.turns[team] || 0));
-    }
-
-    function noteFor(team) {
-        const remaining = turnsRemaining(team);
-        return `DRAFT ${String(state.cycles[team]).padStart(2, "0")} · ${remaining} ${remaining === 1 ? "TURN" : "TURNS"} LEFT`;
+    function noteFor() {
+        return `CYCLE ${String(state.cycle).padStart(2, "0")} · BLACK TURNS ${state.blackTurns}/${BLACK_TURNS_PER_POOL}`;
     }
 
     function refreshUI() {
-        if (whiteNote) whiteNote.textContent = noteFor("WHITE");
-        if (blackNote) blackNote.textContent = noteFor("BLACK");
-        window.NULLFIELD?.refreshDraftUI?.();
-        if (!modal.hidden) renderModal();
-    }
-
-    function makePieceCard(team, piece) {
-        const card = document.createElement("article");
-        card.className = "draft-piece-card";
-        const portrait = document.createElement("div");
-        portrait.className = "draft-piece-portrait";
-        const image = document.createElement("img");
-        image.src = piece.images?.[team] || "";
-        image.alt = "";
-        image.loading = "lazy";
-        portrait.appendChild(image);
-
-        const copy = document.createElement("div");
-        copy.className = "draft-piece-copy";
-        const name = document.createElement("strong");
-        name.textContent = piece.name;
-        const cost = document.createElement("span");
-        cost.textContent = `COST ${piece.cost}`;
-        copy.append(name, cost);
-        card.append(portrait, copy);
-        return card;
-    }
-
-    function renderModal() {
-        const game = window.NULLFIELD.getState();
-        teamsHost.replaceChildren();
         for (const team of TEAMS) {
-            const section = document.createElement("section");
-            section.className = `draft-team-card draft-team-${team.toLowerCase()}`;
-            const header = document.createElement("header");
-            const label = document.createElement("div");
-            label.className = "draft-team-label";
-            const name = document.createElement("strong");
-            name.textContent = team;
-            const cycle = document.createElement("span");
-            cycle.textContent = `CYCLE ${String(state.cycles[team]).padStart(2, "0")}`;
-            const timing = document.createElement("span");
-            timing.className = "draft-team-timing";
-            timing.textContent = noteFor(team);
-            label.append(name, cycle);
-            header.append(label, timing);
-
-            const cards = document.createElement("div");
-            cards.className = "draft-piece-grid";
-            for (const pieceId of state.pools[team]) {
-                const piece = pieceById.get(pieceId);
-                if (piece) cards.appendChild(makePieceCard(team, piece));
-            }
-            section.append(header, cards);
-            teamsHost.appendChild(section);
+            if (notes[team]) notes[team].textContent = noteFor();
         }
+        window.NULLFIELD?.refreshDraftUI?.();
+    }
 
-        if (state.lastRefreshed) {
-            kicker.textContent = `${state.lastRefreshed} POOL UPDATED`;
-            title.textContent = "A NEW FIELD";
-            description.textContent = `Five units were drawn for ${state.lastRefreshed}. Its new pool lasts for four of that team's turns.`;
-        } else {
-            kicker.textContent = "MATCH INITIALIZATION";
-            title.textContent = "FIELD DRAFT";
-            description.textContent = "Five random units for each side. Use only these units for four of your own turns.";
+    function clearAlerts() {
+        for (const team of TEAMS) {
+            window.clearTimeout(alertTimers[team]);
+            window.clearTimeout(alertHideTimers[team]);
+            const alert = alerts[team];
+            if (!alert) continue;
+            alert.classList.remove("is-visible");
+            alert.hidden = true;
+            alert.replaceChildren();
         }
-
-        enterButton.disabled = game.phase === "GAME_OVER";
-        status.textContent = game.phase === "GAME_OVER"
-            ? "This match has ended. Restart to draw new pools."
-            : `${game.currentTurn} starts with ${game.coins[game.currentTurn]} coins. Barrier and C. Miner are always available.`;
     }
 
-    function showModal() {
-        window.clearTimeout(hideTimer);
-        renderModal();
-        modal.hidden = false;
-        requestAnimationFrame(() => {
-            modal.classList.add("is-visible");
-            enterButton.focus({ preventScroll: true });
-        });
+    function showRefreshAlert(team) {
+        const alert = alerts[team];
+        if (!alert) return;
+
+        window.clearTimeout(alertTimers[team]);
+        window.clearTimeout(alertHideTimers[team]);
+        alert.replaceChildren();
+
+        const marker = document.createElement("span");
+        marker.className = "draft-refresh-alert-marker";
+        marker.textContent = "FIELD UPDATED";
+        const heading = document.createElement("strong");
+        heading.textContent = `${team} · NEW FIVE UNITS`;
+        const detail = document.createElement("small");
+        detail.textContent = "BLACK'S 4TH TURN COMPLETED";
+        alert.append(marker, heading, detail);
+        alert.hidden = false;
+        alert.classList.remove("is-visible");
+        requestAnimationFrame(() => alert.classList.add("is-visible"));
+
+        alertTimers[team] = window.setTimeout(() => {
+            alert.classList.remove("is-visible");
+            alertHideTimers[team] = window.setTimeout(() => {
+                alert.hidden = true;
+            }, 260);
+        }, ALERT_DURATION);
     }
 
-    function hideModal() {
-        modal.classList.remove("is-visible");
-        state.lastRefreshed = null;
-        window.clearTimeout(hideTimer);
-        hideTimer = window.setTimeout(() => { modal.hidden = true; }, 170);
-    }
-
-    function refreshPool(team) {
-        state.pools[team] = drawPool();
-        state.turns[team] = 0;
-        state.cycles[team] += 1;
-        state.lastRefreshed = team;
+    function refreshPools() {
+        for (const team of TEAMS) state.pools[team] = drawPool();
+        state.blackTurns = 0;
+        state.cycle += 1;
         refreshUI();
-        showModal();
+        for (const team of TEAMS) showRefreshAlert(team);
     }
 
     function loadState(saved) {
-        if (!saved || ![1, 2].includes(saved.version) || !saved.pools || !saved.turns || !saved.cycles) {
+        if (!saved || ![1, 2, 3].includes(saved.version) || !saved.pools) {
             makeFreshDraft();
             return;
         }
+
         for (const team of TEAMS) {
             const savedPool = Array.isArray(saved.pools[team]) ? saved.pools[team] : [];
-            const validPool = [...new Set(savedPool)].filter(id => regularPieces.some(piece => piece.id === id)).slice(0, POOL_SIZE);
+            const validPool = [...new Set(savedPool)]
+                .filter(id => regularPieces.some(piece => piece.id === id))
+                .slice(0, POOL_SIZE);
             state.pools[team] = validPool.length === POOL_SIZE ? validPool : drawPool();
-            state.turns[team] = Number.isInteger(saved.turns[team]) ? Math.max(0, Math.min(TURNS_PER_POOL - 1, saved.turns[team])) : 0;
-            state.cycles[team] = Number.isInteger(saved.cycles[team]) ? Math.max(1, saved.cycles[team]) : 1;
         }
-        state.lastRefreshed = TEAMS.includes(saved.lastRefreshed) ? saved.lastRefreshed : null;
+
+        // Older saves counted each team's turns separately. Continue from BLACK's
+        // counter so the next shared refresh still happens at the correct boundary.
+        const legacyBlackTurns = Number.isInteger(saved.turns?.BLACK) ? saved.turns.BLACK : 0;
+        const savedBlackTurns = Number.isInteger(saved.blackTurns) ? saved.blackTurns : legacyBlackTurns;
+        state.blackTurns = Math.max(0, Math.min(BLACK_TURNS_PER_POOL - 1, savedBlackTurns));
+        const legacyCycle = Number.isInteger(saved.cycles?.BLACK) ? saved.cycles.BLACK : 1;
+        const savedCycle = Number.isInteger(saved.cycle) ? saved.cycle : legacyCycle;
+        state.cycle = Math.max(1, savedCycle);
+        clearAlerts();
         refreshUI();
     }
 
@@ -182,30 +140,26 @@
         return {
             version: state.version,
             pools: { WHITE: state.pools.WHITE.slice(), BLACK: state.pools.BLACK.slice() },
-            turns: { ...state.turns },
-            cycles: { ...state.cycles },
-            lastRefreshed: state.lastRefreshed
+            blackTurns: state.blackTurns,
+            cycle: state.cycle,
+            // Keep legacy-shaped fields so older save readers can still inspect the draft.
+            turns: { WHITE: state.blackTurns, BLACK: state.blackTurns },
+            cycles: { WHITE: state.cycle, BLACK: state.cycle }
         };
     }
 
     window.NULLFIELD_DRAFT = { isAllowed, getState, loadState, refreshUI };
-    enterButton.addEventListener("click", hideModal);
-    document.addEventListener("keydown", event => {
-        if (event.key === "Escape" && !modal.hidden) hideModal();
-    });
     document.addEventListener("nullfield:reset", makeFreshDraft);
-    document.addEventListener("nullfield:menu-new-game", showModal);
-    document.addEventListener("nullfield:menu-continue", showModal);
     window.addEventListener("nullfield:turnchange", event => {
-        const team = event.detail?.incomeTeam;
-        if (!TEAMS.includes(team)) return;
-        state.turns[team] += 1;
-        if (state.turns[team] >= TURNS_PER_POOL) refreshPool(team);
+        if (event.detail?.incomeTeam !== "BLACK") return;
+        state.blackTurns += 1;
+        if (state.blackTurns >= BLACK_TURNS_PER_POOL) refreshPools();
         else refreshUI();
     });
     window.addEventListener("nullfield:loaded", () => {
-        if (window.NULLFIELD.getState().phase !== "GAME_OVER") hideModal();
+        clearAlerts();
         refreshUI();
     });
+
     makeFreshDraft();
 })();
