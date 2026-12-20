@@ -1,4 +1,14 @@
 #continue-button .menu-action-icon { color: #d8c6f5; }
-#continue-button:disabled { border-color: rgba(216, 198, 246, .1); background: rgba(24, 20, 31, .62); }
-#continue-button:disabled .menu-action-icon { color: rgba(216, 198, 246, .42); }
-#continue-button:disabled .menu-action-copy small { color: rgba(185, 175, 199, .54); }
+#continue-button .menu-action-copy small { color: rgba(204, 193, 219, .7); }
+#continue-button:hover:not(:disabled) .menu-action-icon { color: #fff; background: rgba(197, 166, 246, .2); }
+
+.saved-games-header { flex: 0 0 auto; }
+.saved-games-list { overscroll-behavior: contain; }
+.saved-game-actions button:focus-visible,
+.saved-games-header button:focus-visible { outline: 2px solid #e5d4ff; outline-offset: 2px; }
+
+@media (max-width: 680px) {
+    .saved-game-copy { max-width: calc(100vw - 120px); }
+    .saved-game-title { font-size: 9px; letter-spacing: .8px; }
+    .saved-game-date, .saved-game-summary { font-size: 8px; }
+}
