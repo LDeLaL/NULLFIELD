@@ -1,0 +1,4 @@
+#continue-button .menu-action-icon { color: #d8c6f5; }
+#continue-button:disabled { border-color: rgba(216, 198, 246, .1); background: rgba(24, 20, 31, .62); }
+#continue-button:disabled .menu-action-icon { color: rgba(216, 198, 246, .42); }
+#continue-button:disabled .menu-action-copy small { color: rgba(185, 175, 199, .54); }
