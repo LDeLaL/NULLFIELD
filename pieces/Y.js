@@ -19,7 +19,7 @@
     const Y = {
         id: "y",
         name: "Y",
-        cost: 2,
+        cost: 3,
         health: 4,
         attack: 1,
         movement: MAX_FORWARD_DIAGONAL_DISTANCE,
