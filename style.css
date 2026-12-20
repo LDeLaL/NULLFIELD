@@ -28,7 +28,13 @@ body { background: var(--bg-main); color: var(--text-main); font-family: Arial, 
 button { font: inherit; }
 button:focus-visible { outline: 2px solid var(--purple-light); outline-offset: 2px; }
 
-#game-container { position: relative; width: 100%; height: 100vh; height: 100dvh; overflow: hidden; background: var(--bg-main); }
+#game-container {
+    position: relative; width: 100%; height: 100vh; height: 100dvh; overflow: hidden;
+    background:
+        linear-gradient(180deg, rgba(9, 6, 17, .24), rgba(9, 6, 17, .42)),
+        url("sub-images/chess-background.png") center / cover no-repeat,
+        var(--bg-main);
+}
 
 /* The board occupies the space between the two permanently open team panels. */
 #board-viewport {
@@ -39,7 +45,35 @@ button:focus-visible { outline: 2px solid var(--purple-light); outline-offset: 2
     user-select: none;
     -webkit-user-select: none;
     cursor: grab;
-    background: #100D16;
+    background: transparent;
+}
+#board-viewport::before,
+#board-viewport::after {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    content: "";
+    pointer-events: none;
+}
+#board-viewport::before {
+    background:
+        radial-gradient(ellipse at 50% 50%, rgba(131, 75, 205, .12), transparent 54%),
+        linear-gradient(90deg, rgba(10, 6, 18, .32), transparent 25% 75%, rgba(10, 6, 18, .32));
+    animation: chess-backdrop-breathe 14s ease-in-out infinite alternate;
+}
+#board-viewport::after {
+    background: linear-gradient(115deg, transparent 25%, rgba(181, 132, 255, .045) 48%, transparent 72%);
+    transform: translateX(-45%);
+    animation: chess-backdrop-sweep 19s ease-in-out infinite;
+}
+@keyframes chess-backdrop-breathe {
+    from { opacity: .62; filter: brightness(.92); }
+    to { opacity: 1; filter: brightness(1.08); }
+}
+@keyframes chess-backdrop-sweep {
+    0%, 15% { transform: translateX(-55%); opacity: 0; }
+    45% { opacity: .7; }
+    82%, 100% { transform: translateX(55%); opacity: 0; }
 }
 #board-viewport.is-panning { cursor: grabbing; }
 #chessboard {
@@ -52,6 +86,7 @@ button:focus-visible { outline: 2px solid var(--purple-light); outline-offset: 2
     grid-template-columns: repeat(20, minmax(0, 1fr));
     grid-template-rows: repeat(20, minmax(0, 1fr));
     overflow: hidden;
+    z-index: 1;
     border: 2px solid #6D548B;
     border-radius: 3px;
     background: var(--purple-dark);
@@ -823,4 +858,116 @@ button:focus-visible { outline: 2px solid var(--purple-light); outline-offset: 2
         letter-spacing: 0;
         line-height: 1.1;
     }
+}
+
+
+/* Opening barrier: a temporary, continuous energy seal between the two sides. */
+.opening-barrier {
+    position: absolute;
+    z-index: 45;
+    top: 50%;
+    left: 0;
+    width: 100%;
+    height: clamp(12px, 2.8%, 19px);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: visible;
+    transform: translateY(-50%);
+    pointer-events: none;
+    border-top: 1px solid rgba(235, 213, 255, .92);
+    border-bottom: 1px solid rgba(101, 49, 163, .98);
+    background:
+        repeating-linear-gradient(115deg, rgba(226, 196, 255, .18) 0 2px, transparent 2px 13px),
+        linear-gradient(180deg, rgba(25, 10, 43, .98), rgba(129, 63, 193, .96) 45%, rgba(39, 15, 64, .99));
+    box-shadow:
+        0 0 5px rgba(246, 229, 255, .95),
+        0 0 13px rgba(190, 119, 255, .92),
+        0 0 28px rgba(146, 75, 226, .76),
+        0 4px 16px rgba(0, 0, 0, .7);
+    animation: opening-barrier-hum 2.8s ease-in-out infinite alternate;
+}
+.opening-barrier-rail {
+    position: absolute;
+    inset: 3px 0;
+    border-top: 1px solid rgba(246, 233, 255, .84);
+    border-bottom: 1px solid rgba(219, 177, 255, .58);
+    background: repeating-linear-gradient(90deg, transparent 0 23px, rgba(246, 227, 255, .34) 23px 24px, transparent 24px 25px);
+    opacity: .9;
+}
+.opening-barrier::before {
+    position: absolute;
+    inset: -4px 0;
+    content: "";
+    background: linear-gradient(90deg, transparent, rgba(241, 221, 255, .9) 48%, transparent);
+    filter: blur(5px);
+    opacity: .68;
+}
+.opening-barrier::after {
+    position: absolute;
+    top: -3px;
+    bottom: -3px;
+    left: -25%;
+    width: 22%;
+    content: "";
+    background: linear-gradient(90deg, transparent, rgba(255, 255, 255, .88), transparent);
+    filter: blur(3px);
+    opacity: .8;
+    animation: opening-barrier-scan 3.7s linear infinite;
+}
+.opening-barrier-node {
+    position: absolute;
+    top: 50%;
+    z-index: 2;
+    width: 7px;
+    height: 7px;
+    transform: translate(-50%, -50%) rotate(45deg);
+    border: 1px solid rgba(255, 255, 255, .98);
+    background: #d7a9ff;
+    box-shadow: 0 0 5px #fff, 0 0 12px #c27aff, 0 0 19px rgba(183, 98, 255, .9);
+}
+.opening-barrier-node-core {
+    width: 15px;
+    height: 15px;
+    border-width: 2px;
+    background: #f5eaff;
+    box-shadow: 0 0 7px #fff, 0 0 18px #e2bdff, 0 0 34px #a94fff;
+}
+.opening-barrier-label {
+    position: absolute;
+    z-index: 3;
+    left: 50%;
+    top: 50%;
+    padding: 2px 7px 1px;
+    transform: translate(-50%, -50%);
+    border: 1px solid rgba(238, 215, 255, .82);
+    border-radius: 2px;
+    color: #fff8ff;
+    background: linear-gradient(180deg, rgba(66, 30, 99, .98), rgba(24, 9, 39, .98));
+    box-shadow: 0 0 9px rgba(201, 138, 255, .92), 0 0 20px rgba(139, 70, 220, .7);
+    font-size: 5px;
+    font-weight: 900;
+    letter-spacing: 1.1px;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+.opening-barrier.is-impacted {
+    filter: brightness(1.75);
+    box-shadow: 0 0 9px #fff, 0 0 24px #d8a0ff, 0 0 42px rgba(160, 80, 255, .95);
+}
+.opening-barrier.is-collapsing {
+    animation: opening-barrier-collapse .9s cubic-bezier(.2, .8, .25, 1) forwards;
+}
+@keyframes opening-barrier-hum {
+    from { filter: brightness(.9); opacity: .94; }
+    to { filter: brightness(1.2); opacity: 1; }
+}
+@keyframes opening-barrier-scan {
+    from { transform: translateX(0); }
+    to { transform: translateX(590%); }
+}
+@keyframes opening-barrier-collapse {
+    0% { opacity: 1; transform: translateY(-50%) scaleY(1); filter: brightness(1.5); }
+    35% { opacity: .95; transform: translateY(-50%) scaleY(1.8); filter: brightness(2.2); }
+    100% { opacity: 0; transform: translateY(-50%) scaleY(.05); filter: brightness(2.8); }
 }
