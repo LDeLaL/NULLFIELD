@@ -28,9 +28,9 @@
     const Alipadra = {
         id: "alipadra",
         name: "Alipadra",
-        cost: 5,
-        health: 8,
-        attack: 3,
+        cost: 7,
+        health: 6,
+        attack: 2,
         movement: 3,
         range: 3,
         description:
