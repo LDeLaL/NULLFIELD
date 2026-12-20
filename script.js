@@ -3902,13 +3902,114 @@
                 coins: { ...gameState.coins },
                 actions: { ...gameState.actions },
                 units: gameState.units.map(unit => ({ ...unit })),
+                nextUnitId: gameState.nextUnitId,
                 pendingSummon: gameState.pendingSummon ? { ...gameState.pendingSummon } : null,
                 pendingLagaxyTeleportUnitId: gameState.pendingLagaxyTeleportUnitId,
+                pendingFiplerShotUnitId: gameState.pendingFiplerShotUnitId,
                 pendingProjectQQuUnitId: gameState.pendingProjectQQuUnitId,
                 pendingProjectQXuUnitId: gameState.pendingProjectQXuUnitId,
+                selectedUnitId: gameState.selectedUnitId,
                 zoom: gameState.zoom,
-                pan: { x: gameState.panX, y: gameState.panY }
+                pan: { x: gameState.panX, y: gameState.panY },
+                boardTheme: document.body.dataset.boardTheme === "white" ? "white" : "dark"
             };
+        },
+        loadState(saved) {
+            if (!saved || typeof saved !== "object" ||
+                !isValidTeam(saved.currentTurn) ||
+                !["SETUP", "PLAY", "GAME_OVER"].includes(saved.phase) ||
+                !saved.coins || !saved.actions || !Array.isArray(saved.units)) return false;
+
+            const isNonNegativeInteger = value => Number.isSafeInteger(value) && value >= 0;
+            if (!isNonNegativeInteger(saved.coins.WHITE) || !isNonNegativeInteger(saved.coins.BLACK)) return false;
+            const actions = {
+                summonCount: saved.actions.summonCount,
+                moveCount: saved.actions.moveCount,
+                totalCount: saved.actions.totalCount
+            };
+            if (!Object.values(actions).every(isNonNegativeInteger)) return false;
+
+            const ids = new Set();
+            const positions = new Set();
+            const units = [];
+            for (const source of saved.units) {
+                if (!source || !Number.isSafeInteger(source.id) || source.id < 1 || ids.has(source.id) ||
+                    !isValidTeam(source.team) || !Number.isInteger(source.row) || !Number.isInteger(source.col) ||
+                    !inBounds(source.row, source.col)) return false;
+                const piece = getPieceById(source.pieceId);
+                if (!piece) return false;
+                const position = `${source.row},${source.col}`;
+                if (positions.has(position)) return false;
+                ids.add(source.id);
+                positions.add(position);
+                const health = Number(source.health);
+                if (!Number.isFinite(health) || health <= 0) return false;
+                units.push({
+                    ...source,
+                    id: source.id,
+                    pieceId: piece.id,
+                    name: piece.name,
+                    team: source.team,
+                    row: source.row,
+                    col: source.col,
+                    coordinate: getCoordinate(source.row, source.col),
+                    cost: piece.cost,
+                    health,
+                    attack: piece.attack,
+                    movement: piece.movement,
+                    range: piece.range,
+                    description: piece.description || "No description available.",
+                    image: piece.images?.[source.team] || "",
+                    movementOffsets: piece.movementOffsets || []
+                });
+            }
+
+            clearTurnSelection();
+            gameState.currentTurn = saved.currentTurn;
+            gameState.phase = saved.phase;
+            gameState.gameOver = saved.phase === "GAME_OVER" && saved.gameOver && typeof saved.gameOver === "object"
+                ? { ...saved.gameOver }
+                : null;
+            gameState.cheatEnabled = Boolean(saved.cheatEnabled);
+            gameState.coins = { WHITE: saved.coins.WHITE, BLACK: saved.coins.BLACK };
+            gameState.actions = actions;
+            gameState.units = units;
+            const requestedNextId = Number.isSafeInteger(saved.nextUnitId) ? saved.nextUnitId : 1;
+            gameState.nextUnitId = Math.max(requestedNextId, ...units.map(unit => unit.id + 1), 1);
+            const getSavedUnitId = (id, pieceId) => {
+                if (!Number.isSafeInteger(id)) return null;
+                const unit = units.find(candidate => candidate.id === id);
+                return unit && (!pieceId || unit.pieceId === pieceId) ? id : null;
+            };
+            const pendingSummonPiece = getPieceById(saved.pendingSummon?.pieceId);
+            gameState.pendingSummon = saved.phase !== "GAME_OVER" && pendingSummonPiece &&
+                isValidTeam(saved.pendingSummon?.team) && saved.pendingSummon.team === saved.currentTurn
+                ? { pieceId: pendingSummonPiece.id, team: saved.pendingSummon.team }
+                : null;
+            gameState.pendingLagaxyTeleportUnitId = saved.phase === "GAME_OVER" ? null : getSavedUnitId(saved.pendingLagaxyTeleportUnitId, "lagaxy");
+            gameState.pendingFiplerShotUnitId = saved.phase === "GAME_OVER" ? null : getSavedUnitId(saved.pendingFiplerShotUnitId, "fipler");
+            gameState.pendingProjectQQuUnitId = saved.phase === "GAME_OVER" ? null : getSavedUnitId(saved.pendingProjectQQuUnitId, "projectq");
+            gameState.pendingProjectQXuUnitId = saved.phase === "GAME_OVER" ? null : getSavedUnitId(saved.pendingProjectQXuUnitId, "projectq");
+            gameState.selectedUnitId = saved.phase === "GAME_OVER" ? null : getSavedUnitId(saved.selectedUnitId);
+            gameState.zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Number(saved.zoom) || 1));
+            gameState.panX = Number.isFinite(saved.pan?.x) ? saved.pan.x : 0;
+            gameState.panY = Number.isFinite(saved.pan?.y) ? saved.pan.y : 0;
+
+            setBoardTheme(saved.boardTheme === "white" ? "white" : "dark");
+            hideTacticalPopup();
+            clearUnitInfo();
+            createBoard();
+            updateCoins();
+            updateTurnUI();
+            updateCheatUI();
+            updateBoardHighlights();
+            const selected = getSelectedUnit();
+            if (selected) showUnitInfo(selected);
+            setBoardHint(gameState.phase === "GAME_OVER" && gameState.gameOver?.winner
+                ? `GAME OVER — ${gameState.gameOver.winner} wins. Saved game restored.`
+                : `${gameState.currentTurn} ${gameState.phase === "SETUP" ? "deployment" : "turn"}. Saved game restored.`);
+            window.dispatchEvent(new CustomEvent("nullfield:loaded", { detail: { phase: gameState.phase, currentTurn: gameState.currentTurn } }));
+            return true;
         },
         addCoins,
         spendCoins,
