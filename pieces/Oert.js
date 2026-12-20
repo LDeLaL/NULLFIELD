@@ -17,7 +17,7 @@
         id: "oert",
         name: "Oert",
         cost: 2,
-        health: 2,
+        health: 3,
         attack: 1,
         movement: 3,
         range: 3,
