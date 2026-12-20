@@ -6,6 +6,7 @@
     "use strict";
 
     const BOARD_SIZE = 20;
+    const OPENING_BARRIER_SPLIT_ROW = Math.floor(BOARD_SIZE / 2);
     const INITIAL_COINS = 7;
     const DEPLOYMENT_DEPTH = 7;
     const MAX_ACTIONS_PER_TURN = 2;
@@ -18,6 +19,7 @@
     const gameState = {
         currentTurn: "WHITE",
         phase: "SETUP", // SETUP -> PLAY -> GAME_OVER
+        openingBarrierActive: true,
         gameOver: null,
         cheatEnabled: false,
         coins: { WHITE: INITIAL_COINS, BLACK: INITIAL_COINS },
@@ -112,6 +114,18 @@
     const getSelectedUnit = () => gameState.units.find(unit => unit.id === gameState.selectedUnitId) || null;
     const getCoordinate = (row, col) => `${String.fromCharCode(65 + col)}${BOARD_SIZE - row}`;
     const inBounds = (row, col) => row >= 0 && row < BOARD_SIZE && col >= 0 && col < BOARD_SIZE;
+
+    // The opening wall lies between board rows 10 and 11 (zero-based 9 and 10).
+    // A unit and any destination/target must remain on the same side until the
+    // first shared five-piece draft refresh removes the wall.
+    function isSameOpeningBarrierSide(origin, target) {
+        if (!gameState.openingBarrierActive || !origin || !target) return true;
+        return (origin.row < OPENING_BARRIER_SPLIT_ROW) === (target.row < OPENING_BARRIER_SPLIT_ROW);
+    }
+
+    function isBlockedByOpeningBarrier(origin, target) {
+        return Boolean(gameState.openingBarrierActive && origin && target && !isSameOpeningBarrierSide(origin, target));
+    }
     const PENDING_TACTICAL_KEYS = [
         "pendingLagaxyTeleportUnitId",
         "pendingFiplerShotUnitId",
@@ -318,7 +332,7 @@
         const piece = getPieceById("lagaxy");
         if (typeof piece?.getAttackTargets !== "function") return [];
         return piece.getAttackTargets(unit.row, unit.col, getUnitAt, unit)
-            .filter(pos => inBounds(pos.row, pos.col) && !getUnitAt(pos.row, pos.col));
+            .filter(pos => inBounds(pos.row, pos.col) && isSameOpeningBarrierSide(unit, pos) && !getUnitAt(pos.row, pos.col));
     }
 
     // QU uses a circular five-square radius measured between tile centers.
@@ -328,6 +342,7 @@
         const radiusSquared = 5 * 5;
         return gameState.units
             .filter(candidate => candidate.team === enemyOf(unit.team))
+            .filter(candidate => isSameOpeningBarrierSide(unit, candidate))
             .filter(candidate => {
                 const rowDistance = candidate.row - unit.row;
                 const colDistance = candidate.col - unit.col;
@@ -348,7 +363,7 @@
                 if (!isOuterEdge) continue;
                 // The unit's current square is occupied, so the empty-square
                 // check naturally excludes it along with every other occupied tile.
-                if (!getUnitAt(row, col)) edgeSquares.push({ row, col });
+                if (!getUnitAt(row, col) && isSameOpeningBarrierSide(unit, { row, col })) edgeSquares.push({ row, col });
             }
         }
         return edgeSquares;
@@ -360,7 +375,7 @@
         if (!unit || unit.pieceId !== "chromemac") return [];
         const radiusSquared = 3 * 3;
         return gameState.units.filter(candidate => {
-            if (candidate.team !== enemyOf(unit.team)) return false;
+            if (candidate.team !== enemyOf(unit.team) || !isSameOpeningBarrierSide(unit, candidate)) return false;
             const rowDistance = candidate.row - unit.row;
             const colDistance = candidate.col - unit.col;
             return rowDistance * rowDistance + colDistance * colDistance <= radiusSquared;
@@ -399,7 +414,7 @@
         for (let distance = 1; distance < BOARD_SIZE; distance += 1) {
             const row = unit.row + dr * distance;
             const col = unit.col + dc * distance;
-            if (!inBounds(row, col)) break;
+            if (!inBounds(row, col) || !isSameOpeningBarrierSide(unit, { row, col })) break;
             ray.push({ row, col });
 
             // HYPER SHOT still pierces ordinary units, but a Barrier is designed
@@ -938,7 +953,7 @@
         for (const [dr, dc] of adjacentOffsets) {
             const targetRow = row + dr;
             const targetCol = col + dc;
-            if (!inBounds(targetRow, targetCol)) continue;
+            if (!inBounds(targetRow, targetCol) || !isSameOpeningBarrierSide(unit, { row: targetRow, col: targetCol })) continue;
             const target = getUnitAt(targetRow, targetCol);
             if (!target || target.team !== enemyOf(unit.team)) continue;
 
@@ -964,7 +979,7 @@
         for (const [dr, dc] of adjacentOffsets) {
             const flashRow = row + dr;
             const flashCol = col + dc;
-            if (!inBounds(flashRow, flashCol)) continue;
+            if (!inBounds(flashRow, flashCol) || !isSameOpeningBarrierSide(unit, { row: flashRow, col: flashCol })) continue;
             const flashSquare = elements.board.querySelector(
                 `.board-square[data-row="${flashRow}"][data-col="${flashCol}"]`
             );
@@ -1829,6 +1844,72 @@
         if (event.key === "Escape") hideTacticalPopup();
     });
 
+    // ---------- Opening barrier ----------
+    function renderOpeningBarrier() {
+        const existing = elements.board.querySelector(".opening-barrier");
+        if (!gameState.openingBarrierActive) {
+            existing?.remove();
+            return null;
+        }
+        if (existing) return existing;
+
+        const barrier = document.createElement("div");
+        barrier.className = "opening-barrier";
+        barrier.setAttribute("role", "img");
+        barrier.setAttribute("aria-label", "Opening barrier active: movement and attacks cannot cross the center line");
+
+        const rail = document.createElement("span");
+        rail.className = "opening-barrier-rail";
+        rail.setAttribute("aria-hidden", "true");
+        barrier.appendChild(rail);
+
+        for (let index = 0; index < 9; index += 1) {
+            const node = document.createElement("span");
+            node.className = `opening-barrier-node${index === 4 ? " opening-barrier-node-core" : ""}`;
+            node.style.left = `${(index / 8) * 100}%`;
+            node.setAttribute("aria-hidden", "true");
+            barrier.appendChild(node);
+        }
+
+        const label = document.createElement("span");
+        label.className = "opening-barrier-label";
+        label.textContent = "OPENING SEAL";
+        label.setAttribute("aria-hidden", "true");
+        barrier.appendChild(label);
+
+        elements.board.appendChild(barrier);
+        return barrier;
+    }
+
+    function animateOpeningBarrierImpact() {
+        const barrier = elements.board.querySelector(".opening-barrier:not(.is-collapsing)");
+        if (!barrier) return;
+        barrier.classList.remove("is-impacted");
+        void barrier.offsetWidth;
+        barrier.classList.add("is-impacted");
+        window.setTimeout(() => barrier.classList.remove("is-impacted"), 620);
+    }
+
+    function deactivateOpeningBarrier() {
+        if (!gameState.openingBarrierActive) return false;
+        gameState.openingBarrierActive = false;
+
+        const barrier = elements.board.querySelector(".opening-barrier");
+        if (barrier) {
+            barrier.classList.add("is-collapsing");
+            window.setTimeout(() => barrier.remove(), 920);
+        }
+
+        updateBoardHighlights();
+        setBoardHint("THE OPENING SEAL HAS COLLAPSED. Both sides can now cross the center line and attack across the field.");
+        window.dispatchEvent(new CustomEvent("nullfield:openingbarrierremoved", {
+            detail: { reason: "first-five-piece-refresh", cycle: window.NULLFIELD_DRAFT?.getState?.().cycle ?? 2 }
+        }));
+        return true;
+    }
+
+    window.addEventListener("nullfield:draftrefresh", deactivateOpeningBarrier);
+
     // ---------- Board creation and rendering ----------
     function createBoard() {
         elements.board.innerHTML = "";
@@ -1852,6 +1933,7 @@
             }
         }
         elements.board.appendChild(fragment);
+        renderOpeningBarrier();
         renderUnits();
         updateBoardSize();
     }
@@ -2659,6 +2741,7 @@
 
         return targets
             .filter(pos => inBounds(pos.row, pos.col))
+            .filter(pos => isSameOpeningBarrierSide(unit, pos))
             .filter(pos => targetType !== "attack" || includeBarrierBlockedTargets || !isBarrierBlockingRangedAttack(unit, pos));
     }
 
@@ -2709,7 +2792,7 @@
             for (const [dr, dc] of offsets) {
                 const row = landing.row + dr;
                 const col = landing.col + dc;
-                if (!inBounds(row, col)) continue;
+                if (!inBounds(row, col) || !isSameOpeningBarrierSide(landing, { row, col })) continue;
 
                 const occupant = getUnitAt(row, col);
                 if (occupant && occupant.team === unit.team) continue;
@@ -2803,7 +2886,7 @@
         for (const [dr, dc] of CHROMEMAC_ADJACENT_DIRECTIONS) {
             const row = landingRow + dr;
             const col = landingCol + dc;
-            if (!inBounds(row, col)) continue;
+            if (!inBounds(row, col) || !isSameOpeningBarrierSide({ row: landingRow, col: landingCol }, { row, col })) continue;
 
             const occupant = getUnitAt(row, col);
             if (occupant?.team === unit.team) continue;
@@ -3051,7 +3134,7 @@
             gameState.actions.summonCount = 0;
             gameState.actions.moveCount = 0;
             gameState.actions.totalCount = 0;
-            setBoardHint("Initial deployment complete. WHITE's first turn begins. Each turn has 2 actions and grants 1 base coin at turn end; each owned C. Miner adds another coin.");
+            setBoardHint("Initial deployment complete. WHITE's first turn begins. The opening barrier blocks crossing and attacks for the first eight turns; it collapses when the five-piece draft first refreshes after BLACK's fourth turn. Each turn has 2 actions and grants 1 base coin at turn end; each owned C. Miner adds another coin.");
         }
 
         updateBoardHighlights();
@@ -3402,7 +3485,7 @@
         for (const [dr, dc] of adjacentOffsets) {
             const row = unit.row + dr;
             const col = unit.col + dc;
-            if (!inBounds(row, col)) continue;
+            if (!inBounds(row, col) || !isSameOpeningBarrierSide(unit, { row, col })) continue;
 
             const target = getUnitAt(row, col);
             if (target && target.team === unit.team) continue;
@@ -3508,6 +3591,7 @@
             const col = unit.col + dc;
             if (!inBounds(row, col)) continue;
 
+            if (!isSameOpeningBarrierSide(unit, { row, col })) continue;
             const target = getUnitAt(row, col);
             if (!target || target.team === unit.team) continue;
 
@@ -3867,6 +3951,11 @@
             if (clickedUnit.team === gameState.currentTurn || !selected) {
                 selectUnit(clickedUnit);
             } else if (selected.team === gameState.currentTurn && clickedUnit.team !== selected.team) {
+                if (isBlockedByOpeningBarrier(selected, clickedUnit)) {
+                    animateOpeningBarrierImpact();
+                    setBoardHint("The opening barrier blocks this attack. The wall will disappear after the first five-piece refresh.");
+                    return;
+                }
                 const rawAttackTargets = getPieceTargets(selected, "attack", true);
                 const blockingBarrier = containsPosition(rawAttackTargets, row, col)
                     ? getBarrierBlockingRangedAttack(selected, clickedUnit)
@@ -3884,6 +3973,11 @@
                 selectUnit(clickedUnit);
             }
         } else if (selected) {
+            if (isBlockedByOpeningBarrier(selected, { row, col })) {
+                animateOpeningBarrierImpact();
+                setBoardHint("The opening barrier blocks movement through the center line. It will disappear after the first five-piece refresh.");
+                return;
+            }
             // Keep the current unit selected when an empty, non-target square is
             // clicked. Selection changes only when the player chooses another
             // unit, starts a new summon, changes the active team, or restarts.
@@ -3992,6 +4086,7 @@
         if (resetCheat) gameState.cheatEnabled = false;
         gameState.currentTurn = "WHITE";
         gameState.phase = "SETUP";
+        gameState.openingBarrierActive = true;
         gameState.gameOver = null;
         gameState.coins.WHITE = INITIAL_COINS;
         gameState.coins.BLACK = INITIAL_COINS;
@@ -4012,8 +4107,8 @@
         updateCoins();
         updateTurnUI();
         setBoardHint(gameState.cheatEnabled
-            ? "CHEAT MODE ON: choose either team's deployment and place units anywhere. Select FINISH SETUP when ready."
-            : "WHITE initial deployment. Place as many units as your starting coins can afford. BLACK deploys after WHITE has no affordable units.");
+            ? "CHEAT MODE ON: choose either team's deployment and place units anywhere. Select FINISH SETUP when ready. The opening barrier stays active until the first five-piece draft refresh."
+            : "WHITE initial deployment. Place as many units as your starting coins can afford. BLACK deploys after WHITE has no affordable units. The opening barrier seals the center until the first five-piece refresh.");
         window.dispatchEvent(new CustomEvent("nullfield:reset"));
         return true;
     }
@@ -4025,6 +4120,7 @@
             return {
                 currentTurn: gameState.currentTurn,
                 phase: gameState.phase,
+                openingBarrierActive: gameState.openingBarrierActive,
                 gameOver: gameState.gameOver ? { ...gameState.gameOver } : null,
                 cheatEnabled: gameState.cheatEnabled,
                 coins: { ...gameState.coins },
@@ -4096,6 +4192,10 @@
             clearTurnSelection();
             gameState.currentTurn = saved.currentTurn;
             gameState.phase = saved.phase;
+            const savedDraftCycle = Number(saved.draftState?.cycle ?? saved.draftState?.cycles?.BLACK ?? 1);
+            gameState.openingBarrierActive = typeof saved.openingBarrierActive === "boolean"
+                ? saved.openingBarrierActive
+                : savedDraftCycle <= 1;
             gameState.gameOver = saved.phase === "GAME_OVER" && saved.gameOver && typeof saved.gameOver === "object"
                 ? { ...saved.gameOver }
                 : null;
