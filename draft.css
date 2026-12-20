@@ -9,11 +9,14 @@
 .main-menu {
     overflow: hidden;
     background:
-        radial-gradient(ellipse at 50% 39%, rgba(103, 69, 158, .42), transparent 38%),
-        radial-gradient(ellipse at 8% 76%, rgba(66, 43, 108, .4), transparent 39%),
-        radial-gradient(ellipse at 91% 18%, rgba(73, 64, 129, .35), transparent 36%),
-        radial-gradient(ellipse at 72% 94%, rgba(108, 52, 116, .28), transparent 39%),
+        linear-gradient(137deg, rgba(8, 5, 16, .24), rgba(14, 8, 25, .38)),
+        radial-gradient(ellipse at 50% 39%, rgba(103, 69, 158, .22), transparent 38%),
+        radial-gradient(ellipse at 8% 76%, rgba(66, 43, 108, .24), transparent 39%),
+        radial-gradient(ellipse at 91% 18%, rgba(73, 64, 129, .21), transparent 36%),
+        radial-gradient(ellipse at 72% 94%, rgba(108, 52, 116, .18), transparent 39%),
+        url("sub-images/MainMenu-background.png") center / cover no-repeat,
         linear-gradient(137deg, #0b0912 0%, #171222 47%, #0b0a12 100%);
+    background-color: #0b0912;
 }
 .main-menu::before {
     opacity: .36;
@@ -62,9 +65,12 @@
 #board-viewport {
     isolation: isolate;
     background:
-        radial-gradient(ellipse at 50% 47%, rgba(104, 70, 155, .2), transparent 42%),
-        radial-gradient(ellipse at 50% 58%, rgba(73, 47, 103, .18), transparent 69%),
+        linear-gradient(145deg, rgba(10, 7, 17, .18), rgba(13, 8, 22, .30)),
+        radial-gradient(ellipse at 50% 47%, rgba(104, 70, 155, .14), transparent 42%),
+        radial-gradient(ellipse at 50% 58%, rgba(73, 47, 103, .13), transparent 69%),
+        url("sub-images/chess-background.png") center / cover no-repeat,
         linear-gradient(145deg, #100d17, #191323 53%, #0d0b13);
+    background-color: #100d17;
 }
 #board-viewport::before {
     position: absolute;
