@@ -1,0 +1,6 @@
+#piece-archive-button .menu-action-icon { color: #ddc8ff; font-size: 15px; }
+#piece-archive-button:hover:not(:disabled) .menu-action-icon { background: rgba(205, 174, 255, .16); }
+
+@media (max-width: 680px) {
+    .archive-range-grid { width: min(100%, 190px); }
+}
