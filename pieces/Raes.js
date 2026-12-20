@@ -16,13 +16,13 @@
     const Raes = {
         id: "raes",
         name: "Raes",
-        cost: 3,
+        cost: 4,
         health: 3,
         attack: 1,
         movement: 5,
         range: 5,
         description:
-            "Moves and attacks up to five squares in a straight orthogonal line. HARDCORE costs 2 coins and empowers its next successful landing to deal 1 damage to enemy units in the surrounding 8 squares. Right-click Raes to open its tactical command.",
+            "Moves and attacks up to five squares in a straight orthogonal line. HARDCORE costs 3 coins and consumes one action when activated. It empowers Raes's next successful landing to deal 1 damage to enemy units in the surrounding 8 squares. If unused, the charge remains active across turns. Right-click Raes to open its tactical command.",
         images: {
             WHITE: "./assets/pieces/raes-white.png",
             BLACK: "./assets/pieces/raes-black.png"
