@@ -82,6 +82,7 @@
     };
 
     const pieceRegistry = window.NULLFIELD_PIECES || {};
+    const isComputerTurn = team => Boolean(window.NULLFIELD_AI?.isAITurn?.(team));
 
     function setBoardTheme(theme) {
         const isWhite = theme === "white";
@@ -1700,7 +1701,7 @@
 
     function activateTacticalAbility(unitId) {
         const unit = gameState.units.find(candidate => candidate.id === unitId);
-        if (!unit) return false;
+        if (!unit || isComputerTurn(gameState.currentTurn)) return false;
         if (unit.pieceId === "kilikal") return activateKillust(unitId);
         if (unit.pieceId === "raes") return activateHardcore(unitId);
         if (unit.pieceId === "lumin") return activateSolvern(unitId);
@@ -1799,12 +1800,14 @@
     elements.infoAbilityButton?.addEventListener("click", event => {
         event.preventDefault();
         event.stopPropagation();
+        if (isComputerTurn(gameState.currentTurn)) return;
         activateTacticalAbility(Number(elements.infoAbilityButton.dataset.unitId));
     });
 
     elements.tacticalPopupButton?.addEventListener("click", event => {
         event.preventDefault();
         event.stopPropagation();
+        if (isComputerTurn(gameState.currentTurn)) return;
         const unitId = Number(elements.tacticalPopupButton.dataset.unitId);
         if (gameState.units.find(unit => unit.id === unitId)?.pieceId === "projectq") activateProjectQQu(unitId);
         else activateTacticalAbility(unitId);
@@ -1813,18 +1816,21 @@
     elements.infoProjectQQuButton?.addEventListener("click", event => {
         event.preventDefault();
         event.stopPropagation();
+        if (isComputerTurn(gameState.currentTurn)) return;
         activateProjectQQu(Number(elements.infoProjectQQuButton.dataset.unitId));
     });
 
     elements.infoProjectQXuButton?.addEventListener("click", event => {
         event.preventDefault();
         event.stopPropagation();
+        if (isComputerTurn(gameState.currentTurn)) return;
         activateProjectQXu(Number(elements.infoProjectQXuButton.dataset.unitId));
     });
 
     elements.tacticalPopupSecondaryButton?.addEventListener("click", event => {
         event.preventDefault();
         event.stopPropagation();
+        if (isComputerTurn(gameState.currentTurn)) return;
         activateProjectQXu(Number(elements.tacticalPopupSecondaryButton.dataset.unitId));
     });
 
@@ -3315,7 +3321,9 @@
                         ? "NOT ENOUGH COINS"
                         : gameState.phase === "SETUP" ? "DEPLOY" : "SUMMON";
             button.append(image, info, action);
-            button.addEventListener("click", () => beginSummon(piece.id, team));
+            button.addEventListener("click", () => {
+                if (!isComputerTurn(gameState.currentTurn)) beginSummon(piece.id, team);
+            });
             container.appendChild(button);
         };
 
@@ -3895,6 +3903,7 @@
     }
 
     elements.board.addEventListener("click", event => {
+        if (isComputerTurn(gameState.currentTurn)) return;
         hideTacticalPopup();
         if (suppressNextClick || gameState.phase === "GAME_OVER") return;
         const square = event.target.closest(".board-square");
@@ -4138,6 +4147,138 @@
         return true;
     }
 
+    function getAIThreatenedEnemies(unitId, row, col) {
+        const unit = gameState.units.find(candidate => candidate.id === unitId);
+        if (!unit) return [];
+        const piece = getPieceById(unit.pieceId);
+        const movedUnit = { ...unit, row, col };
+        const targets = typeof piece?.getAttackTargets === "function"
+            ? piece.getAttackTargets(row, col, getUnitAt, movedUnit)
+            : (piece?.attackOffsets || piece?.movementOffsets || []).map(([dr, dc]) => ({ row: row + dr, col: col + dc }));
+        return targets
+            .filter(pos => inBounds(pos.row, pos.col) && isSameOpeningBarrierSide(movedUnit, pos))
+            .filter(pos => !isBarrierBlockingRangedAttack(movedUnit, pos))
+            .map(pos => getUnitAt(pos.row, pos.col))
+            .filter(target => target && target.team !== unit.team);
+    }
+
+    function getAISummonOptions(team) {
+        if (!isValidTeam(team) || team !== gameState.currentTurn || !canUseAction("summon", team)) return [];
+        return Object.values(pieceRegistry)
+            .filter(piece => piece.special || !window.NULLFIELD_DRAFT || window.NULLFIELD_DRAFT.isAllowed(team, piece.id))
+            .filter(piece => gameState.cheatEnabled || gameState.coins[team] >= Number(piece.cost))
+            .map(piece => ({ id: piece.id, name: piece.name, cost: Number(piece.cost), health: Number(piece.health) || 1, attack: Number(piece.attack) || 0, special: Boolean(piece.special) }));
+    }
+
+    function getAISummonSquares(team) {
+        if (!isValidTeam(team) || team !== gameState.currentTurn || !canUseAction("summon", team)) return [];
+        const squares = [];
+        for (let row = 0; row < BOARD_SIZE; row += 1) {
+            for (let col = 0; col < BOARD_SIZE; col += 1) {
+                if (!getUnitAt(row, col) && (gameState.phase !== "SETUP" || isDeploymentSquare(team, row, col))) {
+                    squares.push({ row, col });
+                }
+            }
+        }
+        return squares;
+    }
+
+    function getAITacticalOptions(team) {
+        if (team !== gameState.currentTurn || gameState.phase !== "PLAY" || !canUseAction("move", team)) return [];
+        const enemies = gameState.units.filter(unit => unit.team !== team);
+        const options = [];
+        const availableCoins = gameState.cheatEnabled ? Infinity : gameState.coins[team];
+        for (const unit of gameState.units.filter(candidate => candidate.team === team)) {
+            if (unit.pieceId === "lumin" && availableCoins >= 8) {
+                const targets = enemies.filter(enemy => enemy.row === unit.row && !hasBarrierBetweenOnRow(unit, enemy));
+                if (targets.length) options.push({ unitId: unit.id, ability: "solvern", value: targets.reduce((sum, target) => sum + Math.min(2, target.health) + (target.health <= 2 ? 4 : 0), 0) - 2 });
+            }
+            if (unit.pieceId === "chromemac" && availableCoins >= 8) {
+                const targets = getChromeMACEnfuseTargets(unit);
+                if (targets.length) options.push({ unitId: unit.id, ability: "enfuse", value: targets.reduce((sum, target) => sum + Math.min(4, target.health) + (target.health <= 4 ? 5 : 0), 0) - 3 });
+            }
+            if (unit.pieceId === "projectq" && availableCoins >= 13) {
+                const targets = getProjectQQuTargets(unit);
+                if (targets.length) {
+                    const target = targets.sort((a, b) => (Number(b.cost) + (b.health <= 3 ? 3 : 0)) - (Number(a.cost) + (a.health <= 3 ? 3 : 0)))[0];
+                    options.push({ unitId: unit.id, ability: "qu", row: target.row, col: target.col, value: 9 + Number(target.cost || 0) * 0.45 });
+                }
+            }
+            if (unit.pieceId === "lagaxy" && availableCoins >= 12) {
+                const landing = getLagaxyTeleportTargets(unit).map(pos => {
+                    const targets = enemies.filter(enemy => Math.max(Math.abs(enemy.row - pos.row), Math.abs(enemy.col - pos.col)) <= 1 && isSameOpeningBarrierSide(unit, enemy));
+                    return { ...pos, targets, value: targets.reduce((sum, target) => sum + Math.min(6, target.health) + (target.health <= 6 ? 5 : 0), 0) - 2 };
+                }).sort((a, b) => b.value - a.value)[0];
+                if (landing?.targets.length) options.push({ unitId: unit.id, ability: "teleport", row: landing.row, col: landing.col, value: landing.value });
+            }
+            if (unit.pieceId === "fipler" && availableCoins >= 7) {
+                const bestDirection = getFiplerAvailableDirections(unit).map(([dr, dc]) => {
+                    const targets = getFiplerShotTargets(unit, dr, dc);
+                    const ray = getFiplerShotRay(unit, dr, dc);
+                    return { targets, endpoint: ray[ray.length - 1], value: targets.reduce((sum, target) => sum + Math.min(4, target.health) + (target.health <= 4 ? 5 : 0), 0) - 1 };
+                }).sort((a, b) => b.value - a.value)[0];
+                if (bestDirection?.targets.length && bestDirection.endpoint) options.push({ unitId: unit.id, ability: "hypershot", row: bestDirection.endpoint.row, col: bestDirection.endpoint.col, value: bestDirection.value });
+            }
+            if (unit.pieceId === "raes" && !unit.hardcoreArmed && availableCoins >= 3) {
+                const legal = getLegalTargets(unit);
+                if (legal.moves.length || legal.attacks.length) options.push({ unitId: unit.id, ability: "hardcore", value: 4.5 });
+            }
+            if (unit.pieceId === "kilikal" && !unit.killustActive && !unit.killustUsedThisTurn && availableCoins >= 3) {
+                const legal = getLegalTargets(unit);
+                if (legal.moves.length || legal.attacks.length) options.push({ unitId: unit.id, ability: "killust", value: 4 });
+            }
+        }
+        return options;
+    }
+
+    function performAITacticalOption(option) {
+        if (!option || !Number.isSafeInteger(option.unitId) || gameState.phase !== "PLAY") return false;
+        const unit = gameState.units.find(candidate => candidate.id === option.unitId && candidate.team === gameState.currentTurn);
+        if (!unit) return false;
+        let activated = false;
+        if (option.ability === "solvern") activated = activateSolvern(unit.id);
+        else if (option.ability === "enfuse") activated = activateChromeMACEnfuse(unit.id);
+        else if (option.ability === "qu") {
+            activated = activateProjectQQu(unit.id);
+            if (activated && gameState.currentTurn === unit.team && getPendingUnitId("pendingProjectQQuUnitId", unit.team) === unit.id) performProjectQQu(unit, option.row, option.col);
+        } else if (option.ability === "teleport") {
+            activated = activateLagaxyTeleport(unit.id);
+            if (activated && gameState.currentTurn === unit.team && getPendingUnitId("pendingLagaxyTeleportUnitId", unit.team) === unit.id) performLagaxyTeleport(unit, option.row, option.col);
+        } else if (option.ability === "hypershot") {
+            activated = activateFiplerHyperShot(unit.id);
+            if (activated && gameState.currentTurn === unit.team && getPendingUnitId("pendingFiplerShotUnitId", unit.team) === unit.id) performFiplerHyperShot(unit, option.row, option.col);
+        } else if (option.ability === "hardcore") activated = activateHardcore(unit.id);
+        else if (option.ability === "killust") activated = activateKillust(unit.id);
+        return activated;
+    }
+
+    function resolveAIPendingAbility(team) {
+        if (team !== gameState.currentTurn || gameState.phase !== "PLAY") return false;
+        const findPending = (key, pieceId) => gameState.units.find(unit => unit.team === team && unit.pieceId === pieceId && unit.id === getPendingUnitId(key, team));
+        const lagaxy = findPending("pendingLagaxyTeleportUnitId", "lagaxy");
+        if (lagaxy) {
+            const best = getLagaxyTeleportTargets(lagaxy).map(pos => ({ ...pos, score: gameState.units.filter(enemy => enemy.team !== team && Math.max(Math.abs(enemy.row - pos.row), Math.abs(enemy.col - pos.col)) <= 1).reduce((sum, enemy) => sum + Math.min(6, enemy.health) + (enemy.health <= 6 ? 5 : 0), 0) })).sort((a, b) => b.score - a.score)[0];
+            return Boolean(best && performLagaxyTeleport(lagaxy, best.row, best.col));
+        }
+        const fipler = findPending("pendingFiplerShotUnitId", "fipler");
+        if (fipler) {
+            const best = getFiplerAvailableDirections(fipler).map(([dr, dc]) => ({ targets: getFiplerShotTargets(fipler, dr, dc), ray: getFiplerShotRay(fipler, dr, dc) })).sort((a, b) => b.targets.reduce((sum, target) => sum + Math.min(4, target.health) + (target.health <= 4 ? 5 : 0), 0) - a.targets.reduce((sum, target) => sum + Math.min(4, target.health) + (target.health <= 4 ? 5 : 0), 0))[0];
+            const endpoint = best?.ray.at(-1);
+            return Boolean(best?.targets.length && endpoint && performFiplerHyperShot(fipler, endpoint.row, endpoint.col));
+        }
+        const projectQ = findPending("pendingProjectQQuUnitId", "projectq");
+        if (projectQ) {
+            const target = getProjectQQuTargets(projectQ).sort((a, b) => Number(b.cost) - Number(a.cost))[0];
+            return Boolean(target && performProjectQQu(projectQ, target.row, target.col));
+        }
+        const projectQXu = findPending("pendingProjectQXuUnitId", "projectq");
+        if (projectQXu) {
+            const target = getProjectQXuTargets(projectQXu).sort((a, b) => (team === "WHITE" ? a.row - b.row : b.row - a.row))[0];
+            return Boolean(target && performProjectQXu(projectQXu, target.row, target.col));
+        }
+        return false;
+    }
+
     elements.restartButton.addEventListener("click", resetGame);
 
     window.NULLFIELD = {
@@ -4161,7 +4302,8 @@
                 zoom: gameState.zoom,
                 pan: { x: gameState.panX, y: gameState.panY },
                 boardTheme: document.body.dataset.boardTheme === "white" ? "white" : "dark",
-                draftState: window.NULLFIELD_DRAFT?.getState?.() || null
+                draftState: window.NULLFIELD_DRAFT?.getState?.() || null,
+                aiMatch: window.NULLFIELD_AI?.getSaveState?.() || null
             };
         },
         loadState(saved) {
@@ -4268,6 +4410,7 @@
             gameState.panX = Number.isFinite(saved.pan?.x) ? saved.pan.x : 0;
             gameState.panY = Number.isFinite(saved.pan?.y) ? saved.pan.y : 0;
             window.NULLFIELD_DRAFT?.loadState(saved.draftState);
+            window.NULLFIELD_AI?.loadSaveState?.(saved.aiMatch);
 
             setBoardTheme(saved.boardTheme === "white" ? "white" : "dark");
             hideTacticalPopup();
@@ -4298,7 +4441,37 @@
         finishInitialSetup,
         startNewGame: () => resetGame(false, true),
         getPiece: getPieceById,
-        refreshDraftUI: renderSummonLists
+        refreshDraftUI: renderSummonLists,
+        getLegalTargets(unitId) {
+            const unit = gameState.units.find(candidate => candidate.id === unitId);
+            return unit ? getLegalTargets(unit) : { moves: [], attacks: [] };
+        },
+        getLegalActions(team = gameState.currentTurn) {
+            if (team !== gameState.currentTurn || !canUseAction("move", team)) return [];
+            const actions = [];
+            for (const unit of gameState.units.filter(candidate => candidate.team === team)) {
+                const targets = getLegalTargets(unit);
+                targets.moves.forEach(pos => {
+                    if (!getUnitAt(pos.row, pos.col)) actions.push({ type: "move", unitId: unit.id, row: pos.row, col: pos.col });
+                });
+                targets.attacks.forEach(pos => actions.push({ type: "attack", unitId: unit.id, row: pos.row, col: pos.col, target: { ...getUnitAt(pos.row, pos.col) } }));
+            }
+            return actions;
+        },
+        getThreateningUnits(team, row, col) {
+            return gameState.units.filter(unit => unit.team !== team && getPieceTargets(unit, "attack").some(pos => pos.row === row && pos.col === col)).map(unit => ({ ...unit }));
+        },
+        getThreatenedEnemies: getAIThreatenedEnemies,
+        getSummonOptions: getAISummonOptions,
+        getSummonSquares: getAISummonSquares,
+        performSummon,
+        moveOrAttack(unitId, row, col) {
+            const unit = gameState.units.find(candidate => candidate.id === unitId);
+            return unit ? performMoveOrAttack(unit, row, col) : false;
+        },
+        getTacticalOptions: getAITacticalOptions,
+        performTacticalOption: performAITacticalOption,
+        resolvePendingAIAbility: resolveAIPendingAbility
     };
 
     // ---------- Initialize ----------
