@@ -16,7 +16,7 @@
     const PifeR = {
         id: "pifer",
         name: "PifeR",
-        cost: 4,
+        cost: 5,
         health: 5,
         attack: 2,
         movement: 8,
