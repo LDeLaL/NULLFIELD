@@ -1,8 +1,16 @@
+.top-bar-quick-tools {
+    display: grid;
+    width: 100%;
+    grid-template-columns: 1fr .92fr;
+    gap: 5px;
+}
+
 .save-game-button {
-    min-height: 34px;
-    padding: 0 11px;
+    min-width: 0;
+    min-height: 30px;
+    padding: 0 6px;
     color: #e9ddfb;
-    font-size: 10px;
+    font-size: 8px;
     font-weight: 800;
     letter-spacing: 1px;
     border: 1px solid rgba(197, 167, 242, .42);
@@ -19,7 +27,26 @@
 .save-game-button.is-error { border-color: rgba(232, 121, 145, .72); color: #ffd1da; }
 .save-game-button:focus-visible { outline: 2px solid #d6baff; outline-offset: 2px; }
 
+.return-main-menu-button {
+    min-width: 0;
+    min-height: 30px;
+    padding: 0 5px;
+    color: rgba(235, 226, 247, .83);
+    font-size: 8px;
+    font-weight: 800;
+    letter-spacing: .55px;
+    border: 1px solid rgba(197, 167, 242, .28);
+    border-radius: 3px;
+    background: rgba(42, 34, 55, .76);
+    cursor: pointer;
+    transition: background .18s ease, border-color .18s ease, transform .18s ease;
+}
+
+.return-main-menu-button span { margin-right: 2px; color: #cdb5f1; font-size: 11px; }
+.return-main-menu-button:hover { transform: translateY(-1px); border-color: #cbb2ef; background: rgba(81, 62, 108, .7); }
+.return-main-menu-button:focus-visible { outline: 2px solid #d6baff; outline-offset: 2px; }
+
 @media (max-width: 650px) {
-    .save-game-button { min-height: 29px; padding: 0 7px; font-size: 8px; letter-spacing: .45px; }
+    .save-game-button, .return-main-menu-button { min-height: 27px; padding: 0 4px; font-size: 7px; letter-spacing: .35px; }
     .save-game-button span { margin-right: 2px; }
 }
