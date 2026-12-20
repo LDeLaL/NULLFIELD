@@ -2877,7 +2877,10 @@
         if (gameState.cheatEnabled) return true;
         return Object.values(pieceRegistry).some(piece => {
             const cost = Number(piece.cost);
-            return Number.isFinite(cost) && cost > 0 && gameState.coins[team] >= cost;
+            const allowed = piece.special || !window.NULLFIELD_DRAFT || window.NULLFIELD_DRAFT.isAllowed(team, piece.id);
+            const normalPurchase = Number.isFinite(cost) && cost > 0 && gameState.coins[team] >= cost;
+            const priorityPurchase = !piece.special && window.NULLFIELD_DRAFT?.canPriorityPick(team, piece.id);
+            return allowed && (normalPurchase || priorityPurchase);
         });
     }
 
@@ -3083,15 +3086,18 @@
 
         for (const piece of pieces) {
             const active = gameState.pendingSummon?.pieceId === piece.id && gameState.pendingSummon?.team === team;
+            const draftAllowed = gameState.cheatEnabled || piece.special || !window.NULLFIELD_DRAFT || window.NULLFIELD_DRAFT.isAllowed(team, piece.id);
             const affordable = gameState.cheatEnabled || gameState.coins[team] >= piece.cost;
-            const canSummon = team === gameState.currentTurn && canUseAction("summon", team) && affordable;
+            const canSummon = team === gameState.currentTurn && canUseAction("summon", team) && affordable && draftAllowed;
             const button = document.createElement("button");
             button.type = "button";
-            button.className = `${specialOnly ? "summon-button special-summon-button" : "summon-button"}${active ? " selected" : ""}`;
+            button.className = `${specialOnly ? "summon-button special-summon-button" : "summon-button"}${active ? " selected" : ""}${draftAllowed ? "" : " draft-locked"}`;
             button.setAttribute("aria-disabled", String(!canSummon));
+            button.disabled = !canSummon;
             button.dataset.pieceId = piece.id;
             button.dataset.team = team;
             button.setAttribute("aria-pressed", String(active));
+            if (!draftAllowed) button.title = "Not in this team's current five-unit draft.";
             const image = imageElement(piece.images?.[team], `${team} ${piece.name}`, "summon-piece-image");
             const info = document.createElement("span");
             info.className = "summon-piece-info";
@@ -3109,9 +3115,13 @@
         }
     }
 
-    function beginSummon(pieceId, team) {
+    function beginSummon(pieceId, team, priority = false) {
         const piece = getPieceById(pieceId);
         if (!piece || !isValidTeam(team)) return;
+        if (!gameState.cheatEnabled && !piece.special && window.NULLFIELD_DRAFT && !window.NULLFIELD_DRAFT.isAllowed(team, pieceId)) {
+            setBoardHint(`${piece.name} is not in ${team}'s current draft.`);
+            return false;
+        }
         gameState.pendingLagaxyTeleportUnitId = null;
         gameState.pendingFiplerShotUnitId = null;
         gameState.pendingProjectQQuUnitId = null;
@@ -3128,8 +3138,13 @@
                 : `You have used all ${MAX_ACTIONS_PER_TURN} actions this turn.`);
             return;
         }
-        if (!gameState.cheatEnabled && gameState.coins[team] < piece.cost) {
-            setBoardHint(`Not enough coins to summon ${piece.name}.`);
+        const summonCost = priority ? 5 : piece.cost;
+        if (priority && !window.NULLFIELD_DRAFT?.canPriorityPick(team, pieceId)) {
+            setBoardHint("A 5-coin priority pick is unavailable for this team or unit.");
+            return false;
+        }
+        if (!gameState.cheatEnabled && gameState.coins[team] < summonCost) {
+            setBoardHint(priority ? "A priority summon requires 5 coins." : `Not enough coins to summon ${piece.name}.`);
             return;
         }
         if (gameState.pendingSummon?.pieceId === pieceId && gameState.pendingSummon?.team === team) {
@@ -3140,13 +3155,20 @@
             return;
         }
         gameState.selectedUnitId = null;
-        gameState.pendingSummon = { pieceId, team };
+        gameState.pendingSummon = { pieceId, team, priority: Boolean(priority) };
         renderSummonLists();
         updateBoardHighlights();
-        setBoardHint(gameState.cheatEnabled
+        setBoardHint(priority
+            ? `${team}: ${piece.name} selected for priority deployment. It costs 5 coins total; choose a highlighted square.`
+            : gameState.cheatEnabled
             ? `${team}: ${piece.name} selected. Cheat mode allows placement anywhere on the board.`
             : `${team}: ${piece.name} selected. Place it within your first 7 rows from your side.`);
         window.dispatchEvent(new CustomEvent("nullfield:summonstart", { detail: { pieceId, team, cost: piece.cost } }));
+        return true;
+    }
+
+    function beginPrioritySummon(pieceId, team) {
+        return beginSummon(pieceId, team, true);
     }
 
     function performSummon(row, col) {
@@ -3169,10 +3191,13 @@
             return false;
         }
         const piece = getPieceById(pending.pieceId);
-        if (!piece || (!gameState.cheatEnabled && gameState.coins[pending.team] < piece.cost)) return false;
-        if (!spendCoins(pending.team, piece.cost)) return false;
+        if (!piece || (!gameState.cheatEnabled && !piece.special && window.NULLFIELD_DRAFT && !window.NULLFIELD_DRAFT.isAllowed(pending.team, piece.id))) return false;
+        const summonCost = pending.priority ? 5 : piece.cost;
+        if (pending.priority && !window.NULLFIELD_DRAFT?.canPriorityPick(pending.team, piece.id)) return false;
+        if (!gameState.cheatEnabled && gameState.coins[pending.team] < summonCost) return false;
+        if (!spendCoins(pending.team, summonCost)) return false;
         if (!useAction("summon", pending.team)) {
-            if (!gameState.cheatEnabled) gameState.coins[pending.team] += piece.cost;
+            if (!gameState.cheatEnabled) gameState.coins[pending.team] += summonCost;
             updateCoins();
             return false;
         }
@@ -3194,6 +3219,10 @@
             movementOffsets: piece.movementOffsets || []
         };
         gameState.units.push(unit);
+        if (!gameState.cheatEnabled) window.NULLFIELD_DRAFT?.markPriorityUsed(pending.team);
+        if (pending.priority) {
+            gameState.pendingSummon = null;
+        }
 
         // Keep the SUMMON PALETTE selection active after placement. The selected
         // piece type lives in pendingSummon; selecting the newly placed board unit
@@ -3913,7 +3942,8 @@
                 selectedUnitId: gameState.selectedUnitId,
                 zoom: gameState.zoom,
                 pan: { x: gameState.panX, y: gameState.panY },
-                boardTheme: document.body.dataset.boardTheme === "white" ? "white" : "dark"
+                boardTheme: document.body.dataset.boardTheme === "white" ? "white" : "dark",
+                draftState: window.NULLFIELD_DRAFT?.getState?.() || null
             };
         },
         loadState(saved) {
@@ -3986,7 +4016,7 @@
             const pendingSummonPiece = getPieceById(saved.pendingSummon?.pieceId);
             gameState.pendingSummon = saved.phase !== "GAME_OVER" && pendingSummonPiece &&
                 isValidTeam(saved.pendingSummon?.team) && saved.pendingSummon.team === saved.currentTurn
-                ? { pieceId: pendingSummonPiece.id, team: saved.pendingSummon.team }
+                ? { pieceId: pendingSummonPiece.id, team: saved.pendingSummon.team, priority: Boolean(saved.pendingSummon.priority) }
                 : null;
             gameState.pendingLagaxyTeleportUnitId = saved.phase === "GAME_OVER" ? null : getSavedUnitId(saved.pendingLagaxyTeleportUnitId, "lagaxy");
             gameState.pendingFiplerShotUnitId = saved.phase === "GAME_OVER" ? null : getSavedUnitId(saved.pendingFiplerShotUnitId, "fipler");
@@ -3996,6 +4026,7 @@
             gameState.zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, Number(saved.zoom) || 1));
             gameState.panX = Number.isFinite(saved.pan?.x) ? saved.pan.x : 0;
             gameState.panY = Number.isFinite(saved.pan?.y) ? saved.pan.y : 0;
+            window.NULLFIELD_DRAFT?.loadState(saved.draftState);
 
             setBoardTheme(saved.boardTheme === "white" ? "white" : "dark");
             hideTacticalPopup();
@@ -4023,7 +4054,9 @@
         setCheatTurn,
         finishInitialSetup,
         startNewGame: () => resetGame(false, true),
-        getPiece: getPieceById
+        getPiece: getPieceById,
+        beginPrioritySummon,
+        refreshDraftUI: renderSummonLists
     };
 
     // ---------- Initialize ----------
