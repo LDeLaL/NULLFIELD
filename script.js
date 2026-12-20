@@ -3858,8 +3858,9 @@
     elements.cheatFinishSetup?.addEventListener("click", finishInitialSetup);
 
     // ---------- Restart and public API ----------
-    function resetGame() {
-        if (!window.confirm("Are you sure you want to restart the game?")) return;
+    function resetGame(confirmBeforeReset = true, resetCheat = false) {
+        if (confirmBeforeReset && !window.confirm("Are you sure you want to restart the game?")) return false;
+        if (resetCheat) gameState.cheatEnabled = false;
         gameState.currentTurn = "WHITE";
         gameState.phase = "SETUP";
         gameState.gameOver = null;
@@ -3888,6 +3889,7 @@
             ? "CHEAT MODE ON: choose either team's deployment and place units anywhere. Select FINISH SETUP when ready."
             : "WHITE initial deployment. Place as many units as your starting coins can afford. BLACK deploys after WHITE has no affordable units.");
         window.dispatchEvent(new CustomEvent("nullfield:reset"));
+        return true;
     }
 
     elements.restartButton.addEventListener("click", resetGame);
@@ -4020,6 +4022,7 @@
         toggleCheatMode,
         setCheatTurn,
         finishInitialSetup,
+        startNewGame: () => resetGame(false, true),
         getPiece: getPieceById
     };
 
