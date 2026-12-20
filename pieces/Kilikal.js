@@ -17,12 +17,12 @@
         id: "kilikal",
         name: "Kilikal",
         cost: 4,
-        health: 1,
-        attack: 5,
+        health: 2,
+        attack: 3,
         movement: 1,
         range: 1,
         description:
-            "Moves and attacks one square in any orthogonal direction. KILLUST costs 3 coins and increases its movement and attack range to two squares for its next successful move or attack.",
+            "Moves and attacks one square in any orthogonal direction. KILLUST costs 3 coins and consumes one action when activated. It increases movement and attack range to two orthogonal squares until Kilikal next completes a successful move or attack. If unused, the effect remains active across turns.",
         images: {
             WHITE: "./assets/pieces/kilikal-white.png",
             BLACK: "./assets/pieces/kilikal-black.png"
