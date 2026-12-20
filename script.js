@@ -119,12 +119,14 @@
     // A unit and any destination/target must remain on the same side until the
     // first shared five-piece draft refresh removes the wall.
     function isSameOpeningBarrierSide(origin, target) {
-        if (!gameState.openingBarrierActive || !origin || !target) return true;
+        // CHEAT is a free-play sandbox: the opening seal is disabled for every
+        // movement, attack, teleport, and area-targeting calculation.
+        if (gameState.cheatEnabled || !gameState.openingBarrierActive || !origin || !target) return true;
         return (origin.row < OPENING_BARRIER_SPLIT_ROW) === (target.row < OPENING_BARRIER_SPLIT_ROW);
     }
 
     function isBlockedByOpeningBarrier(origin, target) {
-        return Boolean(gameState.openingBarrierActive && origin && target && !isSameOpeningBarrierSide(origin, target));
+        return Boolean(origin && target && !isSameOpeningBarrierSide(origin, target));
     }
     const PENDING_TACTICAL_KEYS = [
         "pendingLagaxyTeleportUnitId",
@@ -1847,7 +1849,7 @@
     // ---------- Opening barrier ----------
     function renderOpeningBarrier() {
         const existing = elements.board.querySelector(".opening-barrier");
-        if (!gameState.openingBarrierActive) {
+        if (!gameState.openingBarrierActive || gameState.cheatEnabled) {
             existing?.remove();
             return null;
         }
@@ -2364,19 +2366,18 @@
     }
 
     // A fast beam travels from Lagaxy's current square to the struck unit,
-    // then a bright burst marks the impact point. Coordinates are converted
-    // back from viewport pixels so board zoom and panning do not offset it.
+    // then a bright burst marks the impact point. The board now uses real layout
+    // dimensions at each zoom level, so viewport deltas map directly to board pixels.
     function animateLagaxyAttackBeam(sourceSquare, targetSquare) {
         if (!sourceSquare || !targetSquare || !elements.board) return;
 
         const sourceRect = sourceSquare.getBoundingClientRect();
         const targetRect = targetSquare.getBoundingClientRect();
         const boardRect = elements.board.getBoundingClientRect();
-        const zoom = Math.max(0.01, Number(gameState.zoom) || 1);
-        const sourceX = (sourceRect.left + sourceRect.width / 2 - boardRect.left) / zoom;
-        const sourceY = (sourceRect.top + sourceRect.height / 2 - boardRect.top) / zoom;
-        const dx = (targetRect.left + targetRect.width / 2 - sourceRect.left - sourceRect.width / 2) / zoom;
-        const dy = (targetRect.top + targetRect.height / 2 - sourceRect.top - sourceRect.height / 2) / zoom;
+        const sourceX = sourceRect.left + sourceRect.width / 2 - boardRect.left;
+        const sourceY = sourceRect.top + sourceRect.height / 2 - boardRect.top;
+        const dx = targetRect.left + targetRect.width / 2 - sourceRect.left - sourceRect.width / 2;
+        const dy = targetRect.top + targetRect.height / 2 - sourceRect.top - sourceRect.height / 2;
         const distance = Math.hypot(dx, dy);
         const angle = Math.atan2(dy, dx) * 180 / Math.PI;
 
@@ -2922,13 +2923,25 @@
         if (!viewport) return;
         const baseSize = Math.max(140, Math.floor(Math.min(viewport.clientWidth, viewport.clientHeight) * 0.94));
         gameState.boardBaseSize = baseSize;
-        elements.board.style.width = `${baseSize}px`;
-        elements.board.style.height = `${baseSize}px`;
         applyBoardTransform();
     }
 
     function applyBoardTransform() {
-        elements.board.style.setProperty("--board-zoom", String(gameState.zoom));
+        // Resize the real layout instead of scaling a pre-rasterized board layer.
+        // CSS squares/effects and text are therefore painted at the requested zoom.
+        const numericSize = gameState.boardBaseSize * gameState.zoom;
+        const renderedSize = `${numericSize}px`;
+        const visualScale = Math.max(1, gameState.zoom);
+        if (elements.board.style.width !== renderedSize) elements.board.style.width = renderedSize;
+        if (elements.board.style.height !== renderedSize) elements.board.style.height = renderedSize;
+        elements.board.style.setProperty("--opening-barrier-height", `${Math.max(12, numericSize * 0.028)}px`);
+        elements.board.style.setProperty("--opening-barrier-node-size", `${7 * visualScale}px`);
+        elements.board.style.setProperty("--opening-barrier-core-size", `${15 * visualScale}px`);
+        elements.board.style.setProperty("--opening-barrier-label-size", `${5 * visualScale}px`);
+        elements.board.style.setProperty("--opening-barrier-label-pad-x", `${7 * visualScale}px`);
+        elements.board.style.setProperty("--opening-barrier-label-pad-y", `${2 * visualScale}px`);
+        elements.board.style.setProperty("--opening-barrier-rail-inset", `${3 * visualScale}px`);
+        elements.board.style.setProperty("--opening-barrier-rail-step", `${25 * visualScale}px`);
         elements.board.style.setProperty("--pan-x", `${gameState.panX}px`);
         elements.board.style.setProperty("--pan-y", `${gameState.panY}px`);
     }
@@ -3305,6 +3318,12 @@
             button.addEventListener("click", () => beginSummon(piece.id, team));
             container.appendChild(button);
         };
+
+        if (gameState.cheatEnabled) {
+            appendGroupLabel(specialOnly ? "CHEAT MODE · ALL SPECIAL UNITS UNLOCKED" : "CHEAT MODE · ALL UNITS UNLOCKED");
+            allPieces.forEach(appendPiece);
+            return;
+        }
 
         if (specialOnly || !poolOrder.length) {
             allPieces.forEach(appendPiece);
@@ -4059,6 +4078,12 @@
             return false;
         }
         gameState.cheatEnabled = !gameState.cheatEnabled;
+        if (gameState.cheatEnabled) {
+            // Turning on CHEAT permanently opens the center for this match.
+            // This avoids trapping sandbox-placed units if CHEAT is later turned off.
+            gameState.openingBarrierActive = false;
+        }
+        renderOpeningBarrier();
         clearTurnSelection();
         gameState.actions.summonCount = 0;
         gameState.actions.moveCount = 0;
@@ -4067,7 +4092,7 @@
         updateBoardHighlights();
         updateTurnUI();
         if (gameState.cheatEnabled) {
-            setBoardHint("CHEAT MODE ON: both teams have infinite coins, unlimited actions, manual turn selection, and full-board initial deployment. Use FINISH SETUP when ready.");
+            setBoardHint("CHEAT MODE ON: all regular and special units are unlocked, both teams have infinite coins and unlimited actions, manual turn selection is enabled, and the opening barrier is removed. Use FINISH SETUP when ready.");
         } else {
             setBoardHint("CHEAT MODE OFF: normal coin, deployment, and turn rules are restored.");
             if (gameState.phase === "SETUP") advanceDeploymentIfExhausted();
@@ -4086,7 +4111,7 @@
         if (resetCheat) gameState.cheatEnabled = false;
         gameState.currentTurn = "WHITE";
         gameState.phase = "SETUP";
-        gameState.openingBarrierActive = true;
+        gameState.openingBarrierActive = !gameState.cheatEnabled;
         gameState.gameOver = null;
         gameState.coins.WHITE = INITIAL_COINS;
         gameState.coins.BLACK = INITIAL_COINS;
@@ -4107,7 +4132,7 @@
         updateCoins();
         updateTurnUI();
         setBoardHint(gameState.cheatEnabled
-            ? "CHEAT MODE ON: choose either team's deployment and place units anywhere. Select FINISH SETUP when ready. The opening barrier stays active until the first five-piece draft refresh."
+            ? "CHEAT MODE ON: all regular and special units are unlocked. Choose either team's deployment and place units anywhere; the opening barrier is disabled. Select FINISH SETUP when ready."
             : "WHITE initial deployment. Place as many units as your starting coins can afford. BLACK deploys after WHITE has no affordable units. The opening barrier seals the center until the first five-piece refresh.");
         window.dispatchEvent(new CustomEvent("nullfield:reset"));
         return true;
@@ -4193,13 +4218,15 @@
             gameState.currentTurn = saved.currentTurn;
             gameState.phase = saved.phase;
             const savedDraftCycle = Number(saved.draftState?.cycle ?? saved.draftState?.cycles?.BLACK ?? 1);
-            gameState.openingBarrierActive = typeof saved.openingBarrierActive === "boolean"
-                ? saved.openingBarrierActive
-                : savedDraftCycle <= 1;
+            gameState.cheatEnabled = Boolean(saved.cheatEnabled);
+            gameState.openingBarrierActive = !gameState.cheatEnabled && (
+                typeof saved.openingBarrierActive === "boolean"
+                    ? saved.openingBarrierActive
+                    : savedDraftCycle <= 1
+            );
             gameState.gameOver = saved.phase === "GAME_OVER" && saved.gameOver && typeof saved.gameOver === "object"
                 ? { ...saved.gameOver }
                 : null;
-            gameState.cheatEnabled = Boolean(saved.cheatEnabled);
             gameState.coins = { WHITE: saved.coins.WHITE, BLACK: saved.coins.BLACK };
             gameState.actions = actions;
             gameState.units = units;
@@ -4254,7 +4281,9 @@
             if (selected) showUnitInfo(selected);
             setBoardHint(gameState.phase === "GAME_OVER" && gameState.gameOver?.winner
                 ? `GAME OVER — ${gameState.gameOver.winner} wins. Saved game restored.`
-                : `${gameState.currentTurn} ${gameState.phase === "SETUP" ? "deployment" : "turn"}. Saved game restored.`);
+                : gameState.cheatEnabled
+                    ? `${gameState.currentTurn} ${gameState.phase === "SETUP" ? "deployment" : "turn"}. CHEAT MODE restored: all units unlocked and the opening barrier disabled.`
+                    : `${gameState.currentTurn} ${gameState.phase === "SETUP" ? "deployment" : "turn"}. Saved game restored.`);
             window.dispatchEvent(new CustomEvent("nullfield:loaded", { detail: { phase: gameState.phase, currentTurn: gameState.currentTurn } }));
             return true;
         },
