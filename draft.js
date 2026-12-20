@@ -1,14 +1,13 @@
-/* NULLFIELD rotating unit draft and 5-coin priority deployment. */
+/* NULLFIELD's five-unit pools rotate after four completed turns per team. */
 (() => {
     "use strict";
 
     const TEAMS = ["WHITE", "BLACK"];
-    const DRAFT_SIZE = 5;
-    const TURNS_PER_DRAFT = 4;
-    const PRIORITY_COST = 5;
+    const POOL_SIZE = 5;
+    const TURNS_PER_POOL = 4;
     const pieces = Object.values(window.NULLFIELD_PIECES || {});
     const regularPieces = pieces.filter(piece => !piece.special);
-    const byId = new Map(pieces.map(piece => [piece.id, piece]));
+    const pieceById = new Map(pieces.map(piece => [piece.id, piece]));
     const modal = document.getElementById("draft-modal");
     const teamsHost = document.getElementById("draft-modal-teams");
     const title = document.getElementById("draft-modal-title");
@@ -23,55 +22,43 @@
     if (!modal || !teamsHost || !window.NULLFIELD) return;
 
     const state = {
-        version: 1,
+        version: 2,
         pools: { WHITE: [], BLACK: [] },
         turns: { WHITE: 0, BLACK: 0 },
         cycles: { WHITE: 1, BLACK: 1 },
-        priorityAvailable: { WHITE: true, BLACK: true },
         lastRefreshed: null
     };
 
-    function samplePool() {
+    function drawPool() {
         const shuffled = regularPieces.slice();
         for (let index = shuffled.length - 1; index > 0; index -= 1) {
-            const swapIndex = Math.floor(Math.random() * (index + 1));
-            [shuffled[index], shuffled[swapIndex]] = [shuffled[swapIndex], shuffled[index]];
+            const target = Math.floor(Math.random() * (index + 1));
+            [shuffled[index], shuffled[target]] = [shuffled[target], shuffled[index]];
         }
-        return shuffled.slice(0, Math.min(DRAFT_SIZE, shuffled.length)).map(piece => piece.id);
+        return shuffled.slice(0, Math.min(POOL_SIZE, shuffled.length)).map(piece => piece.id);
     }
 
     function makeFreshDraft() {
         for (const team of TEAMS) {
-            state.pools[team] = samplePool();
+            state.pools[team] = drawPool();
             state.turns[team] = 0;
             state.cycles[team] = 1;
-            state.priorityAvailable[team] = true;
         }
         state.lastRefreshed = null;
         refreshUI();
     }
 
     function isAllowed(team, pieceId) {
-        const piece = byId.get(pieceId);
+        const piece = pieceById.get(pieceId);
         return Boolean(piece && (piece.special || state.pools[team]?.includes(pieceId)));
     }
 
-    function canPriorityPick(team, pieceId) {
-        const game = window.NULLFIELD?.getState?.();
-        return Boolean(game && team === game.currentTurn && game.phase !== "GAME_OVER" && !game.cheatEnabled &&
-            state.priorityAvailable[team] && state.turns[team] === 0 && !byId.get(pieceId)?.special && isAllowed(team, pieceId) &&
-            game.coins[team] >= PRIORITY_COST);
-    }
-
-    function markPriorityUsed(team) {
-        if (!TEAMS.includes(team)) return;
-        state.priorityAvailable[team] = false;
-        refreshUI();
+    function turnsRemaining(team) {
+        return Math.max(0, TURNS_PER_POOL - (state.turns[team] || 0));
     }
 
     function noteFor(team) {
-        const completed = state.turns[team] || 0;
-        const remaining = Math.max(0, TURNS_PER_DRAFT - completed);
+        const remaining = turnsRemaining(team);
         return `DRAFT ${String(state.cycles[team]).padStart(2, "0")} · ${remaining} ${remaining === 1 ? "TURN" : "TURNS"} LEFT`;
     }
 
@@ -83,11 +70,8 @@
     }
 
     function makePieceCard(team, piece) {
-        const current = window.NULLFIELD.getState();
-        const canPick = canPriorityPick(team, piece.id);
-        const waiting = current.currentTurn !== team || current.phase === "GAME_OVER";
         const card = document.createElement("article");
-        card.className = `draft-piece-card${canPick ? " is-pickable" : ""}`;
+        card.className = "draft-piece-card";
         const portrait = document.createElement("div");
         portrait.className = "draft-piece-portrait";
         const image = document.createElement("img");
@@ -100,24 +84,10 @@
         copy.className = "draft-piece-copy";
         const name = document.createElement("strong");
         name.textContent = piece.name;
-        const details = document.createElement("span");
-        details.textContent = `COST ${piece.cost} · HP ${piece.health} · ATK ${piece.attack}`;
-        copy.append(name, details);
-
-        const pick = document.createElement("button");
-        pick.type = "button";
-        pick.className = "draft-pick-button";
-        pick.disabled = !canPick;
-        pick.textContent = state.priorityAvailable[team]
-            ? waiting ? "ON TURN" : current.coins[team] < PRIORITY_COST ? "NEED 5 COINS" : "DEPLOY · 5"
-            : "USED";
-        pick.setAttribute("aria-label", `${team}: deploy ${piece.name} first for 5 coins`);
-        pick.addEventListener("click", () => {
-            if (!canPriorityPick(team, piece.id)) return;
-            const started = window.NULLFIELD.beginPrioritySummon(piece.id, team);
-            if (started) hideModal();
-        });
-        card.append(portrait, copy, pick);
+        const cost = document.createElement("span");
+        cost.textContent = `COST ${piece.cost}`;
+        copy.append(name, cost);
+        card.append(portrait, copy);
         return card;
     }
 
@@ -134,16 +104,16 @@
             name.textContent = team;
             const cycle = document.createElement("span");
             cycle.textContent = `CYCLE ${String(state.cycles[team]).padStart(2, "0")}`;
-            label.append(name, cycle);
             const timing = document.createElement("span");
             timing.className = "draft-team-timing";
             timing.textContent = noteFor(team);
+            label.append(name, cycle);
             header.append(label, timing);
 
             const cards = document.createElement("div");
             cards.className = "draft-piece-grid";
             for (const pieceId of state.pools[team]) {
-                const piece = byId.get(pieceId);
+                const piece = pieceById.get(pieceId);
                 if (piece) cards.appendChild(makePieceCard(team, piece));
             }
             section.append(header, cards);
@@ -151,61 +121,58 @@
         }
 
         if (state.lastRefreshed) {
-            kicker.textContent = `${state.lastRefreshed} DRAFT ROTATED`;
-            title.textContent = "THE FIELD SHIFTS";
-            description.textContent = `${state.lastRefreshed} has received five new units. Each side keeps its own pool for four completed turns.`;
+            kicker.textContent = `${state.lastRefreshed} POOL UPDATED`;
+            title.textContent = "A NEW FIELD";
+            description.textContent = `Five units were drawn for ${state.lastRefreshed}. Its new pool lasts for four of that team's turns.`;
         } else {
             kicker.textContent = "MATCH INITIALIZATION";
-            title.textContent = "THE FIRST DRAFT";
-            description.textContent = "Each side receives five units for the next four turns. Barrier and C. Miner remain available at all times.";
+            title.textContent = "FIELD DRAFT";
+            description.textContent = "Five random units for each side. Use only these units for four of your own turns.";
         }
 
-        const canAct = game.phase !== "GAME_OVER";
-        enterButton.disabled = !canAct;
-        status.textContent = game.phase === "SETUP"
-            ? `${game.currentTurn} deploys first. Its first summon can use the 5-coin pick, or enter the field and choose later.`
-            : game.phase === "GAME_OVER"
-                ? "This match has ended. Restart to begin a fresh draft."
-                : `${game.currentTurn} is active. The first summon of this draft cycle costs 5 coins total.`;
+        enterButton.disabled = game.phase === "GAME_OVER";
+        status.textContent = game.phase === "GAME_OVER"
+            ? "This match has ended. Restart to draw new pools."
+            : `${game.currentTurn} starts with ${game.coins[game.currentTurn]} coins. Barrier and C. Miner are always available.`;
     }
 
     function showModal() {
         window.clearTimeout(hideTimer);
         renderModal();
         modal.hidden = false;
-        requestAnimationFrame(() => modal.classList.add("is-visible"));
-        enterButton.focus({ preventScroll: true });
+        requestAnimationFrame(() => {
+            modal.classList.add("is-visible");
+            enterButton.focus({ preventScroll: true });
+        });
     }
 
     function hideModal() {
         modal.classList.remove("is-visible");
         state.lastRefreshed = null;
         window.clearTimeout(hideTimer);
-        hideTimer = window.setTimeout(() => { modal.hidden = true; }, 190);
+        hideTimer = window.setTimeout(() => { modal.hidden = true; }, 170);
     }
 
-    function refreshTeam(team) {
-        state.pools[team] = samplePool();
+    function refreshPool(team) {
+        state.pools[team] = drawPool();
         state.turns[team] = 0;
         state.cycles[team] += 1;
-        state.priorityAvailable[team] = true;
         state.lastRefreshed = team;
         refreshUI();
         showModal();
     }
 
     function loadState(saved) {
-        if (!saved || saved.version !== 1 || !saved.pools || !saved.turns || !saved.cycles) {
+        if (!saved || ![1, 2].includes(saved.version) || !saved.pools || !saved.turns || !saved.cycles) {
             makeFreshDraft();
             return;
         }
         for (const team of TEAMS) {
-            const pool = Array.isArray(saved.pools[team]) ? saved.pools[team] : [];
-            const validPool = [...new Set(pool)].filter(id => regularPieces.some(piece => piece.id === id)).slice(0, DRAFT_SIZE);
-            state.pools[team] = validPool.length === DRAFT_SIZE ? validPool : samplePool();
-            state.turns[team] = Number.isInteger(saved.turns[team]) ? Math.max(0, Math.min(TURNS_PER_DRAFT - 1, saved.turns[team])) : 0;
+            const savedPool = Array.isArray(saved.pools[team]) ? saved.pools[team] : [];
+            const validPool = [...new Set(savedPool)].filter(id => regularPieces.some(piece => piece.id === id)).slice(0, POOL_SIZE);
+            state.pools[team] = validPool.length === POOL_SIZE ? validPool : drawPool();
+            state.turns[team] = Number.isInteger(saved.turns[team]) ? Math.max(0, Math.min(TURNS_PER_POOL - 1, saved.turns[team])) : 0;
             state.cycles[team] = Number.isInteger(saved.cycles[team]) ? Math.max(1, saved.cycles[team]) : 1;
-            state.priorityAvailable[team] = saved.priorityAvailable?.[team] !== false;
         }
         state.lastRefreshed = TEAMS.includes(saved.lastRefreshed) ? saved.lastRefreshed : null;
         refreshUI();
@@ -217,12 +184,11 @@
             pools: { WHITE: state.pools.WHITE.slice(), BLACK: state.pools.BLACK.slice() },
             turns: { ...state.turns },
             cycles: { ...state.cycles },
-            priorityAvailable: { ...state.priorityAvailable },
             lastRefreshed: state.lastRefreshed
         };
     }
 
-    window.NULLFIELD_DRAFT = { isAllowed, canPriorityPick, markPriorityUsed, getState, loadState, refreshUI };
+    window.NULLFIELD_DRAFT = { isAllowed, getState, loadState, refreshUI };
     enterButton.addEventListener("click", hideModal);
     document.addEventListener("keydown", event => {
         if (event.key === "Escape" && !modal.hidden) hideModal();
@@ -234,11 +200,8 @@
         const team = event.detail?.incomeTeam;
         if (!TEAMS.includes(team)) return;
         state.turns[team] += 1;
-        if (state.turns[team] >= TURNS_PER_DRAFT) refreshTeam(team);
-        else {
-            state.priorityAvailable[team] = false;
-            refreshUI();
-        }
+        if (state.turns[team] >= TURNS_PER_POOL) refreshPool(team);
+        else refreshUI();
     });
     window.addEventListener("nullfield:loaded", () => {
         if (window.NULLFIELD.getState().phase !== "GAME_OVER") hideModal();
