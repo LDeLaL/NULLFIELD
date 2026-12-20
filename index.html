@@ -9,6 +9,11 @@
     <title>NULLFIELD</title>
 
     <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="Main-Menu/Main-Menu.css">
+    <link rel="stylesheet" href="Main-Menu/New-Game/New-Game.css">
+    <link rel="stylesheet" href="Main-Menu/Continue/Continue.css">
+    <link rel="stylesheet" href="Main-Menu/Piece-Archive/Piece-Archive.css">
+    <link rel="stylesheet" href="save.css">
 
     <!-- PIECE STYLES -->
     <link rel="stylesheet" href="pieces/Inn.css">
@@ -29,7 +34,65 @@
 
 <body>
 
-<main id="game-container">
+<main id="main-menu" class="main-menu" aria-label="NULLFIELD main menu">
+    <div class="menu-ambient menu-ambient-one" aria-hidden="true"></div>
+    <div class="menu-ambient menu-ambient-two" aria-hidden="true"></div>
+    <div class="menu-grid-glow" aria-hidden="true"></div>
+
+    <section id="menu-landing" class="menu-landing" aria-labelledby="menu-title">
+        <div class="menu-hero">
+            <span class="menu-overline"><i></i> TACTICAL CHESS · 20 × 20 FIELD</span>
+            <img class="menu-logo" src="sub-images/nullfield-logo.png" alt="NULLFIELD" draggable="false">
+            <h1 id="menu-title" class="sr-only">NULLFIELD</h1>
+            <p class="menu-tagline">A new field of strategy.</p>
+            <div class="menu-hairline"><span></span></div>
+            <p class="menu-intro">Choose your next move.</p>
+        </div>
+
+        <nav class="menu-actions" aria-label="Main menu">
+            <button id="new-game-button" class="menu-action menu-action-primary" type="button">
+                <span class="menu-action-icon" aria-hidden="true">✦</span>
+                <span class="menu-action-copy"><strong>NEW GAME</strong><small>Start a new battle</small></span>
+                <span class="menu-action-arrow" aria-hidden="true">↗</span>
+            </button>
+            <button id="continue-button" class="menu-action menu-action-continue" type="button" aria-describedby="continue-status">
+                <span class="menu-action-icon" aria-hidden="true">◷</span>
+                <span class="menu-action-copy"><strong>CONTINUE</strong><small id="continue-status">Loading save status…</small></span>
+                <span class="menu-action-arrow" aria-hidden="true">↗</span>
+            </button>
+            <button id="piece-archive-button" class="menu-action menu-action-archive" type="button">
+                <span class="menu-action-icon" aria-hidden="true">⌘</span>
+                <span class="menu-action-copy"><strong>PIECE ARCHIVE</strong><small>Explore every unit</small></span>
+                <span class="menu-action-arrow" aria-hidden="true">↗</span>
+            </button>
+        </nav>
+
+        <div class="menu-footer">
+            <span>BUILD YOUR FIELD</span>
+            <span class="menu-footer-line"></span>
+            <span>PLAY WITH PURPOSE</span>
+        </div>
+    </section>
+
+    <section id="piece-archive-view" class="piece-archive-view" aria-label="Piece archive" hidden>
+        <header class="archive-header">
+            <button id="archive-back-button" class="archive-back-button" type="button"><span aria-hidden="true">←</span> MAIN MENU</button>
+            <div class="archive-heading">
+                <span class="archive-kicker">FIELD INTELLIGENCE · 14 UNITS</span>
+                <h2>PIECE ARCHIVE</h2>
+                <p>Select a unit to inspect its profile and tactical range.</p>
+            </div>
+            <div class="archive-header-mark" aria-hidden="true">NF<span>/</span>01</div>
+        </header>
+        <div class="archive-layout">
+            <nav id="archive-piece-list" class="archive-piece-list" aria-label="Available pieces"></nav>
+            <article id="archive-piece-detail" class="archive-piece-detail" aria-live="polite"></article>
+        </div>
+        <footer class="archive-footer"><span>NULLFIELD FIELD GUIDE</span><span>SELECT · STUDY · DEPLOY</span></footer>
+    </section>
+</main>
+
+<main id="game-container" hidden>
 
     <section id="board-viewport" aria-label="Game board viewport">
 
@@ -55,6 +118,10 @@
                         title="Switch to white board mode"
                         aria-label="Switch to white board mode">
                     WHITE MODE
+                </button>
+
+                <button id="save-game-button" class="save-game-button" type="button" title="Save game" aria-label="Save game">
+                    <span aria-hidden="true">▣</span> SAVE
                 </button>
 
                 <button id="restart-button"
@@ -323,6 +390,11 @@
 <script src="pieces/C.Miner.js"></script>
 
 <script src="script.js"></script>
+<script src="save.js"></script>
+<script src="Main-Menu/Piece-Archive/Piece-Archive.js"></script>
+<script src="Main-Menu/New-Game/New-Game.js"></script>
+<script src="Main-Menu/Continue/Continue.js"></script>
+<script src="Main-Menu/Main-Menu.js"></script>
 
 </body>
 </html>
