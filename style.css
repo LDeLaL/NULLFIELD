@@ -91,9 +91,9 @@ button:focus-visible { outline: 2px solid var(--purple-light); outline-offset: 2
     border-radius: 3px;
     background: var(--purple-dark);
     box-shadow: 0 10px 48px rgba(0,0,0,.48), 0 0 26px rgba(152,116,200,.12);
-    transform: translate(calc(-50% + var(--pan-x, 0px)), calc(-50% + var(--pan-y, 0px))) scale(var(--board-zoom, 1));
+    transform: translate(calc(-50% + var(--pan-x, 0px)), calc(-50% + var(--pan-y, 0px)));
     transform-origin: center center;
-    will-change: transform;
+    will-change: auto;
 }
 .board-square {
     position: relative;
@@ -225,9 +225,9 @@ button:focus-visible { outline: 2px solid var(--purple-light); outline-offset: 2
 }
 .board-piece-image {
     position: relative; z-index: 2; width: 84%; height: 84%; object-fit: contain;
+    image-rendering: auto;
     pointer-events: none; user-select: none; -webkit-user-drag: none;
     transition: filter 180ms ease, transform 180ms ease;
-    will-change: transform, opacity;
 }
 .board-square.occupied:hover .board-piece-image {
     filter: drop-shadow(0 3px 4px rgba(30,15,45,.42)) brightness(1.05);
@@ -831,6 +831,10 @@ button:focus-visible { outline: 2px solid var(--purple-light); outline-offset: 2
 #chessboard .board-piece-image {
     width: 90% !important;
     height: 90% !important;
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+    image-rendering: auto;
 }
 
 
@@ -868,7 +872,7 @@ button:focus-visible { outline: 2px solid var(--purple-light); outline-offset: 2
     top: 50%;
     left: 0;
     width: 100%;
-    height: clamp(12px, 2.8%, 19px);
+    height: var(--opening-barrier-height, clamp(12px, 2.8%, 19px));
     display: flex;
     align-items: center;
     justify-content: center;
@@ -889,10 +893,11 @@ button:focus-visible { outline: 2px solid var(--purple-light); outline-offset: 2
 }
 .opening-barrier-rail {
     position: absolute;
-    inset: 3px 0;
+    inset: var(--opening-barrier-rail-inset, 3px) 0;
     border-top: 1px solid rgba(246, 233, 255, .84);
     border-bottom: 1px solid rgba(219, 177, 255, .58);
     background: repeating-linear-gradient(90deg, transparent 0 23px, rgba(246, 227, 255, .34) 23px 24px, transparent 24px 25px);
+    background-size: var(--opening-barrier-rail-step, 25px) 100%;
     opacity: .9;
 }
 .opening-barrier::before {
@@ -919,16 +924,16 @@ button:focus-visible { outline: 2px solid var(--purple-light); outline-offset: 2
     position: absolute;
     top: 50%;
     z-index: 2;
-    width: 7px;
-    height: 7px;
+    width: var(--opening-barrier-node-size, 7px);
+    height: var(--opening-barrier-node-size, 7px);
     transform: translate(-50%, -50%) rotate(45deg);
     border: 1px solid rgba(255, 255, 255, .98);
     background: #d7a9ff;
     box-shadow: 0 0 5px #fff, 0 0 12px #c27aff, 0 0 19px rgba(183, 98, 255, .9);
 }
 .opening-barrier-node-core {
-    width: 15px;
-    height: 15px;
+    width: var(--opening-barrier-core-size, 15px);
+    height: var(--opening-barrier-core-size, 15px);
     border-width: 2px;
     background: #f5eaff;
     box-shadow: 0 0 7px #fff, 0 0 18px #e2bdff, 0 0 34px #a94fff;
@@ -938,14 +943,14 @@ button:focus-visible { outline: 2px solid var(--purple-light); outline-offset: 2
     z-index: 3;
     left: 50%;
     top: 50%;
-    padding: 2px 7px 1px;
+    padding: var(--opening-barrier-label-pad-y, 2px) var(--opening-barrier-label-pad-x, 7px);
     transform: translate(-50%, -50%);
     border: 1px solid rgba(238, 215, 255, .82);
     border-radius: 2px;
     color: #fff8ff;
     background: linear-gradient(180deg, rgba(66, 30, 99, .98), rgba(24, 9, 39, .98));
     box-shadow: 0 0 9px rgba(201, 138, 255, .92), 0 0 20px rgba(139, 70, 220, .7);
-    font-size: 5px;
+    font-size: var(--opening-barrier-label-size, 5px);
     font-weight: 900;
     letter-spacing: 1.1px;
     line-height: 1.2;
