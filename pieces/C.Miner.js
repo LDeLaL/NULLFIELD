@@ -10,7 +10,7 @@
         id: "cminer",
         name: "C. Miner",
         special: true,
-        cost: 5,
+        cost: 6,
         health: 1,
         attack: 0,
         movement: 0,
