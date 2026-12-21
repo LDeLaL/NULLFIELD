@@ -3241,6 +3241,52 @@
         return true;
     }
 
+    function finishAITurn(team) {
+        if (!isValidTeam(team) || team !== gameState.currentTurn || gameState.phase === "GAME_OVER") return false;
+
+        if (gameState.phase === "PLAY") {
+            const finished = gameState.cheatEnabled
+                ? setCheatTurn(enemyOf(team))
+                : endTurn();
+            if (finished) setBoardHint("AI reached its 100-second turn limit. Its turn has ended.");
+            return finished;
+        }
+        if (gameState.phase !== "SETUP") return false;
+
+        gameState.pendingSummon = null;
+        gameState.selectedUnitId = null;
+        clearAllPendingTacticalActions();
+        clearUnitInfo();
+        hideTacticalPopup();
+        elements.board.querySelectorAll(".selected-unit").forEach(square => square.classList.remove("selected-unit"));
+
+        const completedTeam = team;
+        if (gameState.cheatEnabled) {
+            gameState.phase = "PLAY";
+            gameState.currentTurn = enemyOf(team);
+        } else if (team === "WHITE") {
+            gameState.currentTurn = "BLACK";
+        } else {
+            gameState.phase = "PLAY";
+            gameState.currentTurn = "WHITE";
+        }
+        if (gameState.phase === "PLAY") {
+            gameState.actions.summonCount = 0;
+            gameState.actions.moveCount = 0;
+            gameState.actions.totalCount = 0;
+        }
+
+        updateBoardHighlights();
+        updateTurnUI();
+        setBoardHint("AI reached its 100-second turn limit. Its deployment has ended.");
+        window.dispatchEvent(new CustomEvent("nullfield:deploymentchange", {
+            detail: { completedTeam, phase: gameState.phase, currentTurn: gameState.currentTurn, timeLimit: true }
+        }));
+        if (gameState.phase === "SETUP" && !hasAffordablePiece(gameState.currentTurn)) advanceDeploymentIfExhausted();
+        if (gameState.phase === "PLAY") checkGameOver();
+        return true;
+    }
+
     function finishTurnIfReady() {
         if (gameState.cheatEnabled) return false;
         if (gameState.phase === "PLAY" && gameState.actions.totalCount >= MAX_ACTIONS_PER_TURN) {
@@ -4435,6 +4481,7 @@
         canUseAction,
         useAction,
         endTurn,
+        finishAITurn,
         beginSummon,
         toggleCheatMode,
         setCheatTurn,
