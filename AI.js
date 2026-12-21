@@ -194,7 +194,8 @@
         if (move) actions.push({ kind: "move", value: scoreMove(move, state), action: move });
 
         const summonOptions = api().getSummonOptions(config.aiTeam);
-        if (summonOptions.length) {
+        const summonSquares = api().getSummonSquares(config.aiTeam);
+        if (summonOptions.length && summonSquares.length) {
             const bestSummon = Math.max(...summonOptions.map(piece => {
                 const countBonus = state.units.filter(unit => unit.team === config.aiTeam).length < 4 ? 3 : 0.7;
                 return (PIECE_VALUE[piece.id] || 2) - piece.cost * 0.24 + countBonus + (state.coins[config.aiTeam] - piece.cost) * 0.1;
@@ -209,6 +210,12 @@
             actions.push(...tactical);
         }
         return choose(actions, option => option.value) || null;
+    }
+
+    function hasAvailablePlayAction(team) {
+        if (api().getLegalActions(team).length) return true;
+        if (api().getSummonOptions(team).length && api().getSummonSquares(team).length) return true;
+        return api().getTacticalOptions(team).length > 0;
     }
 
     function takeTurnStep() {
@@ -241,7 +248,9 @@
                     else if (choice?.kind === "tactical" && choice.action) changed = api().performTacticalOption(choice.action);
                 }
                 const after = api().getState();
-                if (!changed && after.currentTurn === config.aiTeam && after.phase === "PLAY") api().endTurn();
+                if (!changed && after.currentTurn === config.aiTeam && after.phase === "PLAY" && !hasAvailablePlayAction(config.aiTeam)) {
+                    api().endTurn();
+                }
             }
         } catch (error) {
             console.error("NULLFIELD AI turn failed:", error);
