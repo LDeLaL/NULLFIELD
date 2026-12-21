@@ -27,10 +27,12 @@
         pifer: 5.2, alipadra: 6.7, cminer: 5.6, lumin: 6.2, chromemac: 7.2,
         fipler: 7.5, lagaxy: 9, projectq: 10
     };
+    const MAX_AI_TURN_TIME_MS = 100_000;
 
     let config = { enabled: false, level: "casual", humanTeam: "WHITE", aiTeam: "BLACK" };
     let timer = null;
     let busy = false;
+    let turnStartedAt = null;
 
     const api = () => window.NULLFIELD;
     const currentProfile = () => PROFILES[config.level] || PROFILES.casual;
@@ -47,6 +49,7 @@
     }
 
     function configure(next = {}) {
+        turnStartedAt = null;
         const humanTeam = next.humanTeam === "BLACK" ? "BLACK" : "WHITE";
         const level = LEVELS.includes(next.level) ? next.level : "casual";
         config = {
@@ -71,12 +74,31 @@
         configure({ enabled: true, level: saved.level, humanTeam: saved.humanTeam });
     }
 
+    function finishTimedOutTurn() {
+        turnStartedAt = null;
+        const state = api()?.getState?.();
+        if (!config.enabled || !state || state.phase === "GAME_OVER" || state.currentTurn !== config.aiTeam) return;
+        api().finishAITurn(config.aiTeam);
+        updateBadge();
+    }
+
     function schedule() {
         if (!config.enabled || timer !== null || busy) return;
+        const state = api()?.getState?.();
+        if (!state || state.phase === "GAME_OVER" || state.currentTurn !== config.aiTeam) {
+            turnStartedAt = null;
+            return;
+        }
+        if (turnStartedAt === null) turnStartedAt = Date.now();
+        const remaining = MAX_AI_TURN_TIME_MS - (Date.now() - turnStartedAt);
+        if (remaining <= 0) {
+            finishTimedOutTurn();
+            return;
+        }
         timer = window.setTimeout(() => {
             timer = null;
             takeTurnStep();
-        }, currentProfile().think);
+        }, Math.min(currentProfile().think, remaining));
     }
 
     function randomFactor() {
@@ -131,6 +153,14 @@
         return score + randomFactor();
     }
 
+    function summonAt(piece, square, team) {
+        const pending = api().getState().pendingSummon;
+        if (pending?.pieceId !== piece.id || pending?.team !== team) {
+            if (api().beginSummon(piece.id, team) === false) return false;
+        }
+        return api().performSummon(square.row, square.col);
+    }
+
     function chooseSummon(state) {
         const options = api().getSummonOptions(config.aiTeam);
         const squares = api().getSummonSquares(config.aiTeam);
@@ -148,8 +178,7 @@
         const setup = state.phase === "SETUP";
         const square = choose(squares, candidate => scoreSquare(candidate, piece, state, setup));
         if (!square) return false;
-        api().beginSummon(piece.id, config.aiTeam);
-        return api().performSummon(square.row, square.col);
+        return summonAt(piece, square, config.aiTeam);
     }
 
     function scoreMove(action, state) {
@@ -223,6 +252,10 @@
         const state = api()?.getState?.();
         updateBadge();
         if (!state || state.phase === "GAME_OVER" || state.currentTurn !== config.aiTeam) return;
+        if (turnStartedAt !== null && Date.now() - turnStartedAt >= MAX_AI_TURN_TIME_MS) {
+            finishTimedOutTurn();
+            return;
+        }
 
         busy = true;
         try {
@@ -234,8 +267,7 @@
                     const squares = api().getSummonSquares(config.aiTeam);
                     const square = piece && choose(squares, candidate => scoreSquare(candidate, piece, state, true));
                     if (piece && square) {
-                        api().beginSummon(piece.id, config.aiTeam);
-                        changed = api().performSummon(square.row, square.col);
+                        changed = summonAt(piece, square, config.aiTeam);
                     }
                 }
             } else if (state.phase === "PLAY") {
@@ -270,6 +302,7 @@
     window.addEventListener("nullfield:gameover", () => {
         if (timer !== null) window.clearTimeout(timer);
         timer = null;
+        turnStartedAt = null;
         updateBadge();
     });
 
