@@ -116,18 +116,37 @@
     const getCoordinate = (row, col) => `${String.fromCharCode(65 + col)}${BOARD_SIZE - row}`;
     const inBounds = (row, col) => row >= 0 && row < BOARD_SIZE && col >= 0 && col < BOARD_SIZE;
 
-    // The opening wall lies between board rows 10 and 11 (zero-based 9 and 10).
-    // A unit and any destination/target must remain on the same side until the
-    // first shared five-piece draft refresh removes the wall.
+    // The opening seal blocks the center boundary until BLACK's first fourth-turn
+    // draft refresh. After that, Map-Barrier.js checks the randomly placed edge walls.
+    function getBarrierOnPath(origin, target) {
+        if (gameState.cheatEnabled || !origin || !target) return null;
+        if (gameState.openingBarrierActive &&
+            (origin.row < OPENING_BARRIER_SPLIT_ROW) !== (target.row < OPENING_BARRIER_SPLIT_ROW)) {
+            return { type: "opening" };
+        }
+        return window.NULLFIELD_MAP_BARRIER?.getBlockingEdge?.(origin, target) || null;
+    }
+
     function isSameOpeningBarrierSide(origin, target) {
-        // CHEAT is a free-play sandbox: the opening seal is disabled for every
-        // movement, attack, teleport, and area-targeting calculation.
-        if (gameState.cheatEnabled || !gameState.openingBarrierActive || !origin || !target) return true;
-        return (origin.row < OPENING_BARRIER_SPLIT_ROW) === (target.row < OPENING_BARRIER_SPLIT_ROW);
+        return !getBarrierOnPath(origin, target);
     }
 
     function isBlockedByOpeningBarrier(origin, target) {
-        return Boolean(origin && target && !isSameOpeningBarrierSide(origin, target));
+        return Boolean(getBarrierOnPath(origin, target));
+    }
+
+    function animateBarrierPathImpact(origin, target) {
+        const blocker = getBarrierOnPath(origin, target);
+        if (!blocker) return false;
+        if (blocker.type === "opening") animateOpeningBarrierImpact();
+        else window.NULLFIELD_MAP_BARRIER?.animateImpact?.(blocker);
+        return true;
+    }
+
+    function describeBarrierBlock(blocker, action = "movement or attack") {
+        return blocker?.type === "opening"
+            ? `The opening seal blocks ${action} across the center. It will collapse after BLACK's fourth turn.`
+            : `A MAP BARRIER blocks this ${action}. The four barriers will relocate when BLACK completes another fourth turn.`;
     }
     const PENDING_TACTICAL_KEYS = [
         "pendingLagaxyTeleportUnitId",
@@ -1909,7 +1928,7 @@
         }
 
         updateBoardHighlights();
-        setBoardHint("THE OPENING SEAL HAS COLLAPSED. Both sides can now cross the center line and attack across the field.");
+        setBoardHint("THE OPENING SEAL HAS COLLAPSED. Four violet MAP BARRIERS now appear between squares; they block movement and attacks across their edges and relocate every time BLACK completes four turns.");
         window.dispatchEvent(new CustomEvent("nullfield:openingbarrierremoved", {
             detail: { reason: "first-five-piece-refresh", cycle: window.NULLFIELD_DRAFT?.getState?.().cycle ?? 2 }
         }));
@@ -1917,6 +1936,13 @@
     }
 
     window.addEventListener("nullfield:draftrefresh", deactivateOpeningBarrier);
+    window.addEventListener("nullfield:mapbarrierchanged", event => {
+        updateBoardHighlights();
+        if (gameState.phase === "PLAY" && !gameState.cheatEnabled) {
+            const cycle = Number.isInteger(event.detail?.cycle) ? event.detail.cycle : null;
+            setBoardHint(`MAP BARRIERS RECONFIGURED${cycle ? ` · CYCLE ${cycle}` : ""}. Four violet walls now block movement and attacks across their edges.`);
+        }
+    });
 
     // ---------- Board creation and rendering ----------
     function createBoard() {
@@ -1942,6 +1968,7 @@
         }
         elements.board.appendChild(fragment);
         renderOpeningBarrier();
+        window.NULLFIELD_MAP_BARRIER?.render?.(elements.board);
         renderUnits();
         updateBoardSize();
     }
@@ -3153,7 +3180,7 @@
             gameState.actions.summonCount = 0;
             gameState.actions.moveCount = 0;
             gameState.actions.totalCount = 0;
-            setBoardHint("Initial deployment complete. WHITE's first turn begins. The opening barrier blocks crossing and attacks for the first eight turns; it collapses when the five-piece draft first refreshes after BLACK's fourth turn. Each turn has 2 actions and grants 1 base coin at turn end; each owned C. Miner adds another coin.");
+            setBoardHint("Initial deployment complete. WHITE's first turn begins. The opening seal blocks crossing and attacks until BLACK completes four turns. It then collapses and four violet MAP BARRIERS appear between squares; those walls block movement and attacks across their edges and relocate at every later BLACK fourth-turn refresh. Each turn has 2 actions and grants 1 base coin at turn end; each owned C. Miner adds another coin.");
         }
 
         updateBoardHighlights();
@@ -4025,9 +4052,10 @@
             if (clickedUnit.team === gameState.currentTurn || !selected) {
                 selectUnit(clickedUnit);
             } else if (selected.team === gameState.currentTurn && clickedUnit.team !== selected.team) {
-                if (isBlockedByOpeningBarrier(selected, clickedUnit)) {
-                    animateOpeningBarrierImpact();
-                    setBoardHint("The opening barrier blocks this attack. The wall will disappear after the first five-piece refresh.");
+                const pathBlocker = getBarrierOnPath(selected, clickedUnit);
+                if (pathBlocker) {
+                    animateBarrierPathImpact(selected, clickedUnit);
+                    setBoardHint(describeBarrierBlock(pathBlocker, "attack"));
                     return;
                 }
                 const rawAttackTargets = getPieceTargets(selected, "attack", true);
@@ -4047,9 +4075,10 @@
                 selectUnit(clickedUnit);
             }
         } else if (selected) {
-            if (isBlockedByOpeningBarrier(selected, { row, col })) {
-                animateOpeningBarrierImpact();
-                setBoardHint("The opening barrier blocks movement through the center line. It will disappear after the first five-piece refresh.");
+            const pathBlocker = getBarrierOnPath(selected, { row, col });
+            if (pathBlocker) {
+                animateBarrierPathImpact(selected, { row, col });
+                setBoardHint(describeBarrierBlock(pathBlocker, "movement"));
                 return;
             }
             // Keep the current unit selected when an empty, non-target square is
@@ -4133,6 +4162,7 @@
             return false;
         }
         gameState.cheatEnabled = !gameState.cheatEnabled;
+        window.NULLFIELD_MAP_BARRIER?.setEnabled?.(!gameState.cheatEnabled);
         if (gameState.cheatEnabled) {
             // Turning on CHEAT permanently opens the center for this match.
             // This avoids trapping sandbox-placed units if CHEAT is later turned off.
@@ -4147,7 +4177,7 @@
         updateBoardHighlights();
         updateTurnUI();
         if (gameState.cheatEnabled) {
-            setBoardHint("CHEAT MODE ON: all regular and special units are unlocked, both teams have infinite coins and unlimited actions, manual turn selection is enabled, and the opening barrier is removed. Use FINISH SETUP when ready.");
+            setBoardHint("CHEAT MODE ON: all regular and special units are unlocked, both teams have infinite coins and unlimited actions, manual turn selection is enabled, and all opening/map barriers are disabled. Use FINISH SETUP when ready.");
         } else {
             setBoardHint("CHEAT MODE OFF: normal coin, deployment, and turn rules are restored.");
             if (gameState.phase === "SETUP") advanceDeploymentIfExhausted();
@@ -4167,6 +4197,8 @@
         gameState.currentTurn = "WHITE";
         gameState.phase = "SETUP";
         gameState.openingBarrierActive = !gameState.cheatEnabled;
+        window.NULLFIELD_MAP_BARRIER?.reset?.();
+        window.NULLFIELD_MAP_BARRIER?.setEnabled?.(!gameState.cheatEnabled);
         gameState.gameOver = null;
         gameState.coins.WHITE = INITIAL_COINS;
         gameState.coins.BLACK = INITIAL_COINS;
@@ -4187,8 +4219,8 @@
         updateCoins();
         updateTurnUI();
         setBoardHint(gameState.cheatEnabled
-            ? "CHEAT MODE ON: all regular and special units are unlocked. Choose either team's deployment and place units anywhere; the opening barrier is disabled. Select FINISH SETUP when ready."
-            : "WHITE initial deployment. Place as many units as your starting coins can afford. BLACK deploys after WHITE has no affordable units. The opening barrier seals the center until the first five-piece refresh.");
+            ? "CHEAT MODE ON: all regular and special units are unlocked. Choose either team's deployment and place units anywhere; all barriers are disabled. Select FINISH SETUP when ready."
+            : "WHITE initial deployment. Place as many units as your starting coins can afford. BLACK deploys after WHITE has no affordable units. The opening seal blocks the center until the first BLACK fourth-turn refresh, when four movable map barriers appear.");
         window.dispatchEvent(new CustomEvent("nullfield:reset"));
         return true;
     }
@@ -4333,6 +4365,7 @@
                 currentTurn: gameState.currentTurn,
                 phase: gameState.phase,
                 openingBarrierActive: gameState.openingBarrierActive,
+                mapBarriers: window.NULLFIELD_MAP_BARRIER?.getState?.() || [],
                 gameOver: gameState.gameOver ? { ...gameState.gameOver } : null,
                 cheatEnabled: gameState.cheatEnabled,
                 coins: { ...gameState.coins },
@@ -4412,6 +4445,10 @@
                     ? saved.openingBarrierActive
                     : savedDraftCycle <= 1
             );
+            window.NULLFIELD_MAP_BARRIER?.loadState?.(saved.mapBarriers, {
+                enabled: !gameState.cheatEnabled,
+                spawnIfMissing: !gameState.cheatEnabled && !gameState.openingBarrierActive && savedDraftCycle > 1
+            });
             gameState.gameOver = saved.phase === "GAME_OVER" && saved.gameOver && typeof saved.gameOver === "object"
                 ? { ...saved.gameOver }
                 : null;
@@ -4471,7 +4508,7 @@
             setBoardHint(gameState.phase === "GAME_OVER" && gameState.gameOver?.winner
                 ? `GAME OVER — ${gameState.gameOver.winner} wins. Saved game restored.`
                 : gameState.cheatEnabled
-                    ? `${gameState.currentTurn} ${gameState.phase === "SETUP" ? "deployment" : "turn"}. CHEAT MODE restored: all units unlocked and the opening barrier disabled.`
+                    ? `${gameState.currentTurn} ${gameState.phase === "SETUP" ? "deployment" : "turn"}. CHEAT MODE restored: all units unlocked and all barriers disabled.`
                     : `${gameState.currentTurn} ${gameState.phase === "SETUP" ? "deployment" : "turn"}. Saved game restored.`);
             window.dispatchEvent(new CustomEvent("nullfield:loaded", { detail: { phase: gameState.phase, currentTurn: gameState.currentTurn } }));
             return true;
@@ -4527,7 +4564,7 @@
         updateCoins();
         updateTurnUI();
         setBoardHint(gameState.cheatEnabled
-            ? "CHEAT MODE ON: choose either team's deployment and place units anywhere. Select FINISH SETUP when ready."
+            ? "CHEAT MODE ON: choose either team's deployment and place units anywhere. All barriers are disabled. Select FINISH SETUP when ready."
             : "WHITE initial deployment: place as many units as your coins can afford in the bottom 7 rows. BLACK deploys in the top 7 rows after WHITE is done.");
         updateCheatUI();
         advanceDeploymentIfExhausted();
