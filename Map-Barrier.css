@@ -1,0 +1,159 @@
+/* =========================================
+   NULLFIELD - MAP BARRIERS
+   Violet energy walls placed precisely between board squares.
+   ========================================= */
+.map-barrier-layer {
+    position: absolute;
+    z-index: 46;
+    inset: 2px;
+    overflow: visible;
+    pointer-events: none;
+    contain: layout style;
+}
+
+.map-barrier-segment {
+    position: absolute;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    overflow: visible;
+    box-sizing: border-box;
+    border: 1px solid rgba(232, 210, 255, .94);
+    border-radius: 999px;
+    background:
+        repeating-linear-gradient(115deg, rgba(250, 239, 255, .19) 0 2px, transparent 2px 9px),
+        linear-gradient(180deg, rgba(243, 224, 255, .96), rgba(166, 100, 243, .98) 24%, rgba(65, 25, 111, .98) 55%, rgba(199, 151, 255, .95));
+    box-shadow:
+        0 0 4px rgba(255, 246, 255, .96),
+        0 0 10px rgba(204, 145, 255, .95),
+        0 0 19px rgba(139, 75, 232, .78),
+        inset 0 0 5px rgba(255, 245, 255, .48);
+    opacity: 0;
+    animation: map-barrier-arrive .54s cubic-bezier(.16, .78, .24, 1) var(--map-barrier-delay, 0ms) both;
+}
+
+.map-barrier-segment.is-horizontal {
+    height: clamp(4px, .9%, 9px);
+    transform: translateY(-50%);
+}
+
+.map-barrier-segment.is-vertical {
+    width: clamp(4px, .9%, 9px);
+    flex-direction: column;
+    transform: translateX(-50%);
+    background:
+        repeating-linear-gradient(25deg, rgba(250, 239, 255, .19) 0 2px, transparent 2px 9px),
+        linear-gradient(90deg, rgba(243, 224, 255, .96), rgba(166, 100, 243, .98) 24%, rgba(65, 25, 111, .98) 55%, rgba(199, 151, 255, .95));
+}
+
+.map-barrier-beam {
+    position: absolute;
+    inset: 28% 1.5%;
+    border-radius: 999px;
+    background: linear-gradient(90deg, rgba(255,255,255,.12), rgba(255,255,255,.95) 48%, rgba(255,255,255,.18));
+    box-shadow: 0 0 6px rgba(255,255,255,.9), 0 0 12px rgba(223,188,255,.92);
+    opacity: .86;
+}
+
+.map-barrier-segment.is-vertical .map-barrier-beam {
+    inset: 1.5% 28%;
+    background: linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,255,255,.95) 48%, rgba(255,255,255,.18));
+}
+
+.map-barrier-segment::before {
+    position: absolute;
+    inset: -3px -1px;
+    content: "";
+    border-radius: inherit;
+    background: linear-gradient(90deg, transparent, rgba(239, 218, 255, .85), transparent);
+    filter: blur(4px);
+    opacity: .76;
+    animation: map-barrier-pulse 2.3s ease-in-out infinite alternate;
+}
+
+.map-barrier-segment.is-vertical::before {
+    background: linear-gradient(180deg, transparent, rgba(239, 218, 255, .85), transparent);
+}
+
+.map-barrier-segment::after {
+    position: absolute;
+    z-index: 1;
+    inset: -2px auto -2px -25%;
+    width: 23%;
+    content: "";
+    border-radius: 999px;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,.98), transparent);
+    filter: blur(2px);
+    animation: map-barrier-scan 3.1s linear infinite;
+}
+
+.map-barrier-segment.is-vertical::after {
+    inset: -25% -2px auto -2px;
+    width: auto;
+    height: 23%;
+    background: linear-gradient(180deg, transparent, rgba(255,255,255,.98), transparent);
+    animation-name: map-barrier-scan-vertical;
+}
+
+.map-barrier-node {
+    position: relative;
+    z-index: 2;
+    flex: 0 0 auto;
+    width: clamp(4px, 1.15%, 10px);
+    aspect-ratio: 1;
+    border: 1px solid rgba(255,255,255,.98);
+    background: #f4e8ff;
+    box-shadow: 0 0 5px #fff, 0 0 11px #d6a6ff, 0 0 17px rgba(166, 93, 255, .95);
+    transform: rotate(45deg) scale(.8);
+}
+
+.map-barrier-node.is-middle {
+    width: clamp(5px, 1.45%, 12px);
+    background: #fff;
+    box-shadow: 0 0 7px #fff, 0 0 15px #e4c5ff, 0 0 23px rgba(169, 90, 255, .98);
+}
+
+.map-barrier-segment.is-vertical .map-barrier-node {
+    width: clamp(4px, 1.15%, 10px);
+}
+
+.map-barrier-segment.is-impacted {
+    filter: brightness(1.85) saturate(1.2);
+    box-shadow: 0 0 8px #fff, 0 0 22px #e0b7ff, 0 0 36px rgba(171, 89, 255, .98);
+    animation: map-barrier-impact .62s ease-out both;
+}
+
+@keyframes map-barrier-arrive {
+    0% { opacity: 0; filter: brightness(2.6); }
+    55% { opacity: 1; filter: brightness(1.8); }
+    100% { opacity: .96; filter: brightness(1); }
+}
+
+@keyframes map-barrier-pulse {
+    from { opacity: .38; }
+    to { opacity: .9; }
+}
+
+@keyframes map-barrier-scan {
+    from { transform: translateX(0); }
+    to { transform: translateX(590%); }
+}
+
+@keyframes map-barrier-scan-vertical {
+    from { transform: translateY(0); }
+    to { transform: translateY(590%); }
+}
+
+@keyframes map-barrier-impact {
+    0%, 35% { filter: brightness(2.2); }
+    100% { filter: brightness(1); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .map-barrier-segment,
+    .map-barrier-segment::before,
+    .map-barrier-segment::after {
+        animation-duration: .01ms !important;
+        animation-iteration-count: 1 !important;
+    }
+}
