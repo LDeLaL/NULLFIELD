@@ -20,45 +20,45 @@
     const PROFILES = {
         beginner: {
             noise: 3.2, randomness: 0.34, candidateWindow: 6, think: 360,
-            combat: 0.38, defense: 0.12, positioning: 0.18, economy: 0.05,
+            combat: 0.38, defense: 0.30, positioning: 0.24, economy: 0.05,
             mining: 0.00, synergy: 0.00, saving: 0.02, abilities: 0.00,
-            abilityThreshold: Infinity, planning: 0.10, passThreshold: -2
+            awareness: 0.16, abilityThreshold: Infinity, planning: 0.10, passThreshold: -2
         },
         novice: {
             noise: 1.9, randomness: 0.22, candidateWindow: 5, think: 420,
-            combat: 0.58, defense: 0.34, positioning: 0.34, economy: 0.20,
+            combat: 0.58, defense: 0.48, positioning: 0.40, economy: 0.20,
             mining: 0.12, synergy: 0.12, saving: 0.16, abilities: 0.08,
-            abilityThreshold: 12, planning: 0.26, passThreshold: -1
+            awareness: 0.30, abilityThreshold: 12, planning: 0.30, passThreshold: -1
         },
         casual: {
             noise: 1.05, randomness: 0.13, candidateWindow: 4, think: 500,
-            combat: 0.72, defense: 0.55, positioning: 0.55, economy: 0.45,
+            combat: 0.72, defense: 0.68, positioning: 0.62, economy: 0.45,
             mining: 0.38, synergy: 0.38, saving: 0.38, abilities: 0.32,
-            abilityThreshold: 8.5, planning: 0.48, passThreshold: -0.2
+            awareness: 0.48, abilityThreshold: 8.5, planning: 0.52, passThreshold: -0.2
         },
         tactical: {
             noise: 0.62, randomness: 0.075, candidateWindow: 3, think: 600,
-            combat: 0.84, defense: 0.72, positioning: 0.70, economy: 0.62,
+            combat: 0.84, defense: 0.82, positioning: 0.78, economy: 0.62,
             mining: 0.58, synergy: 0.60, saving: 0.58, abilities: 0.66,
-            abilityThreshold: 5.7, planning: 0.68, passThreshold: 0
+            awareness: 0.66, abilityThreshold: 5.7, planning: 0.72, passThreshold: 0
         },
         strategic: {
             noise: 0.34, randomness: 0.035, candidateWindow: 2, think: 690,
-            combat: 0.92, defense: 0.84, positioning: 0.84, economy: 0.82,
+            combat: 0.92, defense: 0.92, positioning: 0.88, economy: 0.82,
             mining: 0.82, synergy: 0.82, saving: 0.82, abilities: 0.84,
-            abilityThreshold: 3.8, planning: 0.84, passThreshold: 0.2
+            awareness: 0.82, abilityThreshold: 3.8, planning: 0.88, passThreshold: 0.2
         },
         expert: {
             noise: 0.16, randomness: 0.012, candidateWindow: 1, think: 780,
-            combat: 0.98, defense: 0.94, positioning: 0.94, economy: 0.95,
+            combat: 0.98, defense: 0.98, positioning: 0.96, economy: 0.95,
             mining: 0.95, synergy: 0.95, saving: 0.95, abilities: 0.96,
-            abilityThreshold: 2.4, planning: 0.96, passThreshold: 0.25
+            awareness: 0.94, abilityThreshold: 2.4, planning: 0.97, passThreshold: 0.25
         },
         null: {
             noise: 0.035, randomness: 0.001, candidateWindow: 1, think: 900,
             combat: 1, defense: 1, positioning: 1, economy: 1,
             mining: 1, synergy: 1, saving: 1, abilities: 1,
-            abilityThreshold: 1.25, planning: 1, passThreshold: 0.3
+            awareness: 1, abilityThreshold: 1.25, planning: 1, passThreshold: 0.3
         }
     };
 
@@ -73,7 +73,7 @@
         alipadra: 5.6,
         cminer: 3.3,
         lumin: 5.4,
-        chromemac: 5.3,
+        chromemac: 4.9,
         fipler: 6.1,
         lagaxy: 7.8,
         projectq: 8.8
@@ -100,6 +100,7 @@
     let aiTurnsCompleted = 0;
 
     const api = () => window.NULLFIELD;
+    const threatCache = new Map();
     const currentProfile = () => PROFILES[config.level] || PROFILES.casual;
     const otherTeam = team => team === "WHITE" ? "BLACK" : "WHITE";
     const valueOfPiece = pieceOrId => {
@@ -226,7 +227,11 @@
     }
 
     function getEnemyThreats(team, row, col) {
-        return api().getThreateningUnits(team, row, col) || [];
+        const key = `${team}:${row}:${col}`;
+        if (threatCache.has(key)) return threatCache.get(key);
+        const threats = api().getThreateningUnits(team, row, col) || [];
+        threatCache.set(key, threats);
+        return threats;
     }
 
     function expectedDamage(threats) {
@@ -274,6 +279,37 @@
         return protection;
     }
 
+    // Rewards positions that reinforce allies already under pressure. Higher
+    // difficulties notice threatened support pieces and defensive gaps more reliably.
+    function scoreFieldAwareness(square, piece, state, excludedUnitId = null) {
+        const profile = currentProfile();
+        if (profile.awareness <= 0) return 0;
+        const allies = getTeamUnits(state, config.aiTeam).filter(ally =>
+            ally.id !== excludedUnitId && ally.pieceId !== "barrier"
+        );
+        let score = 0;
+        for (const ally of allies) {
+            const threats = getEnemyThreats(config.aiTeam, ally.row, ally.col);
+            if (!threats.length) continue;
+            const distance = Math.max(Math.abs(ally.row - square.row), Math.abs(ally.col - square.col));
+            if (distance > 3) continue;
+            const health = Math.max(1, Number(ally.health) || 1);
+            const urgency = Math.min(1.5, expectedDamage(threats) / health);
+            const valueWeight = Math.min(8, unitValue(ally));
+            if (distance <= 1) score += (0.18 + urgency * 0.30) * valueWeight * profile.awareness;
+            else if (distance <= 2) score += (0.10 + urgency * 0.18) * valueWeight * profile.awareness;
+            else score += (0.035 + urgency * 0.07) * valueWeight * profile.awareness;
+        }
+
+        // Non-miner pieces should not abandon every nearby ally to chase the
+        // front. This is intentionally a modest bonus, not a clustering rule.
+        if (piece?.id !== "cminer" && allies.length) {
+            const nearest = Math.min(...allies.map(ally => Math.hypot(ally.row - square.row, ally.col - square.col)));
+            if (nearest > 5.5) score -= (nearest - 5.5) * 0.08 * profile.awareness;
+        }
+        return score;
+    }
+
     function scoreSquare(square, piece, state, setup = false) {
         const profile = currentProfile();
         const side = config.aiTeam;
@@ -285,6 +321,7 @@
         const distanceFromFront = Math.abs(square.row - frontRow);
         const ownBackDepth = side === "WHITE" ? square.row - 13 : 6 - square.row;
         let score = (19 - centerDistance) * 0.12 * profile.positioning;
+        score += scoreFieldAwareness(square, piece, state) * 0.72;
 
         if (setup) score += Math.max(0, 6 - distanceFromFront) * 0.18 * profile.positioning;
         else score += Math.max(0, 7 - distanceFromFront) * 0.12 * profile.positioning;
@@ -314,8 +351,9 @@
         const threats = getEnemyThreats(side, square.row, square.col);
         const incoming = expectedDamage(threats);
         if (threats.length) {
-            score -= (isMiner ? 2.6 : 0.72) * incoming * profile.defense;
-            if (isMiner) score -= 3.2 * profile.defense;
+            score -= (isMiner ? 3.0 : 0.92) * incoming * profile.defense;
+            score -= Math.min(3, threats.length) * 0.22 * profile.defense;
+            if (isMiner) score -= 3.6 * profile.defense;
         }
         if (isMiner && enemies.length) {
             const nearestEnemy = Math.min(...enemies.map(unit => Math.hypot(unit.row - square.row, unit.col - square.col)));
@@ -397,8 +435,9 @@
             const captured = damage >= Math.max(1, Number(target.health) || 1);
             score += dealt * (1.35 + profile.combat * 0.65);
             if (captured) {
-                score += unitValue(target) * (0.9 + profile.combat * 0.9) + 2.2;
-                if (target.pieceId === "cminer") score += 1.5 * profile.economy;
+                score += unitValue(target) * (0.95 + profile.combat * 0.95) + 2.4;
+                if (target.pieceId === "cminer") score += 1.7 * profile.economy;
+                if (Number(target.attack) > 0) score += 0.45 * profile.defense * profile.awareness;
             } else {
                 score += (damage / Math.max(1, target.health)) * 0.75 * profile.combat;
             }
@@ -409,8 +448,13 @@
             score += advancement * 0.12 * profile.positioning;
 
             const newlyThreatened = api().getThreatenedEnemies(unit.id, action.row, action.col) || [];
-            score += newlyThreatened.reduce((sum, target) =>
-                sum + (unitValue(target) * 0.16 + 0.16) * (profile.combat * 0.45 + profile.planning * 0.55), 0);
+            score += newlyThreatened.reduce((sum, target) => {
+                const targetThreats = getEnemyThreats(otherTeam(config.aiTeam), target.row, target.col);
+                const targetIsPressured = targetThreats.length > 0;
+                return sum + (unitValue(target) * 0.18 + 0.18) *
+                    (profile.combat * 0.48 + profile.planning * 0.52) *
+                    (targetIsPressured ? 1.18 : 1);
+            }, 0);
 
             const enemiesForApproach = getTeamUnits(state, otherTeam(config.aiTeam));
             if (enemiesForApproach.length && ["inn", "oert", "raes", "kilikal", "y", "alipadra"].includes(unit.pieceId)) {
@@ -438,12 +482,16 @@
 
             const destinationThreats = getEnemyThreats(config.aiTeam, action.row, action.col);
             const incoming = expectedDamage(destinationThreats);
-            score -= incoming * (0.65 + profile.defense * 0.9);
+            const unitRiskMultiplier = unit.pieceId === "cminer" || ["lumin", "pifer", "fipler", "lagaxy"].includes(unit.pieceId)
+                ? 1.18 : 1;
+            score -= incoming * (0.78 + profile.defense * 1.05) * unitRiskMultiplier;
+            score -= Math.min(3, destinationThreats.length) * 0.20 * profile.defense;
             if (incoming >= Math.max(1, Number(unit.health) || 1)) {
-                score -= unitValue(unit) * (0.95 + profile.defense * 1.25);
+                score -= unitValue(unit) * (1.05 + profile.defense * 1.45) * unitRiskMultiplier;
             }
-            if (oldDamage > incoming) score += (oldDamage - incoming) * 0.55 * profile.defense;
-            if (oldThreats.length && !destinationThreats.length) score += 0.45 * profile.defense;
+            if (oldDamage > incoming) score += (oldDamage - incoming) * (0.62 + profile.awareness * 0.28) * profile.defense;
+            if (oldThreats.length && !destinationThreats.length) score += 0.62 * profile.defense;
+            score += scoreFieldAwareness({ row: action.row, col: action.col }, unit, state, unit.id);
 
             // Keep expensive and immobile support units covered when possible.
             if (unit.pieceId === "barrier") {
@@ -586,6 +634,9 @@
 
     function takeTurnStep() {
         if (!config.enabled || busy) return;
+        // Threat maps are stable while evaluating one decision, but must be
+        // refreshed before the next action changes the board.
+        threatCache.clear();
         const state = api()?.getState?.();
         updateBadge();
         if (!state || state.phase === "GAME_OVER" || state.currentTurn !== config.aiTeam) return;
