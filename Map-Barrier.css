@@ -78,8 +78,8 @@
 .map-barrier-segment::after {
     position: absolute;
     z-index: 1;
-    inset: -2px auto -2px -25%;
-    width: 23%;
+    inset: -2px auto -2px 0;
+    width: 18%;
     content: "";
     border-radius: 999px;
     background: linear-gradient(90deg, transparent, rgba(255,255,255,.98), transparent);
@@ -88,9 +88,9 @@
 }
 
 .map-barrier-segment.is-vertical::after {
-    inset: -25% -2px auto -2px;
+    inset: 0 -2px auto -2px;
     width: auto;
-    height: 23%;
+    height: 18%;
     background: linear-gradient(180deg, transparent, rgba(255,255,255,.98), transparent);
     animation-name: map-barrier-scan-vertical;
 }
@@ -135,13 +135,13 @@
 }
 
 @keyframes map-barrier-scan {
-    from { transform: translateX(0); }
-    to { transform: translateX(590%); }
+    from { transform: translateX(-110%); }
+    to { transform: translateX(455%); }
 }
 
 @keyframes map-barrier-scan-vertical {
-    from { transform: translateY(0); }
-    to { transform: translateY(590%); }
+    from { transform: translateY(-110%); }
+    to { transform: translateY(455%); }
 }
 
 @keyframes map-barrier-impact {
@@ -156,4 +156,48 @@
         animation-duration: .01ms !important;
         animation-iteration-count: 1 !important;
     }
+}
+
+
+/* Refined terminal caps: compact violet anchors at both barrier endpoints. */
+.map-barrier-cap {
+    position: absolute;
+    z-index: 4;
+    flex: 0 0 auto;
+    width: clamp(7px, 1.8%, 15px);
+    aspect-ratio: 1;
+    border: 1px solid rgba(255, 255, 255, .98);
+    border-radius: 2px;
+    background: linear-gradient(135deg, #fff, #dfc0ff 42%, #8e4be0 78%, #42136f);
+    box-shadow:
+        0 0 5px rgba(255, 255, 255, .98),
+        0 0 12px rgba(207, 157, 255, .98),
+        0 0 20px rgba(137, 65, 225, .9),
+        inset 0 0 3px rgba(255, 255, 255, .9);
+    transform: rotate(45deg) scale(.9);
+}
+
+.map-barrier-cap.is-start { left: -2px; }
+.map-barrier-cap.is-end { right: -2px; }
+
+.map-barrier-segment.is-vertical .map-barrier-cap {
+    width: clamp(7px, 1.8%, 15px);
+}
+.map-barrier-segment.is-vertical .map-barrier-cap.is-start {
+    top: -2px;
+    left: auto;
+}
+.map-barrier-segment.is-vertical .map-barrier-cap.is-end {
+    top: auto;
+    bottom: -2px;
+    right: auto;
+}
+
+/* Keep the moving highlight strictly within the beam's own segment. */
+.map-barrier-segment {
+    isolation: isolate;
+}
+.map-barrier-segment::after {
+    pointer-events: none;
+    will-change: transform;
 }
