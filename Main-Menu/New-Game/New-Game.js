@@ -13,13 +13,13 @@
     if (!openButton || !dialog || !choices || !settings || !levelSelect || !description) return;
 
     const levelDescriptions = {
-        beginner: "A very new player. Looks at immediate moves, sometimes misses attacks, and rarely protects units or spends coins well.",
-        novice: "Understands basic attacks and defense. Tries to protect weak units, but can still leave pieces exposed or spend coins without a plan.",
-        casual: "Usually considers the next one or two turns, checks some enemy attack ranges, and weighs a summon's price and role.",
-        tactical: "Balances attack and defense, looks for the opponent's next move, and uses coordinated attacks and tactical abilities.",
-        strategic: "Plans several turns ahead, manages coins, builds useful unit groups, and tries to disrupt the opponent's plans.",
-        expert: "Compares several candidate moves, uses unit abilities actively, and avoids most obvious mistakes while looking for a comeback.",
-        null: "The strongest level. Searches broadly across possible moves, summon plans, unit synergy, and likely replies to reduce mistakes."
+        beginner: "Plays mostly by immediate opportunities. Often misses threats, spends coins quickly, and rarely plans around support units or abilities.",
+        novice: "Recognizes basic captures and danger. Starts protecting weak units and makes simple choices about when to summon or save coins.",
+        casual: "Considers unit roles and the next turn more often. Sometimes invests in C. Miner, avoids obvious danger, and uses a few strong abilities.",
+        tactical: "Uses more piece-specific attack patterns, checks retaliation, chooses useful tactical abilities, and begins protecting its economy deliberately.",
+        strategic: "Plans its coin spending, invests in C. Miner when the payoff is worthwhile, builds a balanced team, and looks for multi-unit combinations.",
+        expert: "Compares attacks, safe moves, summons, and tactical abilities together. Preserves coins for valuable units and abilities and actively protects important pieces.",
+        null: "Full strategy enabled: evaluates every unit's movement and attack rules, tactical abilities, C. Miner income, coin reserves, team synergy, captures, and counterattacks with the most consistent decisions."
     };
 
     function openDialog() {
