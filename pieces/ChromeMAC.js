@@ -17,8 +17,8 @@
     const ChromeMAC = {
         id: "chromemac",
         name: "ChromeMAC",
-        cost: 9,
-        health: 5,
+        cost: 12,
+        health: 4,
         attack: 0,
         movement: MOVE_DISTANCE,
         range: "8 ADJACENT",
