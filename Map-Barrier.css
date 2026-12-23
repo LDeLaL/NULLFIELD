@@ -1,11 +1,12 @@
-/* =========================================
-   NULLFIELD - MAP BARRIERS
-   Violet energy walls placed precisely between board squares.
-   ========================================= */
+/* =========================================================
+   NULLFIELD - GLITCH ENERGY MAP BARRIERS
+   Red + violet signal corruption. All animated artifacts are
+   clipped inside each wall; terminal ornaments remain visible.
+   ========================================================= */
 .map-barrier-layer {
     position: absolute;
     z-index: 46;
-    inset: 2px;
+    inset: 0;
     overflow: visible;
     pointer-events: none;
     contain: layout style;
@@ -13,191 +14,310 @@
 
 .map-barrier-segment {
     position: absolute;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    overflow: visible;
+    display: block;
     box-sizing: border-box;
-    border: 1px solid rgba(232, 210, 255, .94);
-    border-radius: 999px;
-    background:
-        repeating-linear-gradient(115deg, rgba(250, 239, 255, .19) 0 2px, transparent 2px 9px),
-        linear-gradient(180deg, rgba(243, 224, 255, .96), rgba(166, 100, 243, .98) 24%, rgba(65, 25, 111, .98) 55%, rgba(199, 151, 255, .95));
-    box-shadow:
-        0 0 4px rgba(255, 246, 255, .96),
-        0 0 10px rgba(204, 145, 255, .95),
-        0 0 19px rgba(139, 75, 232, .78),
-        inset 0 0 5px rgba(255, 245, 255, .48);
+    overflow: visible;
     opacity: 0;
-    animation: map-barrier-arrive .54s cubic-bezier(.16, .78, .24, 1) var(--map-barrier-delay, 0ms) both;
+    isolation: isolate;
+    animation: map-barrier-materialize .48s steps(5, end) var(--barrier-arrival-delay, 0ms) forwards;
 }
 
 .map-barrier-segment.is-horizontal {
-    height: clamp(4px, .9%, 9px);
+    height: clamp(7px, 1.25%, 11px);
     transform: translateY(-50%);
 }
 
 .map-barrier-segment.is-vertical {
-    width: clamp(4px, .9%, 9px);
-    flex-direction: column;
+    width: clamp(7px, 1.25%, 11px);
     transform: translateX(-50%);
-    background:
-        repeating-linear-gradient(25deg, rgba(250, 239, 255, .19) 0 2px, transparent 2px 9px),
-        linear-gradient(90deg, rgba(243, 224, 255, .96), rgba(166, 100, 243, .98) 24%, rgba(65, 25, 111, .98) 55%, rgba(199, 151, 255, .95));
 }
 
-.map-barrier-beam {
+/* This is the clipping boundary for every moving visual effect. */
+.map-barrier-field {
     position: absolute;
-    inset: 28% 1.5%;
+    inset: 0;
+    display: block;
+    overflow: hidden;
+    border: 1px solid rgba(255, 133, 174, .92);
     border-radius: 999px;
-    background: linear-gradient(90deg, rgba(255,255,255,.12), rgba(255,255,255,.95) 48%, rgba(255,255,255,.18));
-    box-shadow: 0 0 6px rgba(255,255,255,.9), 0 0 12px rgba(223,188,255,.92);
-    opacity: .86;
+    isolation: isolate;
+    background:
+        repeating-linear-gradient(90deg, rgba(255,255,255,.07) 0 1px, transparent 1px 4px),
+        linear-gradient(90deg,
+            rgba(255, 45, 84, .98) 0%,
+            rgba(137, 24, 112, .98) 19%,
+            rgba(49, 15, 91, .99) 48%,
+            rgba(112, 32, 183, .98) 75%,
+            rgba(255, 49, 104, .98) 100%);
+    box-shadow:
+        0 0 4px rgba(255, 64, 111, .95),
+        0 0 9px rgba(191, 45, 135, .88),
+        0 0 16px rgba(132, 46, 220, .82),
+        inset 0 0 5px rgba(255, 210, 235, .44),
+        inset 0 0 12px rgba(107, 31, 190, .72);
 }
 
-.map-barrier-segment.is-vertical .map-barrier-beam {
-    inset: 1.5% 28%;
-    background: linear-gradient(180deg, rgba(255,255,255,.12), rgba(255,255,255,.95) 48%, rgba(255,255,255,.18));
+.map-barrier-segment.is-vertical .map-barrier-field {
+    background:
+        repeating-linear-gradient(0deg, rgba(255,255,255,.07) 0 1px, transparent 1px 4px),
+        linear-gradient(180deg,
+            rgba(255, 45, 84, .98) 0%,
+            rgba(137, 24, 112, .98) 19%,
+            rgba(49, 15, 91, .99) 48%,
+            rgba(112, 32, 183, .98) 75%,
+            rgba(255, 49, 104, .98) 100%);
 }
 
-.map-barrier-segment::before {
-    position: absolute;
-    inset: -3px -1px;
-    content: "";
-    border-radius: inherit;
-    background: linear-gradient(90deg, transparent, rgba(239, 218, 255, .85), transparent);
-    filter: blur(4px);
-    opacity: .76;
-    animation: map-barrier-pulse 2.3s ease-in-out infinite alternate;
-}
-
-.map-barrier-segment.is-vertical::before {
-    background: linear-gradient(180deg, transparent, rgba(239, 218, 255, .85), transparent);
-}
-
-.map-barrier-segment::after {
+/* Thin data rails inside the energy wall. */
+.map-barrier-field::before {
     position: absolute;
     z-index: 1;
-    inset: -2px auto -2px 0;
-    width: 18%;
+    inset: 1px;
     content: "";
-    border-radius: 999px;
-    background: linear-gradient(90deg, transparent, rgba(255,255,255,.98), transparent);
-    filter: blur(2px);
-    animation: map-barrier-scan 3.1s linear infinite;
+    opacity: .76;
+    background: repeating-linear-gradient(90deg,
+        transparent 0 5px,
+        rgba(255, 233, 249, .82) 5px 6px,
+        transparent 6px 11px,
+        rgba(255, 49, 102, .9) 11px 12px,
+        transparent 12px 17px);
+    animation: map-barrier-data-shift 1.7s steps(7, end) infinite;
 }
 
-.map-barrier-segment.is-vertical::after {
-    inset: 0 -2px auto -2px;
+.map-barrier-segment.is-vertical .map-barrier-field::before {
+    background: repeating-linear-gradient(0deg,
+        transparent 0 5px,
+        rgba(255, 233, 249, .82) 5px 6px,
+        transparent 6px 11px,
+        rgba(255, 49, 102, .9) 11px 12px,
+        transparent 12px 17px);
+}
+
+/* A scan pulse that loops inside the clipped field only. */
+.map-barrier-field::after {
+    position: absolute;
+    z-index: 3;
+    top: 0;
+    bottom: 0;
+    left: -24%;
+    width: 18%;
+    content: "";
+    background: linear-gradient(90deg, transparent, rgba(255, 228, 250, .98), rgba(255, 50, 111, .9), transparent);
+    filter: blur(1px);
+    opacity: .9;
+    animation: map-barrier-scan 2.8s linear infinite;
+    animation-delay: var(--barrier-phase, 0s);
+}
+
+.map-barrier-segment.is-vertical .map-barrier-field::after {
+    top: -24%;
+    right: 0;
+    bottom: auto;
+    left: 0;
     width: auto;
     height: 18%;
-    background: linear-gradient(180deg, transparent, rgba(255,255,255,.98), transparent);
+    background: linear-gradient(180deg, transparent, rgba(255, 228, 250, .98), rgba(255, 50, 111, .9), transparent);
     animation-name: map-barrier-scan-vertical;
 }
 
-.map-barrier-node {
-    position: relative;
+.map-barrier-coreline {
+    position: absolute;
     z-index: 2;
-    flex: 0 0 auto;
-    width: clamp(4px, 1.15%, 10px);
+    inset: 34% 2%;
+    display: block;
+    border-radius: 999px;
+    background: linear-gradient(90deg, rgba(255, 173, 202, .15), rgba(255, 237, 250, .96) 46%, rgba(207, 152, 255, .72) 57%, rgba(255, 66, 117, .2));
+    box-shadow: 0 0 4px rgba(255, 222, 244, .95), 0 0 8px rgba(232, 72, 154, .8);
+    opacity: .9;
+}
+
+.map-barrier-segment.is-vertical .map-barrier-coreline {
+    inset: 2% 34%;
+    background: linear-gradient(180deg, rgba(255, 173, 202, .15), rgba(255, 237, 250, .96) 46%, rgba(207, 152, 255, .72) 57%, rgba(255, 66, 117, .2));
+}
+
+.map-barrier-code {
+    position: absolute;
+    z-index: 4;
+    inset: 0 3px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    color: rgba(255, 246, 255, .94);
+    font-family: Consolas, "Courier New", monospace;
+    font-size: clamp(4px, .66vw, 7px);
+    font-weight: 900;
+    line-height: 1;
+    letter-spacing: .55px;
+    white-space: nowrap;
+    text-shadow: -1px 0 rgba(255, 32, 93, .95), 1px 0 rgba(171, 101, 255, .95), 0 0 4px #fff;
+    opacity: .88;
+    animation: map-barrier-code-corrupt 3.25s steps(1, end) infinite;
+    animation-delay: var(--barrier-phase, 0s);
+}
+
+.map-barrier-segment.is-vertical .map-barrier-code {
+    inset: 3px 0;
+    writing-mode: vertical-rl;
+    transform: rotate(180deg);
+    letter-spacing: .4px;
+}
+
+/* Small displaced pixel blocks; their abrupt jumps create the glitch rhythm. */
+.map-barrier-fragment {
+    position: absolute;
+    z-index: 5;
+    display: block;
+    height: 1px;
+    background: #fff0fb;
+    box-shadow: 0 0 3px rgba(255, 55, 112, .95);
+    opacity: 0;
+    animation: map-barrier-pixel-jump 3.25s steps(1, end) infinite;
+    animation-delay: var(--barrier-phase, 0s);
+}
+.map-barrier-fragment:nth-of-type(3) { top: 15%; left: 12%; width: 17%; background: #ff4b78; }
+.map-barrier-fragment:nth-of-type(4) { top: 72%; left: 28%; width: 13%; background: #e6a8ff; animation-delay: calc(var(--barrier-phase, 0s) - .13s); }
+.map-barrier-fragment:nth-of-type(5) { top: 24%; left: 59%; width: 21%; background: #fff; animation-delay: calc(var(--barrier-phase, 0s) - .27s); }
+.map-barrier-fragment:nth-of-type(6) { top: 78%; left: 73%; width: 12%; background: #ff315f; animation-delay: calc(var(--barrier-phase, 0s) - .39s); }
+.map-barrier-fragment:nth-of-type(7) { top: 43%; left: 43%; width: 18%; height: 2px; background: #b96cff; animation-delay: calc(var(--barrier-phase, 0s) - .51s); }
+.map-barrier-fragment:nth-of-type(8) { top: 58%; left: 7%; width: 10%; background: #fff; animation-delay: calc(var(--barrier-phase, 0s) - .63s); }
+
+.map-barrier-segment.is-vertical .map-barrier-fragment {
+    width: 1px;
+    height: auto;
+}
+.map-barrier-segment.is-vertical .map-barrier-fragment:nth-of-type(3) { top: 12%; left: 15%; height: 17%; }
+.map-barrier-segment.is-vertical .map-barrier-fragment:nth-of-type(4) { top: 28%; left: 72%; height: 13%; }
+.map-barrier-segment.is-vertical .map-barrier-fragment:nth-of-type(5) { top: 59%; left: 24%; height: 21%; }
+.map-barrier-segment.is-vertical .map-barrier-fragment:nth-of-type(6) { top: 73%; left: 78%; height: 12%; }
+.map-barrier-segment.is-vertical .map-barrier-fragment:nth-of-type(7) { top: 43%; left: 43%; height: 18%; width: 2px; }
+.map-barrier-segment.is-vertical .map-barrier-fragment:nth-of-type(8) { top: 7%; left: 58%; height: 10%; }
+
+.map-barrier-anchor {
+    position: absolute;
+    z-index: 6;
+    top: 50%;
+    display: block;
+    width: clamp(4px, .9%, 8px);
     aspect-ratio: 1;
-    border: 1px solid rgba(255,255,255,.98);
-    background: #f4e8ff;
-    box-shadow: 0 0 5px #fff, 0 0 11px #d6a6ff, 0 0 17px rgba(166, 93, 255, .95);
-    transform: rotate(45deg) scale(.8);
+    border: 1px solid rgba(255, 239, 252, .98);
+    background: #ffeff9;
+    box-shadow: 0 0 4px #fff, 0 0 8px #ff4385, 0 0 13px #a84dff;
+    transform: translate(-50%, -50%) rotate(45deg);
 }
+.map-barrier-anchor.is-start { left: 2%; }
+.map-barrier-anchor.is-middle { left: 50%; width: clamp(5px, 1.15%, 10px); background: #fff; }
+.map-barrier-anchor.is-end { left: 98%; }
+.map-barrier-segment.is-vertical .map-barrier-anchor {
+    top: auto;
+    left: 50%;
+    transform: translate(-50%, -50%) rotate(45deg);
+}
+.map-barrier-segment.is-vertical .map-barrier-anchor.is-start { top: 2%; }
+.map-barrier-segment.is-vertical .map-barrier-anchor.is-middle { top: 50%; }
+.map-barrier-segment.is-vertical .map-barrier-anchor.is-end { top: 98%; }
 
-.map-barrier-node.is-middle {
-    width: clamp(5px, 1.45%, 12px);
-    background: #fff;
-    box-shadow: 0 0 7px #fff, 0 0 15px #e4c5ff, 0 0 23px rgba(169, 90, 255, .98);
+/* Angular terminal seals at both endpoints. */
+.map-barrier-terminal {
+    position: absolute;
+    z-index: 8;
+    top: 50%;
+    display: block;
+    width: clamp(9px, 1.7%, 15px);
+    aspect-ratio: 1;
+    border: 1px solid rgba(255, 230, 246, .98);
+    border-radius: 2px;
+    background: linear-gradient(135deg, #fff0fa 0%, #ff557f 34%, #a43bca 68%, #35105e 100%);
+    box-shadow: 0 0 4px #fff, 0 0 9px rgba(255, 57, 112, .95), 0 0 15px rgba(145, 63, 226, .92);
+    transform: translate(-50%, -50%) rotate(45deg);
 }
-
-.map-barrier-segment.is-vertical .map-barrier-node {
-    width: clamp(4px, 1.15%, 10px);
+.map-barrier-terminal::after {
+    position: absolute;
+    inset: 28%;
+    content: "";
+    border: 1px solid rgba(255,255,255,.95);
+    background: #39105e;
+    box-shadow: 0 0 4px #ff4c87;
 }
+.map-barrier-terminal.is-start { left: 0; }
+.map-barrier-terminal.is-end { left: 100%; }
+.map-barrier-segment.is-vertical .map-barrier-terminal {
+    top: auto;
+    left: 50%;
+}
+.map-barrier-segment.is-vertical .map-barrier-terminal.is-start { top: 0; }
+.map-barrier-segment.is-vertical .map-barrier-terminal.is-end { top: 100%; }
 
 .map-barrier-segment.is-impacted {
-    filter: brightness(1.85) saturate(1.2);
-    box-shadow: 0 0 8px #fff, 0 0 22px #e0b7ff, 0 0 36px rgba(171, 89, 255, .98);
-    animation: map-barrier-impact .62s ease-out both;
+    z-index: 2;
+}
+.map-barrier-segment.is-impacted .map-barrier-field {
+    animation: map-barrier-hit .72s steps(2, end) both;
+}
+.map-barrier-segment.is-impacted .map-barrier-code {
+    animation-duration: .18s;
+    animation-iteration-count: 4;
+}
+.map-barrier-segment.is-impacted .map-barrier-terminal {
+    filter: brightness(1.8) saturate(1.5);
 }
 
-@keyframes map-barrier-arrive {
-    0% { opacity: 0; filter: brightness(2.6); }
-    55% { opacity: 1; filter: brightness(1.8); }
-    100% { opacity: .96; filter: brightness(1); }
+@keyframes map-barrier-materialize {
+    0% { opacity: 0; filter: brightness(3) saturate(1.8); }
+    45% { opacity: 1; filter: brightness(2.1); }
+    72% { opacity: .72; }
+    100% { opacity: 1; filter: brightness(1); }
 }
 
-@keyframes map-barrier-pulse {
-    from { opacity: .38; }
-    to { opacity: .9; }
+@keyframes map-barrier-data-shift {
+    0%, 54%, 100% { opacity: .52; background-position: 0 0; }
+    56% { opacity: 1; background-position: 4px 0; }
+    58% { opacity: .28; background-position: -3px 0; }
+    60% { opacity: .92; background-position: 7px 0; }
+    62% { opacity: .58; background-position: 0 0; }
 }
 
 @keyframes map-barrier-scan {
-    from { transform: translateX(-110%); }
-    to { transform: translateX(455%); }
+    from { left: -24%; }
+    to { left: 108%; }
 }
-
 @keyframes map-barrier-scan-vertical {
-    from { transform: translateY(-110%); }
-    to { transform: translateY(455%); }
+    from { top: -24%; }
+    to { top: 108%; }
 }
 
-@keyframes map-barrier-impact {
-    0%, 35% { filter: brightness(2.2); }
+@keyframes map-barrier-code-corrupt {
+    0%, 55%, 100% { opacity: .82; translate: 0 0; clip-path: inset(0); filter: none; }
+    56% { opacity: 1; translate: -2px 1px; clip-path: inset(0 0 40% 0); filter: hue-rotate(38deg); }
+    57% { opacity: .3; translate: 2px -1px; clip-path: inset(42% 0 8% 0); }
+    58% { opacity: 1; translate: -1px 0; clip-path: inset(12% 0 55% 0); text-shadow: -2px 0 #ff174f, 2px 0 #ad55ff; }
+    60% { opacity: .48; translate: 1px 1px; clip-path: inset(65% 0 0 0); }
+    62% { opacity: .86; translate: 0 0; clip-path: inset(0); }
+}
+
+@keyframes map-barrier-pixel-jump {
+    0%, 54%, 100% { opacity: 0; transform: translate(0, 0); }
+    55% { opacity: .95; transform: translate(3px, -1px); }
+    56% { opacity: .25; transform: translate(-4px, 1px); }
+    58% { opacity: 1; transform: translate(2px, 0); }
+    60% { opacity: .75; transform: translate(-2px, -1px); }
+    62% { opacity: 0; transform: translate(0, 0); }
+}
+
+@keyframes map-barrier-hit {
+    0%, 30%, 65% { filter: brightness(2.8) saturate(1.8); }
+    31%, 64% { filter: brightness(.65) saturate(2); }
     100% { filter: brightness(1); }
 }
 
 @media (prefers-reduced-motion: reduce) {
     .map-barrier-segment,
-    .map-barrier-segment::before,
-    .map-barrier-segment::after {
+    .map-barrier-field::before,
+    .map-barrier-field::after,
+    .map-barrier-code,
+    .map-barrier-fragment {
         animation-duration: .01ms !important;
         animation-iteration-count: 1 !important;
     }
-}
-
-
-/* Refined terminal caps: compact violet anchors at both barrier endpoints. */
-.map-barrier-cap {
-    position: absolute;
-    z-index: 4;
-    flex: 0 0 auto;
-    width: clamp(7px, 1.8%, 15px);
-    aspect-ratio: 1;
-    border: 1px solid rgba(255, 255, 255, .98);
-    border-radius: 2px;
-    background: linear-gradient(135deg, #fff, #dfc0ff 42%, #8e4be0 78%, #42136f);
-    box-shadow:
-        0 0 5px rgba(255, 255, 255, .98),
-        0 0 12px rgba(207, 157, 255, .98),
-        0 0 20px rgba(137, 65, 225, .9),
-        inset 0 0 3px rgba(255, 255, 255, .9);
-    transform: rotate(45deg) scale(.9);
-}
-
-.map-barrier-cap.is-start { left: -2px; }
-.map-barrier-cap.is-end { right: -2px; }
-
-.map-barrier-segment.is-vertical .map-barrier-cap {
-    width: clamp(7px, 1.8%, 15px);
-}
-.map-barrier-segment.is-vertical .map-barrier-cap.is-start {
-    top: -2px;
-    left: auto;
-}
-.map-barrier-segment.is-vertical .map-barrier-cap.is-end {
-    top: auto;
-    bottom: -2px;
-    right: auto;
-}
-
-/* Keep the moving highlight strictly within the beam's own segment. */
-.map-barrier-segment {
-    isolation: isolate;
-}
-.map-barrier-segment::after {
-    pointer-events: none;
-    will-change: transform;
 }
