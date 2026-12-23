@@ -146,7 +146,7 @@
     function describeBarrierBlock(blocker, action = "movement or attack") {
         return blocker?.type === "opening"
             ? `The opening seal blocks ${action} across the center. It will collapse after BLACK's fourth turn.`
-            : `A MAP BARRIER blocks this ${action}. The six barriers will relocate when BLACK completes another fourth turn.`;
+            : `A MAP BARRIER blocks this ${action}. The eight barriers will relocate after a randomized 1-4 completed turns.`;
     }
     const PENDING_TACTICAL_KEYS = [
         "pendingLagaxyTeleportUnitId",
@@ -3180,7 +3180,7 @@
             gameState.actions.summonCount = 0;
             gameState.actions.moveCount = 0;
             gameState.actions.totalCount = 0;
-            setBoardHint("Initial deployment complete. WHITE's first turn begins. The opening seal blocks crossing and attacks until BLACK completes four turns. It then collapses and six red-violet GLITCH BARRIERS appear between squares; those walls block movement and attacks across their edges and relocate at every later BLACK fourth-turn refresh. Each turn has 2 actions and grants 1 base coin at turn end; each owned C. Miner adds another coin.");
+            setBoardHint("Initial deployment complete. WHITE's first turn begins. The opening seal blocks crossing and attacks until BLACK completes four turns. It then collapses and eight red-violet GLITCH BARRIERS appear between squares. Each barrier may bend up to four times, and the full set relocates after a random 1-4 completed turns. Each turn has 2 actions and grants 1 base coin at turn end; each owned C. Miner adds another coin.");
         }
 
         updateBoardHighlights();
@@ -4220,7 +4220,7 @@
         updateTurnUI();
         setBoardHint(gameState.cheatEnabled
             ? "CHEAT MODE ON: all regular and special units are unlocked. Choose either team's deployment and place units anywhere; all barriers are disabled. Select FINISH SETUP when ready."
-            : "WHITE initial deployment. Place as many units as your starting coins can afford. BLACK deploys after WHITE has no affordable units. The opening seal blocks the center until the first BLACK fourth-turn refresh, when six movable glitch barriers appear.");
+            : "WHITE initial deployment. Place as many units as your starting coins can afford. BLACK deploys after WHITE has no affordable units. The opening seal blocks the center until the first BLACK fourth-turn refresh, when eight movable glitch barriers appear. Their paths can bend, and they relocate every 1-4 completed turns.");
         window.dispatchEvent(new CustomEvent("nullfield:reset"));
         return true;
     }
@@ -4494,7 +4494,7 @@
                 currentTurn: gameState.currentTurn,
                 phase: gameState.phase,
                 openingBarrierActive: gameState.openingBarrierActive,
-                mapBarriers: window.NULLFIELD_MAP_BARRIER?.getState?.() || [],
+                mapBarriers: window.NULLFIELD_MAP_BARRIER?.getState?.() || { version: 2, barriers: [], turnsUntilMove: null },
                 gameOver: gameState.gameOver ? { ...gameState.gameOver } : null,
                 cheatEnabled: gameState.cheatEnabled,
                 coins: { ...gameState.coins },
