@@ -1,5 +1,6 @@
-/* NULLFIELD computer opponent. The engine exposes legal actions so the AI uses
-   the same movement, capture, summon, and turn rules as a human player. */
+/* NULLFIELD computer opponent.
+   Difficulty controls how reliably the AI understands combat, unit roles,
+   economy, piece-specific rules, and tactical abilities. */
 (() => {
     "use strict";
 
@@ -13,31 +14,99 @@
         expert: "Expert",
         null: "NULL"
     };
+
+    // Each level adds a little more consistency and strategic awareness.
+    // NULL has every evaluation system enabled and the least decision noise.
     const PROFILES = {
-        beginner: { noise: 8, danger: 0.06, plan: 0.05, abilityThreshold: Infinity, think: 360, randomness: 0.82 },
-        novice: { noise: 4.4, danger: 0.34, plan: 0.2, abilityThreshold: Infinity, think: 420, randomness: 0.48 },
-        casual: { noise: 2.2, danger: 0.75, plan: 0.55, abilityThreshold: 13, think: 520, randomness: 0.25 },
-        tactical: { noise: 1.3, danger: 1.05, plan: 0.95, abilityThreshold: 5.5, think: 620, randomness: 0.13 },
-        strategic: { noise: 0.8, danger: 1.32, plan: 1.25, abilityThreshold: 4.5, think: 700, randomness: 0.08 },
-        expert: { noise: 0.38, danger: 1.62, plan: 1.55, abilityThreshold: 3.8, think: 790, randomness: 0.035 },
-        null: { noise: 0.12, danger: 1.9, plan: 1.9, abilityThreshold: 3, think: 880, randomness: 0.01 }
+        beginner: {
+            noise: 3.2, randomness: 0.34, candidateWindow: 6, think: 360,
+            combat: 0.38, defense: 0.12, positioning: 0.18, economy: 0.05,
+            mining: 0.00, synergy: 0.00, saving: 0.02, abilities: 0.00,
+            abilityThreshold: Infinity, planning: 0.10, passThreshold: -2
+        },
+        novice: {
+            noise: 1.9, randomness: 0.22, candidateWindow: 5, think: 420,
+            combat: 0.58, defense: 0.34, positioning: 0.34, economy: 0.20,
+            mining: 0.12, synergy: 0.12, saving: 0.16, abilities: 0.08,
+            abilityThreshold: 12, planning: 0.26, passThreshold: -1
+        },
+        casual: {
+            noise: 1.05, randomness: 0.13, candidateWindow: 4, think: 500,
+            combat: 0.72, defense: 0.55, positioning: 0.55, economy: 0.45,
+            mining: 0.38, synergy: 0.38, saving: 0.38, abilities: 0.32,
+            abilityThreshold: 8.5, planning: 0.48, passThreshold: -0.2
+        },
+        tactical: {
+            noise: 0.62, randomness: 0.075, candidateWindow: 3, think: 600,
+            combat: 0.84, defense: 0.72, positioning: 0.70, economy: 0.62,
+            mining: 0.58, synergy: 0.60, saving: 0.58, abilities: 0.66,
+            abilityThreshold: 5.7, planning: 0.68, passThreshold: 0
+        },
+        strategic: {
+            noise: 0.34, randomness: 0.035, candidateWindow: 2, think: 690,
+            combat: 0.92, defense: 0.84, positioning: 0.84, economy: 0.82,
+            mining: 0.82, synergy: 0.82, saving: 0.82, abilities: 0.84,
+            abilityThreshold: 3.8, planning: 0.84, passThreshold: 0.2
+        },
+        expert: {
+            noise: 0.16, randomness: 0.012, candidateWindow: 1, think: 780,
+            combat: 0.98, defense: 0.94, positioning: 0.94, economy: 0.95,
+            mining: 0.95, synergy: 0.95, saving: 0.95, abilities: 0.96,
+            abilityThreshold: 2.4, planning: 0.96, passThreshold: 0.25
+        },
+        null: {
+            noise: 0.035, randomness: 0.001, candidateWindow: 1, think: 900,
+            combat: 1, defense: 1, positioning: 1, economy: 1,
+            mining: 1, synergy: 1, saving: 1, abilities: 1,
+            abilityThreshold: 1.25, planning: 1, passThreshold: 0.3
+        }
     };
+
     const PIECE_VALUE = {
-        inn: 1.5, barrier: 0.7, oert: 3.2, raes: 4, kilikal: 4.7, y: 3.7,
-        pifer: 5.2, alipadra: 6.7, cminer: 5.6, lumin: 6.2, chromemac: 7.2,
-        fipler: 7.5, lagaxy: 9, projectq: 10
+        inn: 1.5,
+        barrier: 0.65,
+        oert: 3.35,
+        raes: 3.55,
+        kilikal: 4.25,
+        y: 3.5,
+        pifer: 5.0,
+        alipadra: 5.6,
+        cminer: 3.3,
+        lumin: 5.4,
+        chromemac: 5.3,
+        fipler: 6.1,
+        lagaxy: 7.8,
+        projectq: 8.8
     };
+
+    const ROLE = {
+        inn: "frontline", barrier: "defense", oert: "frontline", raes: "frontline",
+        kilikal: "frontline", y: "frontline", pifer: "ranged", alipadra: "mobile",
+        cminer: "economy", lumin: "ranged", chromemac: "area", fipler: "ranged",
+        lagaxy: "area", projectq: "specialist"
+    };
+
+    const ABILITY_COST = {
+        solvern: 8, enfuse: 8, qu: 13, xu: 3, teleport: 12,
+        hypershot: 7, hardcore: 3, killust: 3
+    };
+
     const MAX_AI_TURN_TIME_MS = 100_000;
 
     let config = { enabled: false, level: "casual", humanTeam: "WHITE", aiTeam: "BLACK" };
     let timer = null;
     let busy = false;
     let turnStartedAt = null;
+    let aiTurnsCompleted = 0;
 
     const api = () => window.NULLFIELD;
     const currentProfile = () => PROFILES[config.level] || PROFILES.casual;
-    const pieceValue = piece => PIECE_VALUE[piece?.pieceId || piece?.id] || 2;
     const otherTeam = team => team === "WHITE" ? "BLACK" : "WHITE";
+    const valueOfPiece = pieceOrId => {
+        const id = typeof pieceOrId === "string" ? pieceOrId : pieceOrId?.pieceId || pieceOrId?.id;
+        return PIECE_VALUE[id] || 2;
+    };
+    const unitValue = unit => valueOfPiece(unit) + Math.max(0, Number(unit?.health || 1) - 1) * 0.12;
 
     function updateBadge() {
         const badge = document.getElementById("ai-turn-badge");
@@ -63,15 +132,22 @@
     }
 
     function getSaveState() {
-        return { enabled: config.enabled, level: config.level, humanTeam: config.humanTeam };
+        return {
+            enabled: config.enabled,
+            level: config.level,
+            humanTeam: config.humanTeam,
+            aiTurnsCompleted
+        };
     }
 
     function loadSaveState(saved) {
         if (!saved || typeof saved !== "object" || saved.enabled !== true) {
             configure({ enabled: false });
+            aiTurnsCompleted = 0;
             return;
         }
         configure({ enabled: true, level: saved.level, humanTeam: saved.humanTeam });
+        aiTurnsCompleted = Math.max(0, Number(saved.aiTurnsCompleted) || 0);
     }
 
     function finishTimedOutTurn() {
@@ -113,44 +189,384 @@
             return scored[Math.floor(Math.random() * scored.length)].item;
         }
         scored.sort((a, b) => b.score - a.score);
-        const window = config.level === "beginner" ? 8 : config.level === "novice" ? 5 : config.level === "casual" ? 3 : 1;
-        return scored[Math.floor(Math.random() * Math.min(window, scored.length))].item;
+        return scored[Math.floor(Math.random() * Math.min(profile.candidateWindow, scored.length))].item;
     }
 
-    function chooseSetupPiece(options, state) {
-        return choose(options, piece => {
-            const worth = PIECE_VALUE[piece.id] || 2;
-            const costEfficiency = worth / Math.max(1, piece.cost);
-            const remaining = state.coins[config.aiTeam] - piece.cost;
-            const versatility = piece.special ? 0.2 : 0.55;
-            const diversity = state.units.filter(unit => unit.team === config.aiTeam && unit.pieceId === piece.id).length ? -0.7 : 0;
-            return worth * 0.45 + costEfficiency * 1.4 + versatility + diversity + Math.min(2, remaining * 0.14);
-        });
+    function getTeamUnits(state, team) {
+        return state.units.filter(unit => unit.team === team);
+    }
+
+    function getMinerCount(state, team = config.aiTeam) {
+        return getTeamUnits(state, team).filter(unit => unit.pieceId === "cminer").length;
+    }
+
+    function estimateRemainingTurns(state) {
+        if (state.phase === "SETUP") return Math.max(7, 10 - aiTurnsCompleted);
+        let estimate = Math.max(1.5, 9 - aiTurnsCompleted);
+        if (state.units.length <= 4) estimate -= 2.0;
+        else if (state.units.length <= 7) estimate -= 0.8;
+        else if (state.units.length >= 15) estimate += 0.6;
+        return Math.max(1.5, estimate);
+    }
+
+    function getCatalog(state) {
+        return api().getSummonCatalog?.(config.aiTeam) || api().getSummonOptions(config.aiTeam) || [];
+    }
+
+    function getBestFuturePurchase(state, remainingCoins) {
+        const catalog = getCatalog(state);
+        const unaffordable = catalog.filter(piece => piece.cost > remainingCoins);
+        if (!unaffordable.length) return null;
+        return unaffordable
+            .map(piece => ({
+                piece,
+                power: valueOfPiece(piece) * 0.72 + (Number(piece.attack) || 0) * 0.26 + (Number(piece.health) || 1) * 0.12 + 1.4
+            }))
+            .sort((a, b) => (b.power / Math.max(1, b.piece.cost)) - (a.power / Math.max(1, a.piece.cost)))[0] || null;
+    }
+
+    function getEnemyThreats(team, row, col) {
+        return api().getThreateningUnits(team, row, col) || [];
+    }
+
+    function expectedDamage(threats) {
+        return threats
+            .map(unit => Math.max(0, Number(unit.attack) || 0))
+            .sort((a, b) => b - a)
+            .reduce((sum, damage, index) => sum + damage * (index === 0 ? 1 : index === 1 ? 0.45 : 0.18), 0);
+    }
+
+    function barrierProtectionScore(square, state) {
+        const allies = getTeamUnits(state, config.aiTeam).filter(unit => unit.pieceId !== "barrier");
+        let protection = 0;
+        const between = (value, start, end) => value > Math.min(start, end) && value < Math.max(start, end);
+
+        for (const ally of allies) {
+            const threats = getEnemyThreats(config.aiTeam, ally.row, ally.col);
+            for (const attacker of threats) {
+                let blocksLane = false;
+                if (attacker.pieceId === "lumin" && attacker.row === ally.row && square.row === ally.row) {
+                    blocksLane = between(square.col, attacker.col, ally.col);
+                } else if (attacker.pieceId === "lagaxy" && Math.abs(ally.col - attacker.col) <= 1 && square.col === ally.col) {
+                    blocksLane = between(square.row, attacker.row, ally.row);
+                } else if (attacker.pieceId === "projectq" || attacker.pieceId === "alipadra") {
+                    const dr = ally.row - attacker.row;
+                    const dc = ally.col - attacker.col;
+                    const isStraight = dr === 0 || dc === 0 || Math.abs(dr) === Math.abs(dc);
+                    if (isStraight && (dr !== 0 || dc !== 0)) {
+                        const rowStep = Math.sign(dr);
+                        const colStep = Math.sign(dc);
+                        const distance = Math.max(Math.abs(dr), Math.abs(dc));
+                        for (let step = 1; step < distance; step += 1) {
+                            if (attacker.row + rowStep * step === square.row && attacker.col + colStep * step === square.col) {
+                                blocksLane = true;
+                                break;
+                            }
+                        }
+                    }
+                }
+                if (blocksLane) {
+                    protection += (0.8 + unitValue(ally) * 0.12) * currentProfile().defense;
+                    break;
+                }
+            }
+        }
+        return protection;
     }
 
     function scoreSquare(square, piece, state, setup = false) {
-        const side = config.aiTeam;
         const profile = currentProfile();
+        const side = config.aiTeam;
+        const allies = getTeamUnits(state, side);
+        const enemies = getTeamUnits(state, otherTeam(side));
+        const isMiner = piece?.id === "cminer";
         const centerDistance = Math.abs(square.col - 9.5) + Math.abs(square.row - 9.5);
-        const allies = state.units.filter(unit => unit.team === side);
-        const enemies = state.units.filter(unit => unit.team !== side);
         const frontRow = side === "WHITE" ? 10 : 9;
         const distanceFromFront = Math.abs(square.row - frontRow);
-        let score = (19 - centerDistance) * 0.13 * profile.plan;
-        if (setup) score += Math.max(0, 6 - distanceFromFront) * 0.24;
+        const ownBackDepth = side === "WHITE" ? square.row - 13 : 6 - square.row;
+        let score = (19 - centerDistance) * 0.12 * profile.positioning;
+
+        if (setup) score += Math.max(0, 6 - distanceFromFront) * 0.18 * profile.positioning;
+        else score += Math.max(0, 7 - distanceFromFront) * 0.12 * profile.positioning;
+
         if (allies.length) {
-            const nearestAlly = Math.min(...allies.map(unit => Math.hypot(unit.row - square.row, unit.col - square.col)));
-            score += Math.min(nearestAlly, 5) * 0.17;
-            if (nearestAlly < 1.5) score -= 1.1;
+            const distances = allies.map(unit => Math.hypot(unit.row - square.row, unit.col - square.col));
+            const nearestAlly = Math.min(...distances);
+            if (isMiner) {
+                // Miners should sit behind the front line, with a nearby ally
+                // available to discourage easy captures.
+                if (nearestAlly < 1.1) score -= 0.9 * profile.positioning;
+                else if (nearestAlly <= 3.5) score += 0.5 * profile.defense;
+                else if (nearestAlly > 4.5) score -= 0.22 * profile.defense;
+                score += Math.min(ownBackDepth, 6) * 0.16 * profile.defense;
+            } else {
+                score += Math.min(nearestAlly, 5) * 0.12 * profile.positioning;
+                if (nearestAlly < 1.2) score -= 0.85 * profile.positioning;
+            }
         }
-        if (enemies.length && !setup) {
+
+        if (enemies.length && !isMiner) {
             const nearestEnemy = Math.min(...enemies.map(unit => Math.hypot(unit.row - square.row, unit.col - square.col)));
-            score += Math.max(0, 9 - nearestEnemy) * 0.15;
+            const preferredRange = ["pifer", "lumin", "fipler", "lagaxy"].includes(piece?.id) ? 5 : 3;
+            score += Math.max(0, preferredRange + 2 - nearestEnemy) * 0.13 * profile.positioning;
         }
-        const threats = api().getThreateningUnits(side, square.row, square.col);
-        if (threats.length) score -= Math.min(5, threats.reduce((sum, unit) => sum + Math.max(1, Number(unit.attack) || 0), 0)) * profile.danger * 0.65;
-        if (piece?.health <= 2 && threats.length) score -= 1.2 * profile.danger;
+
+        const threats = getEnemyThreats(side, square.row, square.col);
+        const incoming = expectedDamage(threats);
+        if (threats.length) {
+            score -= (isMiner ? 2.6 : 0.72) * incoming * profile.defense;
+            if (isMiner) score -= 3.2 * profile.defense;
+        }
+        if (isMiner && enemies.length) {
+            const nearestEnemy = Math.min(...enemies.map(unit => Math.hypot(unit.row - square.row, unit.col - square.col)));
+            score += Math.min(nearestEnemy, 10) * 0.12 * profile.defense;
+            if (nearestEnemy < 4) score -= (4 - nearestEnemy) * 0.55 * profile.defense;
+        }
+
+        if (piece?.id === "barrier") {
+            score += Math.max(0, 5 - distanceFromFront) * 0.22 * profile.defense;
+            score += barrierProtectionScore(square, state) * 0.9;
+        }
+        if (["pifer", "lumin", "fipler"].includes(piece?.id)) {
+            score += Math.max(0, 5 - distanceFromFront) * 0.08 * profile.positioning;
+        }
+        return score;
+    }
+
+    function scorePieceRole(piece, state) {
+        const profile = currentProfile();
+        const allies = getTeamUnits(state, config.aiTeam);
+        const enemies = getTeamUnits(state, otherTeam(config.aiTeam));
+        const role = ROLE[piece.id] || "frontline";
+        const roleCount = allies.filter(unit => ROLE[unit.pieceId] === role).length;
+        const duplicateCount = allies.filter(unit => unit.pieceId === piece.id).length;
+        let score = 0;
+
+        if (roleCount === 0) score += 0.85 * profile.synergy;
+        if (duplicateCount === 0) score += 0.38 * profile.synergy;
+        else score -= Math.min(1.5, duplicateCount * 0.48) * profile.synergy;
+
+        if (allies.length < enemies.length) score += 0.55 * profile.synergy;
+        if (piece.attack > 0 && !allies.some(unit => Number(unit.attack) > 0)) score += 1.2 * profile.synergy;
+        if (piece.id === "barrier" && enemies.some(unit => ["pifer", "lumin", "fipler"].includes(unit.pieceId))) {
+            score += 0.8 * profile.synergy;
+        }
+        if (["pifer", "fipler", "lumin"].includes(piece.id) && enemies.some(unit => unit.health >= 5)) {
+            score += 0.5 * profile.synergy;
+        }
+        return score;
+    }
+
+    function scoreMinerInvestment(piece, state, setup = false) {
+        const profile = currentProfile();
+        const minerCount = getMinerCount(state);
+        const futureTurns = estimateRemainingTurns(state) + (setup ? 1.5 : 0);
+        const diminishingReturns = Math.pow(0.72, minerCount);
+        const expectedIncome = futureTurns * 0.95 * diminishingReturns;
+        const coinInvestment = piece.cost * 0.50;
+        const actionInvestment = setup ? 0.5 : 1.2;
+        const nearbyEnemies = getTeamUnits(state, otherTeam(config.aiTeam)).filter(enemy =>
+            Math.hypot(enemy.row - (config.aiTeam === "WHITE" ? 16 : 3), enemy.col - 9.5) < 7
+        ).length;
+        const riskAdjustment = nearbyEnemies > 3 ? 0.8 : nearbyEnemies > 1 ? 0.4 : 0;
+        return 0.8 + Math.max(-3.5, expectedIncome - coinInvestment - actionInvestment - riskAdjustment) *
+            0.9 * profile.mining * (0.65 + profile.economy * 0.35);
+    }
+
+    function scoreSetupPiece(piece, state) {
+        if (piece.id === "cminer") return scoreMinerInvestment(piece, state, true) + 2.4;
+        const base = valueOfPiece(piece) * 0.68 + (valueOfPiece(piece) / Math.max(1, piece.cost)) * 0.9;
+        const health = Math.max(1, Number(piece.health) || 1) * 0.14;
+        const attack = Math.max(0, Number(piece.attack) || 0) * 0.24;
+        return base + health + attack + scorePieceRole(piece, state) * 0.65 - piece.cost * 0.08;
+    }
+
+    function scoreMove(action, state) {
+        const profile = currentProfile();
+        const unit = state.units.find(candidate => candidate.id === action.unitId);
+        if (!unit) return -100;
+        const oldThreats = getEnemyThreats(config.aiTeam, unit.row, unit.col);
+        const oldDamage = expectedDamage(oldThreats);
+        let score = 0;
+
+        if (action.type === "attack") {
+            const target = action.target || state.units.find(candidate => candidate.row === action.row && candidate.col === action.col);
+            if (!target) return -100;
+            const damage = Math.max(0, Number(unit.attack) || 0);
+            const dealt = Math.min(Math.max(1, Number(target.health) || 1), damage);
+            const captured = damage >= Math.max(1, Number(target.health) || 1);
+            score += dealt * (1.35 + profile.combat * 0.65);
+            if (captured) {
+                score += unitValue(target) * (0.9 + profile.combat * 0.9) + 2.2;
+                if (target.pieceId === "cminer") score += 1.5 * profile.economy;
+            } else {
+                score += (damage / Math.max(1, target.health)) * 0.75 * profile.combat;
+            }
+            // Removing a dangerous attacker also improves the safety of every ally.
+            if (captured && Number(target.attack) > 0) score += 0.65 * profile.defense;
+        } else {
+            const advancement = unit.team === "WHITE" ? unit.row - action.row : action.row - unit.row;
+            score += advancement * 0.12 * profile.positioning;
+
+            const newlyThreatened = api().getThreatenedEnemies(unit.id, action.row, action.col) || [];
+            score += newlyThreatened.reduce((sum, target) =>
+                sum + (unitValue(target) * 0.16 + 0.16) * (profile.combat * 0.45 + profile.planning * 0.55), 0);
+
+            const enemiesForApproach = getTeamUnits(state, otherTeam(config.aiTeam));
+            if (enemiesForApproach.length && ["inn", "oert", "raes", "kilikal", "y", "alipadra"].includes(unit.pieceId)) {
+                const oldDistance = Math.min(...enemiesForApproach.map(enemy => Math.hypot(enemy.row - unit.row, enemy.col - unit.col)));
+                const newDistance = Math.min(...enemiesForApproach.map(enemy => Math.hypot(enemy.row - action.row, enemy.col - action.col)));
+                score += (oldDistance - newDistance) * 0.16 * profile.planning;
+            }
+
+            const centerDistance = Math.abs(action.col - 9.5) + Math.abs(action.row - 9.5);
+            score += Math.max(0, 19 - centerDistance) * 0.045 * profile.positioning;
+
+            // ChromeMAC deals splash damage on landing; an armed Raes detonates
+            // around its landing square. Account for both before selecting a move.
+            if (unit.pieceId === "chromemac" || (unit.pieceId === "raes" && unit.hardcoreArmed)) {
+                const splashDamage = unit.pieceId === "chromemac" ? 2 : 1;
+                const splashTargets = state.units.filter(enemy => enemy.team !== config.aiTeam &&
+                    Math.max(Math.abs(enemy.row - action.row), Math.abs(enemy.col - action.col)) <= 1
+                );
+                score += splashTargets.reduce((sum, target) => {
+                    const dealt = Math.min(target.health, splashDamage);
+                    const captureBonus = target.health <= splashDamage ? unitValue(target) * 0.9 + 1.5 : 0;
+                    return sum + dealt * (1.1 + profile.combat * 0.4) + captureBonus;
+                }, 0);
+            }
+
+            const destinationThreats = getEnemyThreats(config.aiTeam, action.row, action.col);
+            const incoming = expectedDamage(destinationThreats);
+            score -= incoming * (0.65 + profile.defense * 0.9);
+            if (incoming >= Math.max(1, Number(unit.health) || 1)) {
+                score -= unitValue(unit) * (0.95 + profile.defense * 1.25);
+            }
+            if (oldDamage > incoming) score += (oldDamage - incoming) * 0.55 * profile.defense;
+            if (oldThreats.length && !destinationThreats.length) score += 0.45 * profile.defense;
+
+            // Keep expensive and immobile support units covered when possible.
+            if (unit.pieceId === "barrier") {
+                score += barrierProtectionScore({ row: action.row, col: action.col }, state) * 1.15;
+            }
+
+            if (profile.defense > 0.3) {
+                const miners = getTeamUnits(state, config.aiTeam).filter(ally => ally.pieceId === "cminer");
+                const nearestMiner = miners.length ? Math.min(...miners.map(miner => Math.hypot(miner.row - action.row, miner.col - action.col))) : Infinity;
+                if (nearestMiner <= 2.2) score += 0.25 * profile.defense;
+            }
+        }
+
         return score + randomFactor();
+    }
+
+    function scoreSummon(piece, square, state, setup = false) {
+        const profile = currentProfile();
+        if (piece.id === "cminer") {
+            const threats = getEnemyThreats(config.aiTeam, square.row, square.col);
+            const risk = threats.length ? expectedDamage(threats) * 1.8 + 3 : 0;
+            return scoreMinerInvestment(piece, state, setup) + scoreSquare(square, piece, state, setup) * 0.65 - risk * profile.defense;
+        }
+
+        const health = Math.max(1, Number(piece.health) || 1);
+        const attack = Math.max(0, Number(piece.attack) || 0);
+        const base = valueOfPiece(piece) * 0.66 + (valueOfPiece(piece) / Math.max(1, piece.cost)) * 0.72 + health * 0.12 + attack * 0.2;
+        const roleBonus = scorePieceRole(piece, state);
+        const coinBalance = Number(state.coins[config.aiTeam]) || 0;
+        const remaining = Math.max(0, coinBalance - piece.cost);
+        const scarcity = coinBalance <= 5 ? 1.25 : coinBalance <= 9 ? 0.9 : coinBalance <= 14 ? 0.55 : 0.25;
+        const spendingCost = piece.cost * (0.10 + profile.economy * 0.05 + profile.saving * 0.15 * scarcity);
+        let savingPenalty = 0;
+
+        const futurePurchase = getBestFuturePurchase(state, remaining);
+        if (futurePurchase && profile.saving > 0.1) {
+            const gap = futurePurchase.piece.cost - remaining;
+            const income = 1 + getMinerCount(state);
+            if (gap > 0 && gap <= Math.max(2, income * 2)) {
+                const currentPower = valueOfPiece(piece) * 0.72 + attack * 0.28 + health * 0.1;
+                const targetPower = futurePurchase.power;
+                savingPenalty += Math.max(0, targetPower - currentPower) * profile.saving * (0.35 + (2 * income - gap) * 0.12);
+            }
+        }
+
+        // Preserve coins when a high-value tactical action is nearly affordable.
+        const abilityCosts = getTeamUnits(state, config.aiTeam)
+            .map(unit => unit.pieceId === "projectq" ? 13 : unit.pieceId === "lagaxy" ? 12 :
+                unit.pieceId === "lumin" || unit.pieceId === "chromemac" ? 8 : unit.pieceId === "fipler" ? 7 :
+                unit.pieceId === "raes" || unit.pieceId === "kilikal" ? 3 : 0)
+            .filter(cost => cost > 0 && cost > remaining && cost <= coinBalance + 2);
+        if (abilityCosts.length) savingPenalty += profile.saving * 0.75;
+
+        const placement = scoreSquare(square, piece, state, setup) * (0.45 + profile.positioning * 0.35);
+        const actionNeed = getTeamUnits(state, config.aiTeam).length < 3 ? 0.9 : 0;
+        return base + roleBonus + placement + actionNeed - spendingCost - savingPenalty + randomFactor();
+    }
+
+    function bestSummonCandidate(state, setup = false) {
+        const options = setup ? api().getSummonOptions(config.aiTeam) : api().getSummonOptions(config.aiTeam);
+        const squares = api().getSummonSquares(config.aiTeam);
+        if (!options.length || !squares.length) return null;
+
+        const candidates = [];
+        for (const piece of options) {
+            let best = null;
+            for (const square of squares) {
+                const score = setup ? scoreSetupPiece(piece, state) + scoreSquare(square, piece, state, true) * 0.55
+                    : scoreSummon(piece, square, state, false);
+                if (!best || score > best.score) best = { piece, square, score };
+            }
+            if (best) candidates.push(best);
+        }
+        return choose(candidates, candidate => candidate.score);
+    }
+
+    function scoreTacticalOption(option, state) {
+        const profile = currentProfile();
+        const unit = state.units.find(candidate => candidate.id === option.unitId);
+        if (!unit) return -100;
+        const cost = Number(option.cost) || ABILITY_COST[option.ability] || 0;
+        const coinBalance = Number(state.coins[config.aiTeam]) || 0;
+        const scarcity = coinBalance <= 6 ? 1.5 : coinBalance <= 10 ? 1.0 : coinBalance <= 16 ? 0.6 : 0.3;
+        const coinCost = cost * (0.10 + profile.saving * 0.14 * scarcity);
+        const actionCost = 1.25 + profile.saving * 0.5;
+        let value = Number(option.value) || 0;
+
+        if (option.ability === "xu") {
+            const currentThreat = expectedDamage(getEnemyThreats(config.aiTeam, unit.row, unit.col));
+            const destinationThreat = expectedDamage(getEnemyThreats(config.aiTeam, option.row, option.col));
+            value += Math.max(0, currentThreat - destinationThreat) * (1.2 + profile.defense);
+            if (currentThreat >= unit.health && destinationThreat < unit.health) value += unitValue(unit) * 1.25;
+        }
+
+        // Avoid spending an action merely to arm an ability with no good follow-up.
+        if (option.ability === "hardcore" && value < 2.5) return -100;
+        if (option.ability === "killust" && value < 2.2) return -100;
+
+        return value * (0.72 + profile.abilities * 0.48) - coinCost - actionCost;
+    }
+
+    function chooseAction(state) {
+        const profile = currentProfile();
+        const candidates = [];
+
+        for (const action of api().getLegalActions(config.aiTeam)) {
+            candidates.push({ kind: "move", action, value: scoreMove(action, state) });
+        }
+
+        const summon = bestSummonCandidate(state, false);
+        if (summon) candidates.push({ kind: "summon", action: summon, value: summon.score });
+
+        if (profile.abilities > 0) {
+            const tactical = api().getTacticalOptions(config.aiTeam)
+                .map(option => ({ kind: "tactical", action: option, value: scoreTacticalOption(option, state) }))
+                .filter(candidate => candidate.value >= profile.abilityThreshold);
+            candidates.push(...tactical);
+        }
+
+        if (!candidates.length) return null;
+        const selected = choose(candidates, candidate => candidate.value);
+        if (selected && selected.value < profile.passThreshold) return null;
+        return selected;
     }
 
     function summonAt(piece, square, team) {
@@ -161,90 +577,11 @@
         return api().performSummon(square.row, square.col);
     }
 
-    function chooseSummon(state) {
-        const options = api().getSummonOptions(config.aiTeam);
-        const squares = api().getSummonSquares(config.aiTeam);
-        if (!options.length || !squares.length) return false;
-
-        const piece = choose(options, option => {
-            const allies = state.units.filter(unit => unit.team === config.aiTeam).length;
-            const countBonus = allies < 3 ? 3.1 : allies < 6 ? 1.2 : -0.5;
-            const affordability = (state.coins[config.aiTeam] - option.cost) * 0.12;
-            const repeated = state.units.filter(unit => unit.team === config.aiTeam && unit.pieceId === option.id).length;
-            return (PIECE_VALUE[option.id] || 2) - option.cost * 0.24 + countBonus + affordability - repeated * 0.7;
-        });
-        if (!piece) return false;
-
-        const setup = state.phase === "SETUP";
-        const square = choose(squares, candidate => scoreSquare(candidate, piece, state, setup));
-        if (!square) return false;
-        return summonAt(piece, square, config.aiTeam);
-    }
-
-    function scoreMove(action, state) {
-        const profile = currentProfile();
-        const unit = state.units.find(candidate => candidate.id === action.unitId);
-        if (!unit) return -100;
-        let score = 0;
-        if (action.type === "attack") {
-            const target = action.target;
-            const damage = Math.max(0, Number(unit.attack) || 0);
-            const captured = damage >= Number(target?.health || 1);
-            score += Math.min(damage, Number(target?.health || 1)) * 1.65;
-            if (captured) score += (PIECE_VALUE[target?.pieceId] || 2) * (1.25 + profile.plan * 0.2) + 1.1;
-            if (target?.pieceId === "cminer" && captured) score += 1.6 * profile.plan;
-        } else {
-            const advancement = unit.team === "WHITE" ? unit.row - action.row : action.row - unit.row;
-            score += advancement * 0.14 * profile.plan;
-            const newTargets = api().getThreatenedEnemies(unit.id, action.row, action.col);
-            score += newTargets.reduce((sum, target) => sum + (PIECE_VALUE[target.pieceId] || 2) * 0.12 + 0.12, 0) * profile.plan;
-            const centerDistance = Math.abs(action.col - 9.5) + Math.abs(action.row - 9.5);
-            score += Math.max(0, 19 - centerDistance) * 0.08 * profile.plan;
-        }
-
-        const threats = api().getThreateningUnits(config.aiTeam, action.row, action.col);
-        const damage = threats.map(attacker => Math.max(0, Number(attacker.attack) || 0)).sort((a, b) => b - a);
-        const expectedDamage = (damage[0] || 0) + (damage[1] || 0) * 0.35;
-        score -= expectedDamage * profile.danger * (0.8 + Math.max(0, 3 - Number(unit.health || 1)) * 0.24);
-        if (damage.length && expectedDamage >= unit.health) score -= pieceValue(unit) * profile.danger * 0.85;
-        if (action.type === "move" && state.actions.moveCount === 0 && state.actions.summonCount === 0) score += 0.05;
-        return score;
-    }
-
-    function chooseMove(state) {
-        const actions = api().getLegalActions(config.aiTeam);
-        return choose(actions, action => scoreMove(action, state));
-    }
-
-    function chooseAction(state) {
-        const profile = currentProfile();
-        const actions = [];
-        const move = chooseMove(state);
-        if (move) actions.push({ kind: "move", value: scoreMove(move, state), action: move });
-
-        const summonOptions = api().getSummonOptions(config.aiTeam);
-        const summonSquares = api().getSummonSquares(config.aiTeam);
-        if (summonOptions.length && summonSquares.length) {
-            const bestSummon = Math.max(...summonOptions.map(piece => {
-                const countBonus = state.units.filter(unit => unit.team === config.aiTeam).length < 4 ? 3 : 0.7;
-                return (PIECE_VALUE[piece.id] || 2) - piece.cost * 0.24 + countBonus + (state.coins[config.aiTeam] - piece.cost) * 0.1;
-            }));
-            actions.push({ kind: "summon", value: bestSummon + 0.6, action: null });
-        }
-
-        if (config.level !== "beginner" && config.level !== "novice") {
-            const tactical = api().getTacticalOptions(config.aiTeam)
-                .filter(option => option.value >= profile.abilityThreshold)
-                .map(option => ({ kind: "tactical", value: option.value * (0.58 + profile.plan * 0.2), action: option }));
-            actions.push(...tactical);
-        }
-        return choose(actions, option => option.value) || null;
-    }
-
-    function hasAvailablePlayAction(team) {
-        if (api().getLegalActions(team).length) return true;
-        if (api().getSummonOptions(team).length && api().getSummonSquares(team).length) return true;
-        return api().getTacticalOptions(team).length > 0;
+    function endAITurnWhenIdle() {
+        const state = api().getState();
+        if (!state || state.currentTurn !== config.aiTeam || state.phase !== "PLAY") return;
+        if (state.cheatEnabled) api().finishAITurn(config.aiTeam);
+        else api().endTurn();
     }
 
     function takeTurnStep() {
@@ -261,31 +598,33 @@
         try {
             let changed = false;
             if (state.phase === "SETUP") {
-                const options = api().getSummonOptions(config.aiTeam);
-                if (options.length) {
-                    const piece = chooseSetupPiece(options, state);
-                    const squares = api().getSummonSquares(config.aiTeam);
-                    const square = piece && choose(squares, candidate => scoreSquare(candidate, piece, state, true));
-                    if (piece && square) {
-                        changed = summonAt(piece, square, config.aiTeam);
-                    }
-                }
+                const candidate = bestSummonCandidate(state, true);
+                if (candidate) changed = summonAt(candidate.piece, candidate.square, config.aiTeam);
             } else if (state.phase === "PLAY") {
                 if (api().resolvePendingAIAbility(config.aiTeam)) {
                     changed = true;
                 } else {
                     const choice = chooseAction(state);
-                    if (choice?.kind === "move") changed = api().moveOrAttack(choice.action.unitId, choice.action.row, choice.action.col);
-                    else if (choice?.kind === "summon") changed = chooseSummon(state);
-                    else if (choice?.kind === "tactical" && choice.action) changed = api().performTacticalOption(choice.action);
+                    if (choice?.kind === "move") {
+                        changed = api().moveOrAttack(choice.action.unitId, choice.action.row, choice.action.col);
+                    } else if (choice?.kind === "summon") {
+                        changed = summonAt(choice.action.piece, choice.action.square, config.aiTeam);
+                    } else if (choice?.kind === "tactical" && choice.action) {
+                        changed = api().performTacticalOption(choice.action);
+                    }
                 }
+
+                // A strategic AI is allowed to save its coins and pass when
+                // every available action is worse than preserving its position.
                 const after = api().getState();
-                if (!changed && after.currentTurn === config.aiTeam && after.phase === "PLAY" && !hasAvailablePlayAction(config.aiTeam)) {
-                    api().endTurn();
+                if (!changed && after.currentTurn === config.aiTeam && after.phase === "PLAY") {
+                    endAITurnWhenIdle();
                 }
             }
         } catch (error) {
             console.error("NULLFIELD AI turn failed:", error);
+            const after = api()?.getState?.();
+            if (after?.currentTurn === config.aiTeam && after.phase === "PLAY") endAITurnWhenIdle();
         } finally {
             busy = false;
         }
@@ -294,11 +633,14 @@
     }
 
     ["nullfield:reset", "nullfield:deploymentchange", "nullfield:turnchange", "nullfield:loaded"].forEach(eventName => {
-        window.addEventListener(eventName, () => {
+        window.addEventListener(eventName, event => {
+            if (eventName === "nullfield:reset") aiTurnsCompleted = 0;
+            if (eventName === "nullfield:turnchange" && event.detail?.incomeTeam === config.aiTeam) aiTurnsCompleted += 1;
             updateBadge();
             schedule();
         });
     });
+
     window.addEventListener("nullfield:gameover", () => {
         if (timer !== null) window.clearTimeout(timer);
         timer = null;
@@ -306,6 +648,13 @@
         updateBadge();
     });
 
-    window.NULLFIELD_AI = { configure, getConfig: () => ({ ...config }), getSaveState, loadSaveState, schedule, isAITurn: team => config.enabled && team === config.aiTeam };
+    window.NULLFIELD_AI = {
+        configure,
+        getConfig: () => ({ ...config }),
+        getSaveState,
+        loadSaveState,
+        schedule,
+        isAITurn: team => config.enabled && team === config.aiTeam
+    };
     updateBadge();
 })();
