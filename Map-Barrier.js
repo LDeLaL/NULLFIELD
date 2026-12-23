@@ -7,8 +7,7 @@
     "use strict";
 
     const BOARD_SIZE = 20;
-    const BARRIER_COUNT_PER_ORIENTATION = 2;
-    const MIN_LENGTH = 2;
+        const MIN_LENGTH = 2;
     const MAX_LENGTH = 8;
 
     let barriers = [];
@@ -72,10 +71,13 @@
 
     function generateLayout() {
         const result = [];
-        const orientations = shuffle([
-            "horizontal", "horizontal",
-            "vertical", "vertical"
-        ]);
+        // Keep the layout varied while balancing both orientations.
+        const totalCount = randomInt(4, 6);
+        const orientations = shuffle(
+            Array.from({ length: totalCount }, (_, index) =>
+                index % 2 === 0 ? "horizontal" : "vertical"
+            )
+        );
 
         orientations.forEach((orientation, index) => {
             let placed = null;
@@ -144,6 +146,14 @@
             element.appendChild(node);
         });
 
+        // Distinct terminal ornaments make both ends of each barrier readable.
+        ["start", "end"].forEach(position => {
+            const cap = document.createElement("span");
+            cap.className = `map-barrier-cap is-${position}`;
+            cap.setAttribute("aria-hidden", "true");
+            element.appendChild(cap);
+        });
+
         if (barrier.orientation === "horizontal") {
             element.style.left = `${(barrier.start / BOARD_SIZE) * 100}%`;
             element.style.top = `${((barrier.boundary + 1) / BOARD_SIZE) * 100}%`;
@@ -167,7 +177,7 @@
 
         layer = document.createElement("div");
         layer.className = "map-barrier-layer";
-        layer.setAttribute("aria-label", "Four movable map barriers");
+        layer.setAttribute("aria-label", `${barriers.length} movable map barriers`);
         layer.setAttribute("aria-hidden", "false");
 
         barriers.forEach((barrier, index) => {
@@ -289,7 +299,7 @@
     }
 
     function validateSavedBarriers(saved) {
-        if (!Array.isArray(saved) || saved.length !== 4) return null;
+        if (!Array.isArray(saved) || saved.length < 1 || saved.length > 6) return null;
         const normalized = [];
         for (let index = 0; index < saved.length; index += 1) {
             const source = saved[index];
@@ -306,7 +316,7 @@
         }
         const horizontalCount = normalized.filter(item => item.orientation === "horizontal").length;
         const verticalCount = normalized.filter(item => item.orientation === "vertical").length;
-        return horizontalCount === 2 && verticalCount === 2 ? normalized : null;
+        return Math.abs(horizontalCount - verticalCount) <= 1 ? normalized : null;
     }
 
     function loadState(saved, options = {}) {
@@ -353,7 +363,7 @@
 
     // draft.js emits this event only when BLACK completes its fourth turn.
     // The first refresh replaces the opening seal with the four map barriers;
-    // every later refresh relocates all four barriers together.
+    // every later refresh relocates all movable barriers together.
     window.addEventListener("nullfield:draftrefresh", event => {
         if (!enabled) return;
         const isFirstLayout = !hasSpawned;
