@@ -1,21 +1,23 @@
-/* =========================================
-   NULLFIELD - MAP BARRIERS
-   Four temporary, non-occupying walls placed between board squares.
-   Two horizontal + two vertical barriers, each 2-8 edges long.
-   ========================================= */
+/* =========================================================
+   NULLFIELD - MOVING MAP BARRIERS
+   Six fixed non-occupying walls placed between board squares.
+   The walls keep the original collision and relocation rules.
+   ========================================================= */
 (() => {
     "use strict";
 
     const BOARD_SIZE = 20;
-        const MIN_LENGTH = 2;
+    const BARRIER_COUNT = 6;
+    const MIN_LENGTH = 2;
     const MAX_LENGTH = 8;
+    const ORIENTATIONS = ["horizontal", "horizontal", "horizontal", "vertical", "vertical", "vertical"];
 
     let barriers = [];
     let enabled = true;
     let hasSpawned = false;
     let layer = null;
     let renderTimer = null;
-    let impactTimers = new Map();
+    const impactTimers = new Map();
 
     const randomInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
 
@@ -26,20 +28,6 @@
             [result[index], result[swapIndex]] = [result[swapIndex], result[index]];
         }
         return result;
-    }
-
-    function getBarrierEdges(barrier) {
-        const edges = [];
-        for (let offset = 0; offset < barrier.length; offset += 1) {
-            if (barrier.orientation === "horizontal") {
-                // The wall is between rows boundary and boundary + 1, beside each column.
-                edges.push(`h:${barrier.boundary}:${barrier.start + offset}`);
-            } else {
-                // The wall is between columns boundary and boundary + 1, beside each row.
-                edges.push(`v:${barrier.boundary}:${barrier.start + offset}`);
-            }
-        }
-        return edges;
     }
 
     function segmentsIntersect(first, second) {
@@ -69,50 +57,63 @@
         return !selected.some(existing => segmentsIntersect(candidate, existing));
     }
 
+    function makeCandidates(orientation) {
+        const candidates = [];
+        for (let length = MIN_LENGTH; length <= MAX_LENGTH; length += 1) {
+            for (let boundary = 0; boundary < BOARD_SIZE - 1; boundary += 1) {
+                for (let start = 0; start <= BOARD_SIZE - length; start += 1) {
+                    candidates.push({ orientation, boundary, start, length });
+                }
+            }
+        }
+        return shuffle(candidates);
+    }
+
     function generateLayout() {
         const result = [];
-        // Keep the layout varied while balancing both orientations.
-        const totalCount = randomInt(4, 6);
-        const orientations = shuffle(
-            Array.from({ length: totalCount }, (_, index) =>
-                index % 2 === 0 ? "horizontal" : "vertical"
-            )
-        );
+        const orientationOrder = shuffle(ORIENTATIONS);
+        const candidatePools = {
+            horizontal: makeCandidates("horizontal"),
+            vertical: makeCandidates("vertical")
+        };
 
-        orientations.forEach((orientation, index) => {
+        orientationOrder.forEach((orientation, index) => {
+            const pool = candidatePools[orientation];
             let placed = null;
-            for (let attempt = 0; attempt < 600 && !placed; attempt += 1) {
-                const length = randomInt(MIN_LENGTH, MAX_LENGTH);
-                const candidate = {
-                    id: `map-barrier-${index + 1}`,
-                    orientation,
-                    boundary: randomInt(0, BOARD_SIZE - 2),
-                    start: randomInt(0, BOARD_SIZE - length),
-                    length
-                };
-                if (isValidCandidate(candidate, result)) placed = candidate;
+            for (const candidate of pool) {
+                if (isValidCandidate(candidate, result)) {
+                    placed = {
+                        id: `map-barrier-${index + 1}`,
+                        orientation: candidate.orientation,
+                        boundary: candidate.boundary,
+                        start: candidate.start,
+                        length: candidate.length
+                    };
+                    break;
+                }
             }
-
-            // The board has ample free edges, so this fallback is only a guard
-            // against an unusually unlucky sequence of random placements.
+            // There are thousands of candidate edges on a 20x20 board. This
+            // fallback is a final safety net; it preserves the exact 3+3 split.
             if (!placed) {
-                for (let boundary = 1; boundary < BOARD_SIZE - 1 && !placed; boundary += 1) {
+                for (let boundary = 0; boundary < BOARD_SIZE - 1 && !placed; boundary += 1) {
                     for (let start = 0; start <= BOARD_SIZE - MIN_LENGTH && !placed; start += 1) {
-                        const candidate = {
-                            id: `map-barrier-${index + 1}`,
-                            orientation,
-                            boundary,
-                            start,
-                            length: MIN_LENGTH
-                        };
-                        if (isValidCandidate(candidate, result)) placed = candidate;
+                        for (let length = MIN_LENGTH; length <= MAX_LENGTH && !placed; length += 1) {
+                            const candidate = { orientation, boundary, start, length };
+                            if (isValidCandidate(candidate, result)) {
+                                placed = { id: `map-barrier-${index + 1}`, ...candidate };
+                            }
+                        }
                     }
                 }
             }
-
             if (placed) result.push(placed);
         });
 
+        // A valid 20x20 board always has enough free edges for this layout.
+        // Never silently return a partial set if an unexpected constraint is added.
+        if (result.length !== BARRIER_COUNT) {
+            throw new Error("NULLFIELD could not place all six map barriers.");
+        }
         return result;
     }
 
@@ -120,38 +121,55 @@
         return barriers.map(barrier => ({ ...barrier }));
     }
 
-    function removeLayer() {
-        if (layer?.isConnected) layer.remove();
-        layer = null;
+    function clearImpactTimers() {
         impactTimers.forEach(timer => window.clearTimeout(timer));
         impactTimers.clear();
     }
 
-    function createSegmentElement(barrier) {
+    function removeLayer() {
+        if (layer?.isConnected) layer.remove();
+        layer = null;
+        clearImpactTimers();
+    }
+
+    function createDecorativeSpan(className, parent) {
+        const element = document.createElement("span");
+        element.className = className;
+        element.setAttribute("aria-hidden", "true");
+        parent.appendChild(element);
+        return element;
+    }
+
+    function createSegmentElement(barrier, index) {
         const element = document.createElement("div");
         element.className = `map-barrier-segment is-${barrier.orientation}`;
         element.dataset.barrierId = barrier.id;
         element.setAttribute("role", "img");
-        element.setAttribute("aria-label", `Map barrier, ${barrier.orientation}, ${barrier.length} squares long`);
+        element.setAttribute("aria-label", `Glitch energy barrier, ${barrier.orientation}, ${barrier.length} squares long`);
+        element.style.setProperty("--barrier-phase", `${index * -0.43}s`);
+        element.style.setProperty("--barrier-arrival-delay", `${index * 55}ms`);
 
-        const beam = document.createElement("span");
-        beam.className = "map-barrier-beam";
-        beam.setAttribute("aria-hidden", "true");
-        element.appendChild(beam);
+        // All moving noise is clipped by this inner viewport. End ornaments
+        // remain outside it, so the effects can never spill beyond the wall.
+        const field = document.createElement("span");
+        field.className = "map-barrier-field";
+        field.setAttribute("aria-hidden", "true");
+        element.appendChild(field);
+
+        createDecorativeSpan("map-barrier-coreline", field);
+        const code = createDecorativeSpan("map-barrier-code", field);
+        code.textContent = "ERR // 0x00 // NULL";
+
+        for (let fragmentIndex = 0; fragmentIndex < 6; fragmentIndex += 1) {
+            createDecorativeSpan(`map-barrier-fragment fragment-${fragmentIndex + 1}`, field);
+        }
 
         ["start", "middle", "end"].forEach(position => {
-            const node = document.createElement("span");
-            node.className = `map-barrier-node is-${position}`;
-            node.setAttribute("aria-hidden", "true");
-            element.appendChild(node);
+            createDecorativeSpan(`map-barrier-anchor is-${position}`, field);
         });
 
-        // Distinct terminal ornaments make both ends of each barrier readable.
         ["start", "end"].forEach(position => {
-            const cap = document.createElement("span");
-            cap.className = `map-barrier-cap is-${position}`;
-            cap.setAttribute("aria-hidden", "true");
-            element.appendChild(cap);
+            createDecorativeSpan(`map-barrier-terminal is-${position}`, element);
         });
 
         if (barrier.orientation === "horizontal") {
@@ -173,17 +191,15 @@
             renderTimer = null;
         }
         removeLayer();
-        if (!enabled || !board || barriers.length === 0) return null;
+        if (!enabled || !board || barriers.length !== BARRIER_COUNT) return null;
 
         layer = document.createElement("div");
         layer.className = "map-barrier-layer";
-        layer.setAttribute("aria-label", `${barriers.length} movable map barriers`);
+        layer.setAttribute("aria-label", "Six movable map barriers");
         layer.setAttribute("aria-hidden", "false");
 
         barriers.forEach((barrier, index) => {
-            const element = createSegmentElement(barrier);
-            element.style.setProperty("--map-barrier-delay", `${index * 75}ms`);
-            layer.appendChild(element);
+            layer.appendChild(createSegmentElement(barrier, index));
         });
 
         board.appendChild(layer);
@@ -200,9 +216,9 @@
     }
 
     // Walk the straight route between square centers and inspect every board
-    // edge the route crosses. Diagonal corner crossings check both adjoining edges.
+    // edge the route crosses. Diagonal corner crossings inspect both edges.
     function getBlockingEdge(origin, target) {
-        if (!enabled || barriers.length === 0 || !origin || !target) return null;
+        if (!enabled || barriers.length !== BARRIER_COUNT || !origin || !target) return null;
         const fromRow = Number(origin.row);
         const fromCol = Number(origin.col);
         const toRow = Number(target.row);
@@ -223,18 +239,18 @@
 
         while (row !== toRow || col !== toCol) {
             if (rowNextTime < colNextTime) {
-                const barrier = getEdgeBarrier("horizontal", Math.min(row, row + stepRow), col);
-                if (barrier) return { ...barrier, crossedEdge: { orientation: "horizontal", boundary: Math.min(row, row + stepRow), segment: col } };
+                const boundary = Math.min(row, row + stepRow);
+                const barrier = getEdgeBarrier("horizontal", boundary, col);
+                if (barrier) return { ...barrier, crossedEdge: { orientation: "horizontal", boundary, segment: col } };
                 row += stepRow;
                 rowNextTime += rowDeltaTime;
             } else if (colNextTime < rowNextTime) {
-                const barrier = getEdgeBarrier("vertical", Math.min(col, col + stepCol), row);
-                if (barrier) return { ...barrier, crossedEdge: { orientation: "vertical", boundary: Math.min(col, col + stepCol), segment: row } };
+                const boundary = Math.min(col, col + stepCol);
+                const barrier = getEdgeBarrier("vertical", boundary, row);
+                if (barrier) return { ...barrier, crossedEdge: { orientation: "vertical", boundary, segment: row } };
                 col += stepCol;
                 colNextTime += colDeltaTime;
             } else {
-                // A perfect diagonal crosses a grid vertex. Treat either
-                // adjoining wall edge as a blocked diagonal passage.
                 const horizontalBoundary = Math.min(row, row + stepRow);
                 const verticalBoundary = Math.min(col, col + stepCol);
                 const horizontalBarrier = getEdgeBarrier("horizontal", horizontalBoundary, col);
@@ -251,7 +267,6 @@
                 colNextTime += colDeltaTime;
             }
         }
-
         return null;
     }
 
@@ -261,7 +276,7 @@
 
     function animateImpact(blockingEdge) {
         if (!blockingEdge || !layer) return false;
-        const element = layer.querySelector(`[data-barrier-id="${blockingEdge.id}"]`);
+        const element = Array.from(layer.children).find(child => child.dataset.barrierId === blockingEdge.id);
         if (!element) return false;
         const previousTimer = impactTimers.get(blockingEdge.id);
         if (previousTimer) window.clearTimeout(previousTimer);
@@ -271,14 +286,14 @@
         const timer = window.setTimeout(() => {
             element.classList.remove("is-impacted");
             impactTimers.delete(blockingEdge.id);
-        }, 650);
+        }, 720);
         impactTimers.set(blockingEdge.id, timer);
         return true;
     }
 
     function regenerate(cycle = null, visualDelay = 0) {
         barriers = generateLayout();
-        hasSpawned = barriers.length > 0;
+        hasSpawned = barriers.length === BARRIER_COUNT;
         if (renderTimer !== null) {
             window.clearTimeout(renderTimer);
             renderTimer = null;
@@ -299,7 +314,8 @@
     }
 
     function validateSavedBarriers(saved) {
-        if (!Array.isArray(saved) || saved.length < 1 || saved.length > 6) return null;
+        // Older saves with four barriers are intentionally upgraded to six.
+        if (!Array.isArray(saved) || saved.length !== BARRIER_COUNT) return null;
         const normalized = [];
         for (let index = 0; index < saved.length; index += 1) {
             const source = saved[index];
@@ -316,14 +332,14 @@
         }
         const horizontalCount = normalized.filter(item => item.orientation === "horizontal").length;
         const verticalCount = normalized.filter(item => item.orientation === "vertical").length;
-        return Math.abs(horizontalCount - verticalCount) <= 1 ? normalized : null;
+        return horizontalCount === 3 && verticalCount === 3 ? normalized : null;
     }
 
     function loadState(saved, options = {}) {
         const { enabled: shouldEnable = true, spawnIfMissing = false } = options;
         const valid = validateSavedBarriers(saved);
         barriers = valid || (spawnIfMissing ? generateLayout() : []);
-        hasSpawned = barriers.length > 0;
+        hasSpawned = barriers.length === BARRIER_COUNT;
         enabled = Boolean(shouldEnable);
         render();
         return cloneState();
@@ -361,17 +377,14 @@
 
     window.NULLFIELD_MAP_BARRIER = api;
 
-    // draft.js emits this event only when BLACK completes its fourth turn.
-    // The first refresh replaces the opening seal with the four map barriers;
-    // every later refresh relocates all movable barriers together.
+    // The first BLACK fourth-turn refresh replaces the opening seal;
+    // every later refresh relocates all six movable barriers together.
     window.addEventListener("nullfield:draftrefresh", event => {
         if (!enabled) return;
         const isFirstLayout = !hasSpawned;
         const openingSeal = isFirstLayout
             ? document.querySelector?.("#chessboard .opening-barrier")
             : null;
-        // On the first refresh, let the opening seal finish collapsing before
-        // the new walls become visible. Their collision rules activate now.
         regenerate(event.detail?.cycle ?? null, openingSeal ? 960 : 0);
     });
 
