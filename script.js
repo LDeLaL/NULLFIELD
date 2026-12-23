@@ -4242,10 +4242,28 @@
 
     function getAISummonOptions(team) {
         if (!isValidTeam(team) || team !== gameState.currentTurn || !canUseAction("summon", team)) return [];
+        return getAIPieceCatalog(team).filter(piece =>
+            gameState.cheatEnabled || gameState.coins[team] >= piece.cost
+        );
+    }
+
+    // The AI also needs to know which units it could save toward, even when
+    // their price is currently out of reach. This is separate from the legal,
+    // immediately affordable summon list above.
+    function getAIPieceCatalog(team) {
+        if (!isValidTeam(team)) return [];
         return Object.values(pieceRegistry)
             .filter(piece => piece.special || !window.NULLFIELD_DRAFT || window.NULLFIELD_DRAFT.isAllowed(team, piece.id))
-            .filter(piece => gameState.cheatEnabled || gameState.coins[team] >= Number(piece.cost))
-            .map(piece => ({ id: piece.id, name: piece.name, cost: Number(piece.cost), health: Number(piece.health) || 1, attack: Number(piece.attack) || 0, special: Boolean(piece.special) }));
+            .map(piece => ({
+                id: piece.id,
+                name: piece.name,
+                cost: Number(piece.cost),
+                health: Number(piece.health) || 1,
+                attack: Number(piece.attack) || 0,
+                movement: Number(piece.movement) || 0,
+                range: Number(piece.range) || 0,
+                special: Boolean(piece.special)
+            }));
     }
 
     function getAISummonSquares(team) {
@@ -4253,7 +4271,10 @@
         const squares = [];
         for (let row = 0; row < BOARD_SIZE; row += 1) {
             for (let col = 0; col < BOARD_SIZE; col += 1) {
-                if (!getUnitAt(row, col) && (gameState.phase !== "SETUP" || isDeploymentSquare(team, row, col))) {
+                // Summons are restricted to the team's home seven rows during
+                // both deployment and normal play. Keep AI choices identical
+                // to the squares accepted by performSummon().
+                if (!getUnitAt(row, col) && isDeploymentSquare(team, row, col)) {
                     squares.push({ row, col });
                 }
             }
@@ -4266,44 +4287,115 @@
         const enemies = gameState.units.filter(unit => unit.team !== team);
         const options = [];
         const availableCoins = gameState.cheatEnabled ? Infinity : gameState.coins[team];
+        const valueDamage = (target, damage) => {
+            const health = Math.max(1, Number(target.health) || 1);
+            const dealt = Math.min(health, Math.max(0, damage));
+            const removed = dealt >= health;
+            return dealt * 1.15 + (removed ? Math.max(2, Number(target.cost) || 2) * 0.85 + 2.5 : 0);
+        };
+
         for (const unit of gameState.units.filter(candidate => candidate.team === team)) {
             if (unit.pieceId === "lumin" && availableCoins >= 8) {
                 const targets = enemies.filter(enemy => enemy.row === unit.row && !hasBarrierBetweenOnRow(unit, enemy));
-                if (targets.length) options.push({ unitId: unit.id, ability: "solvern", value: targets.reduce((sum, target) => sum + Math.min(2, target.health) + (target.health <= 2 ? 4 : 0), 0) - 2 });
+                const value = targets.reduce((sum, target) => sum + valueDamage(target, 2), 0) - 2.2;
+                if (targets.length && value > 0) options.push({ unitId: unit.id, ability: "solvern", cost: 8, value });
             }
+
             if (unit.pieceId === "chromemac" && availableCoins >= 8) {
                 const targets = getChromeMACEnfuseTargets(unit);
-                if (targets.length) options.push({ unitId: unit.id, ability: "enfuse", value: targets.reduce((sum, target) => sum + Math.min(4, target.health) + (target.health <= 4 ? 5 : 0), 0) - 3 });
+                const value = targets.reduce((sum, target) => sum + valueDamage(target, 4), 0) - 2.8;
+                if (targets.length && value > 0) options.push({ unitId: unit.id, ability: "enfuse", cost: 8, value });
             }
-            if (unit.pieceId === "projectq" && availableCoins >= 13) {
-                const targets = getProjectQQuTargets(unit);
-                if (targets.length) {
-                    const target = targets.sort((a, b) => (Number(b.cost) + (b.health <= 3 ? 3 : 0)) - (Number(a.cost) + (a.health <= 3 ? 3 : 0)))[0];
-                    options.push({ unitId: unit.id, ability: "qu", row: target.row, col: target.col, value: 9 + Number(target.cost || 0) * 0.45 });
+
+            if (unit.pieceId === "projectq") {
+                if (availableCoins >= 13) {
+                    const targets = gameState.units
+                        .filter(candidate => candidate.team === enemyOf(team))
+                        .filter(candidate => isSameOpeningBarrierSide(unit, candidate))
+                        .filter(candidate => {
+                            const dr = candidate.row - unit.row;
+                            const dc = candidate.col - unit.col;
+                            return dr * dr + dc * dc <= 25;
+                        });
+                    targets.forEach(target => options.push({
+                        unitId: unit.id,
+                        ability: "qu",
+                        row: target.row,
+                        col: target.col,
+                        targetId: target.id,
+                        cost: 13,
+                        value: Math.max(2, Number(target.cost) || 2) * 0.9 + Math.max(1, Number(target.health) || 1) * 0.35 + 5
+                    }));
+                }
+
+                if (availableCoins >= 3) {
+                    getProjectQXuTargets(unit).forEach(pos => {
+                        const threats = gameState.units
+                            .filter(enemy => enemy.team !== team)
+                            .filter(enemy => getPieceTargets(enemy, "attack").some(target => target.row === pos.row && target.col === pos.col));
+                        const incoming = threats.reduce((sum, enemy) => sum + Math.max(0, Number(enemy.attack) || 0), 0);
+                        const currentThreats = gameState.units
+                            .filter(enemy => enemy.team !== team)
+                            .filter(enemy => getPieceTargets(enemy, "attack").some(target => target.row === unit.row && target.col === unit.col));
+                        const currentIncoming = currentThreats.reduce((sum, enemy) => sum + Math.max(0, Number(enemy.attack) || 0), 0);
+                        const distanceToCenter = Math.abs(pos.row - 9.5) + Math.abs(pos.col - 9.5);
+                        const currentCenterDistance = Math.abs(unit.row - 9.5) + Math.abs(unit.col - 9.5);
+                        const value = (currentIncoming - incoming) * 1.7 +
+                            (currentIncoming >= unit.health && incoming < unit.health ? 7 : 0) +
+                            (currentCenterDistance - distanceToCenter) * 0.08 - 1.3;
+                        if (value > 1.2) options.push({ unitId: unit.id, ability: "xu", row: pos.row, col: pos.col, cost: 3, value });
+                    });
                 }
             }
+
             if (unit.pieceId === "lagaxy" && availableCoins >= 12) {
-                const landing = getLagaxyTeleportTargets(unit).map(pos => {
-                    const targets = enemies.filter(enemy => Math.max(Math.abs(enemy.row - pos.row), Math.abs(enemy.col - pos.col)) <= 1 && isSameOpeningBarrierSide(unit, enemy));
-                    return { ...pos, targets, value: targets.reduce((sum, target) => sum + Math.min(6, target.health) + (target.health <= 6 ? 5 : 0), 0) - 2 };
-                }).sort((a, b) => b.value - a.value)[0];
-                if (landing?.targets.length) options.push({ unitId: unit.id, ability: "teleport", row: landing.row, col: landing.col, value: landing.value });
+                getLagaxyTeleportTargets(unit).forEach(pos => {
+                    const targets = enemies.filter(enemy =>
+                        Math.max(Math.abs(enemy.row - pos.row), Math.abs(enemy.col - pos.col)) <= 1 &&
+                        isSameOpeningBarrierSide(pos, enemy)
+                    );
+                    const value = targets.reduce((sum, target) => sum + valueDamage(target, 6), 0) - 2.5;
+                    if (targets.length && value > 0) options.push({ unitId: unit.id, ability: "teleport", row: pos.row, col: pos.col, cost: 12, value });
+                });
             }
+
             if (unit.pieceId === "fipler" && availableCoins >= 7) {
-                const bestDirection = getFiplerAvailableDirections(unit).map(([dr, dc]) => {
+                getFiplerAvailableDirections(unit).forEach(([dr, dc]) => {
                     const targets = getFiplerShotTargets(unit, dr, dc);
                     const ray = getFiplerShotRay(unit, dr, dc);
-                    return { targets, endpoint: ray[ray.length - 1], value: targets.reduce((sum, target) => sum + Math.min(4, target.health) + (target.health <= 4 ? 5 : 0), 0) - 1 };
-                }).sort((a, b) => b.value - a.value)[0];
-                if (bestDirection?.targets.length && bestDirection.endpoint) options.push({ unitId: unit.id, ability: "hypershot", row: bestDirection.endpoint.row, col: bestDirection.endpoint.col, value: bestDirection.value });
+                    const endpoint = ray[ray.length - 1];
+                    const value = targets.reduce((sum, target) => sum + valueDamage(target, 4), 0) - 1.8;
+                    if (targets.length && endpoint && value > 0) options.push({ unitId: unit.id, ability: "hypershot", row: endpoint.row, col: endpoint.col, cost: 7, value });
+                });
             }
+
             if (unit.pieceId === "raes" && !unit.hardcoreArmed && availableCoins >= 3) {
                 const legal = getLegalTargets(unit);
-                if (legal.moves.length || legal.attacks.length) options.push({ unitId: unit.id, ability: "hardcore", value: 4.5 });
+                const landingValues = legal.moves.map(pos => {
+                    const targets = enemies.filter(enemy =>
+                        Math.max(Math.abs(enemy.row - pos.row), Math.abs(enemy.col - pos.col)) <= 1 &&
+                        isSameOpeningBarrierSide(pos, enemy)
+                    );
+                    return targets.reduce((sum, target) => sum + valueDamage(target, 1), 0);
+                });
+                const value = Math.max(0, ...landingValues) - 1.0;
+                if (value > 1.2) options.push({ unitId: unit.id, ability: "hardcore", cost: 3, value });
             }
+
             if (unit.pieceId === "kilikal" && !unit.killustActive && !unit.killustUsedThisTurn && availableCoins >= 3) {
-                const legal = getLegalTargets(unit);
-                if (legal.moves.length || legal.attacks.length) options.push({ unitId: unit.id, ability: "killust", value: 4 });
+                const current = getLegalTargets(unit);
+                const extendedUnit = { ...unit, killustActive: true };
+                const extended = getLegalTargets(extendedUnit);
+                const currentAttackKeys = new Set(current.attacks.map(pos => `${pos.row},${pos.col}`));
+                const currentMoveKeys = new Set(current.moves.map(pos => `${pos.row},${pos.col}`));
+                const newAttacks = extended.attacks.filter(pos => !currentAttackKeys.has(`${pos.row},${pos.col}`));
+                const newMoves = extended.moves.filter(pos => !currentMoveKeys.has(`${pos.row},${pos.col}`));
+                const attackValue = newAttacks.reduce((sum, pos) => {
+                    const target = getUnitAt(pos.row, pos.col);
+                    return sum + (target ? valueDamage(target, unit.attack) : 0);
+                }, 0);
+                const value = attackValue + Math.min(3, newMoves.length * 0.65) - 1.2;
+                if ((newAttacks.length || newMoves.length) && value > 1.0) options.push({ unitId: unit.id, ability: "killust", cost: 3, value });
             }
         }
         return options;
@@ -4319,6 +4411,9 @@
         else if (option.ability === "qu") {
             activated = activateProjectQQu(unit.id);
             if (activated && gameState.currentTurn === unit.team && getPendingUnitId("pendingProjectQQuUnitId", unit.team) === unit.id) performProjectQQu(unit, option.row, option.col);
+        } else if (option.ability === "xu") {
+            activated = activateProjectQXu(unit.id);
+            if (activated && gameState.currentTurn === unit.team && getPendingUnitId("pendingProjectQXuUnitId", unit.team) === unit.id) performProjectQXu(unit, option.row, option.col);
         } else if (option.ability === "teleport") {
             activated = activateLagaxyTeleport(unit.id);
             if (activated && gameState.currentTurn === unit.team && getPendingUnitId("pendingLagaxyTeleportUnitId", unit.team) === unit.id) performLagaxyTeleport(unit, option.row, option.col);
@@ -4333,25 +4428,59 @@
     function resolveAIPendingAbility(team) {
         if (team !== gameState.currentTurn || gameState.phase !== "PLAY") return false;
         const findPending = (key, pieceId) => gameState.units.find(unit => unit.team === team && unit.pieceId === pieceId && unit.id === getPendingUnitId(key, team));
+        const tacticalTargetValue = (target, damage = 0) => {
+            const health = Math.max(1, Number(target.health) || 1);
+            const dealt = Math.min(health, damage);
+            return dealt * 1.15 + (dealt >= health ? Math.max(2, Number(target.cost) || 2) * 0.85 + 2.5 : 0);
+        };
+        const threatsAt = (row, col) => gameState.units.filter(unit => unit.team !== team &&
+            getPieceTargets(unit, "attack").some(target => target.row === row && target.col === col));
+
         const lagaxy = findPending("pendingLagaxyTeleportUnitId", "lagaxy");
         if (lagaxy) {
-            const best = getLagaxyTeleportTargets(lagaxy).map(pos => ({ ...pos, score: gameState.units.filter(enemy => enemy.team !== team && Math.max(Math.abs(enemy.row - pos.row), Math.abs(enemy.col - pos.col)) <= 1).reduce((sum, enemy) => sum + Math.min(6, enemy.health) + (enemy.health <= 6 ? 5 : 0), 0) })).sort((a, b) => b.score - a.score)[0];
-            return Boolean(best && performLagaxyTeleport(lagaxy, best.row, best.col));
+            const best = getLagaxyTeleportTargets(lagaxy).map(pos => {
+                const targets = gameState.units.filter(enemy => enemy.team !== team &&
+                    Math.max(Math.abs(enemy.row - pos.row), Math.abs(enemy.col - pos.col)) <= 1 &&
+                    isSameOpeningBarrierSide(pos, enemy));
+                const damageValue = targets.reduce((sum, target) => sum + tacticalTargetValue(target, 6), 0);
+                const danger = threatsAt(pos.row, pos.col)
+                    .reduce((sum, enemy) => sum + Math.max(0, Number(enemy.attack) || 0), 0);
+                return { ...pos, score: damageValue - danger * 1.35 };
+            }).sort((a, b) => b.score - a.score)[0];
+            return Boolean(best && best.score > 0 && performLagaxyTeleport(lagaxy, best.row, best.col));
         }
+
         const fipler = findPending("pendingFiplerShotUnitId", "fipler");
         if (fipler) {
-            const best = getFiplerAvailableDirections(fipler).map(([dr, dc]) => ({ targets: getFiplerShotTargets(fipler, dr, dc), ray: getFiplerShotRay(fipler, dr, dc) })).sort((a, b) => b.targets.reduce((sum, target) => sum + Math.min(4, target.health) + (target.health <= 4 ? 5 : 0), 0) - a.targets.reduce((sum, target) => sum + Math.min(4, target.health) + (target.health <= 4 ? 5 : 0), 0))[0];
+            const best = getFiplerAvailableDirections(fipler).map(([dr, dc]) => {
+                const targets = getFiplerShotTargets(fipler, dr, dc);
+                const ray = getFiplerShotRay(fipler, dr, dc);
+                return { targets, ray, score: targets.reduce((sum, target) => sum + tacticalTargetValue(target, 4), 0) };
+            }).sort((a, b) => b.score - a.score)[0];
             const endpoint = best?.ray.at(-1);
             return Boolean(best?.targets.length && endpoint && performFiplerHyperShot(fipler, endpoint.row, endpoint.col));
         }
+
         const projectQ = findPending("pendingProjectQQuUnitId", "projectq");
         if (projectQ) {
-            const target = getProjectQQuTargets(projectQ).sort((a, b) => Number(b.cost) - Number(a.cost))[0];
+            const target = getProjectQQuTargets(projectQ)
+                .map(pos => getUnitAt(pos.row, pos.col))
+                .filter(Boolean)
+                .sort((a, b) => {
+                    const score = unit => (Number(unit.cost) || 2) * 1.1 + (Number(unit.attack) || 0) * 0.45 + (Number(unit.health) || 1) * 0.2;
+                    return score(b) - score(a);
+                })[0];
             return Boolean(target && performProjectQQu(projectQ, target.row, target.col));
         }
+
         const projectQXu = findPending("pendingProjectQXuUnitId", "projectq");
         if (projectQXu) {
-            const target = getProjectQXuTargets(projectQXu).sort((a, b) => (team === "WHITE" ? a.row - b.row : b.row - a.row))[0];
+            const target = getProjectQXuTargets(projectQXu).map(pos => {
+                const danger = threatsAt(pos.row, pos.col)
+                    .reduce((sum, enemy) => sum + Math.max(0, Number(enemy.attack) || 0), 0);
+                const centerDistance = Math.abs(pos.row - 9.5) + Math.abs(pos.col - 9.5);
+                return { ...pos, score: -danger * 2 - centerDistance * 0.04 };
+            }).sort((a, b) => b.score - a.score)[0];
             return Boolean(target && performProjectQXu(projectQXu, target.row, target.col));
         }
         return false;
@@ -4547,6 +4676,7 @@
         },
         getThreatenedEnemies: getAIThreatenedEnemies,
         getSummonOptions: getAISummonOptions,
+        getSummonCatalog: getAIPieceCatalog,
         getSummonSquares: getAISummonSquares,
         performSummon,
         moveOrAttack(unitId, row, col) {
