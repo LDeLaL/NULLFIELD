@@ -152,7 +152,7 @@
     }
 
     window.NULLFIELD_DRAFT = { isAllowed, getState, loadState, refreshUI };
-    document.addEventListener("nullfield:reset", makeFreshDraft);
+    window.addEventListener("nullfield:reset", makeFreshDraft);
     window.addEventListener("nullfield:turnchange", event => {
         if (event.detail?.incomeTeam !== "BLACK") return;
         state.blackTurns += 1;
