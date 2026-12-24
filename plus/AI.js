@@ -596,9 +596,20 @@
     function chooseAction(state) {
         const profile = currentProfile();
         const candidates = [];
+        const legalMoves = api().getLegalActions(config.aiTeam);
 
-        for (const action of api().getLegalActions(config.aiTeam)) {
+        for (const action of legalMoves) {
             candidates.push({ kind: "move", action, value: scoreMove(action, state) });
+        }
+
+        // If the draft has no unit the AI can afford, spend its action moving
+        // instead of letting the strategic pass threshold end the turn.
+        const coinBalance = Number(state.coins[config.aiTeam]) || 0;
+        const summonCatalog = api().getSummonCatalog(config.aiTeam);
+        const canAffordAnySummon = state.cheatEnabled || summonCatalog.some(piece => Number(piece.cost) <= coinBalance);
+        if (!canAffordAnySummon && legalMoves.length) {
+            const moveCandidates = candidates.filter(candidate => candidate.kind === "move");
+            if (moveCandidates.length) return choose(moveCandidates, candidate => candidate.value);
         }
 
         const summon = bestSummonCandidate(state, false);
