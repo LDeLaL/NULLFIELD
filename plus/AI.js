@@ -649,6 +649,23 @@
         else api().endTurn();
     }
 
+    function attemptFallbackMove() {
+        try {
+            const actions = api().getLegalActions(config.aiTeam);
+            for (const action of actions) {
+                try {
+                    if (api().moveOrAttack(action.unitId, action.row, action.col)) return true;
+                } catch (error) {
+                    // One stale or malformed candidate should not hide later legal moves.
+                    console.warn("NULLFIELD AI skipped an invalid fallback move:", error);
+                }
+            }
+        } catch (error) {
+            console.warn("NULLFIELD AI could not read fallback moves:", error);
+        }
+        return false;
+    }
+
     function takeTurnStep() {
         if (!config.enabled || busy) return;
         // Threat maps are stable while evaluating one decision, but must be
@@ -686,13 +703,15 @@
                 // every available action is worse than preserving its position.
                 const after = api().getState();
                 if (!changed && after.currentTurn === config.aiTeam && after.phase === "PLAY") {
-                    endAITurnWhenIdle();
+                    if (!attemptFallbackMove()) endAITurnWhenIdle();
                 }
             }
         } catch (error) {
             console.error("NULLFIELD AI turn failed:", error);
             const after = api()?.getState?.();
-            if (after?.currentTurn === config.aiTeam && after.phase === "PLAY") endAITurnWhenIdle();
+            if (after?.currentTurn === config.aiTeam && after.phase === "PLAY" && !attemptFallbackMove()) {
+                endAITurnWhenIdle();
+            }
         } finally {
             busy = false;
         }
