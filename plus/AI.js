@@ -551,12 +551,22 @@
     }
 
     function bestSummonCandidate(state, setup = false) {
-        const options = setup ? api().getSummonOptions(config.aiTeam) : api().getSummonOptions(config.aiTeam);
+        const options = api().getSummonOptions(config.aiTeam);
         const squares = api().getSummonSquares(config.aiTeam);
         if (!options.length || !squares.length) return null;
 
+        // A stationary C. Miner cannot take a move action. During initial
+        // deployment, buy an affordable mobile unit first whenever possible.
+        const hasMovableAlly = state.units.some(unit =>
+            unit.team === config.aiTeam && Number(unit.movement) > 0
+        );
+        const mobileOptions = setup && !hasMovableAlly
+            ? options.filter(piece => Number(piece.movement) > 0)
+            : options;
+        const candidateOptions = mobileOptions.length ? mobileOptions : options;
+
         const candidates = [];
-        for (const piece of options) {
+        for (const piece of candidateOptions) {
             let best = null;
             for (const square of squares) {
                 const score = setup ? scoreSetupPiece(piece, state) + scoreSquare(square, piece, state, true) * 0.55
@@ -602,18 +612,14 @@
             candidates.push({ kind: "move", action, value: scoreMove(action, state) });
         }
 
-        // If the draft has no unit the AI can afford, spend its action moving
-        // instead of letting the strategic pass threshold end the turn.
-        const coinBalance = Number(state.coins[config.aiTeam]) || 0;
-        const summonCatalog = api().getSummonCatalog(config.aiTeam);
-        const canAffordAnySummon = state.cheatEnabled || summonCatalog.some(piece => Number(piece.cost) <= coinBalance);
-        if (!canAffordAnySummon && legalMoves.length) {
+        const summon = bestSummonCandidate(state, false);
+        if (summon) candidates.push({ kind: "summon", action: summon, value: summon.score });
+        else if (legalMoves.length) {
+            // With no legal summon available, use an available move even when
+            // its strategic score is below the optional pass threshold.
             const moveCandidates = candidates.filter(candidate => candidate.kind === "move");
             if (moveCandidates.length) return choose(moveCandidates, candidate => candidate.value);
         }
-
-        const summon = bestSummonCandidate(state, false);
-        if (summon) candidates.push({ kind: "summon", action: summon, value: summon.score });
 
         if (profile.abilities > 0) {
             const tactical = api().getTacticalOptions(config.aiTeam)
