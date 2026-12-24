@@ -209,3 +209,87 @@ body[data-board-theme="white"] .board-square.dark-square { background: linear-gr
 @media (prefers-reduced-motion: reduce) {
     .draft-refresh-alert { transition-duration: .01ms; }
 }
+
+/* The movable walls sit above the square grid as a visual-only SVG overlay.
+   Keeping the layer absolute prevents it from becoming an extra grid row. */
+.map-barrier-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 18;
+    overflow: hidden;
+    pointer-events: none;
+    isolation: isolate;
+}
+.map-barrier-path {
+    position: absolute;
+    inset: 0;
+    overflow: visible;
+    opacity: 0;
+    transform: scale(.985);
+    transform-origin: center;
+    animation: map-barrier-arrive 420ms cubic-bezier(.16,.82,.22,1) both;
+    animation-delay: var(--barrier-arrival-delay, 0ms);
+}
+.map-barrier-svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    filter: drop-shadow(0 0 .07px rgba(255, 48, 105, .9));
+}
+.map-barrier-glow {
+    fill: none;
+    stroke-width: .54;
+    opacity: .58;
+    filter: blur(.12px);
+}
+.map-barrier-core {
+    fill: none;
+    stroke-width: .15;
+    opacity: .98;
+    filter: drop-shadow(0 0 .12px rgba(255, 100, 156, .96));
+}
+.map-barrier-highlight {
+    fill: none;
+    stroke: rgba(255, 225, 246, .94);
+    stroke-width: .035;
+    opacity: .85;
+}
+.map-barrier-glitch {
+    fill: none;
+    stroke: #ff477e;
+    stroke-width: .2;
+    stroke-dasharray: .78 .34 .09 .22;
+    opacity: .78;
+    animation: map-barrier-static 2.8s steps(7, end) infinite;
+    animation-delay: var(--barrier-phase, 0s);
+}
+.map-barrier-joint {
+    fill: #f5dcff;
+    stroke: #ff477e;
+    stroke-width: .045;
+    filter: drop-shadow(0 0 .12px rgba(222, 132, 255, .98));
+}
+.map-barrier-path.is-impacted {
+    filter: brightness(1.75) saturate(1.3);
+}
+.map-barrier-path.is-impacted .map-barrier-glow {
+    opacity: .95;
+    stroke-width: .68;
+}
+@keyframes map-barrier-arrive {
+    0% { opacity: 0; transform: scale(.985); filter: brightness(2.2); }
+    48% { opacity: 1; transform: scale(1.008); filter: brightness(1.55); }
+    100% { opacity: 1; transform: scale(1); filter: brightness(1); }
+}
+@keyframes map-barrier-static {
+    0%, 100% { stroke-dashoffset: 0; opacity: .72; }
+    16% { stroke-dashoffset: -.18; opacity: .96; }
+    17% { stroke-dashoffset: -.48; opacity: .48; }
+    53% { stroke-dashoffset: -.62; opacity: .82; }
+    54% { stroke-dashoffset: -.21; opacity: .58; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .map-barrier-path { animation-duration: .01ms; }
+    .map-barrier-glitch { animation-duration: .01ms; }
+}
