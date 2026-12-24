@@ -111,6 +111,9 @@
     const isValidTeam = team => team === "WHITE" || team === "BLACK";
     const enemyOf = team => team === "WHITE" ? "BLACK" : "WHITE";
     const getPieceById = pieceId => Object.values(pieceRegistry).find(piece => piece.id === pieceId) || null;
+    const isOpeningSealLockedPiece = piece => Boolean(
+        piece?.id === "cminer" && gameState.openingBarrierActive && !gameState.cheatEnabled
+    );
     const getUnitAt = (row, col) => gameState.units.find(unit => unit.row === row && unit.col === col) || null;
     const getSelectedUnit = () => gameState.units.find(unit => unit.id === gameState.selectedUnitId) || null;
     const getCoordinate = (row, col) => `${String.fromCharCode(65 + col)}${BOARD_SIZE - row}`;
@@ -1928,7 +1931,8 @@
         }
 
         updateBoardHighlights();
-        setBoardHint("THE OPENING SEAL HAS COLLAPSED. Six red-violet GLITCH BARRIERS now appear between squares; they block movement and attacks across their edges and relocate every time BLACK completes four turns.");
+        updateTurnUI();
+        setBoardHint("THE OPENING SEAL HAS COLLAPSED. Eight red-violet GLITCH BARRIERS now appear between squares; they block movement and attacks across their edges and relocate every time a random 1-4 turns are completed. C. Miner is now unlocked.");
         window.dispatchEvent(new CustomEvent("nullfield:openingbarrierremoved", {
             detail: { reason: "first-five-piece-refresh", cycle: window.NULLFIELD_DRAFT?.getState?.().cycle ?? 2 }
         }));
@@ -1940,7 +1944,7 @@
         updateBoardHighlights();
         if (gameState.phase === "PLAY" && !gameState.cheatEnabled) {
             const cycle = Number.isInteger(event.detail?.cycle) ? event.detail.cycle : null;
-            setBoardHint(`MAP BARRIERS RECONFIGURED${cycle ? ` · CYCLE ${cycle}` : ""}. Six red-violet glitch walls now block movement and attacks across their edges.`);
+            setBoardHint(`MAP BARRIERS RECONFIGURED${cycle ? ` · CYCLE ${cycle}` : ""}. Eight red-violet glitch walls now block movement and attacks across their edges.`);
         }
     });
 
@@ -3106,6 +3110,7 @@
     function hasAffordablePiece(team) {
         if (gameState.cheatEnabled) return true;
         return Object.values(pieceRegistry).some(piece => {
+            if (isOpeningSealLockedPiece(piece)) return false;
             const cost = Number(piece.cost);
             const allowed = piece.special || !window.NULLFIELD_DRAFT || window.NULLFIELD_DRAFT.isAllowed(team, piece.id);
             const normalPurchase = Number.isFinite(cost) && cost > 0 && gameState.coins[team] >= cost;
@@ -3359,11 +3364,12 @@
         const appendPiece = piece => {
             const active = gameState.pendingSummon?.pieceId === piece.id && gameState.pendingSummon?.team === team;
             const draftAllowed = gameState.cheatEnabled || piece.special || !window.NULLFIELD_DRAFT || window.NULLFIELD_DRAFT.isAllowed(team, piece.id);
+            const openingLocked = isOpeningSealLockedPiece(piece);
             const affordable = gameState.cheatEnabled || gameState.coins[team] >= piece.cost;
             const unaffordable = draftAllowed && !affordable && !gameState.cheatEnabled;
-            const canSummon = team === gameState.currentTurn && canUseAction("summon", team) && affordable && draftAllowed;
+            const canSummon = team === gameState.currentTurn && canUseAction("summon", team) && affordable && draftAllowed && !openingLocked;
             const button = document.createElement("button");
-            const statusClass = !draftAllowed ? " draft-locked" : unaffordable ? " draft-unaffordable" : canSummon ? " draft-affordable" : "";
+            const statusClass = openingLocked ? " draft-locked" : !draftAllowed ? " draft-locked" : unaffordable ? " draft-unaffordable" : canSummon ? " draft-affordable" : "";
             button.type = "button";
             button.className = `${specialOnly ? "summon-button special-summon-button" : "summon-button"}${active ? " selected" : ""}${statusClass}`;
             button.setAttribute("aria-disabled", String(!canSummon));
@@ -3371,7 +3377,8 @@
             button.dataset.pieceId = piece.id;
             button.dataset.team = team;
             button.setAttribute("aria-pressed", String(active));
-            if (!draftAllowed) button.title = "Not in this team's current five-unit draft.";
+            if (openingLocked) button.title = "C. Miner unlocks when the opening seal collapses.";
+            else if (!draftAllowed) button.title = "Not in this team's current five-unit draft.";
             else if (unaffordable) button.title = `Need ${Number(piece.cost) - gameState.coins[team]} more coin(s) to summon.`;
 
             const image = imageElement(piece.images?.[team], `${team} ${piece.name}`, "summon-piece-image");
@@ -3388,11 +3395,13 @@
             action.className = "summon-action";
             action.textContent = active
                 ? "SELECTED"
-                : !draftAllowed
-                    ? "NOT IN DRAFT"
-                    : unaffordable
-                        ? "NOT ENOUGH COINS"
-                        : gameState.phase === "SETUP" ? "DEPLOY" : "SUMMON";
+                : openingLocked
+                    ? "LOCKED UNTIL SEAL COLLAPSES"
+                    : !draftAllowed
+                        ? "NOT IN DRAFT"
+                        : unaffordable
+                            ? "NOT ENOUGH COINS"
+                            : gameState.phase === "SETUP" ? "DEPLOY" : "SUMMON";
             button.append(image, info, action);
             button.addEventListener("click", () => {
                 if (!isComputerTurn(gameState.currentTurn)) beginSummon(piece.id, team);
@@ -3427,6 +3436,10 @@
     function beginSummon(pieceId, team) {
         const piece = getPieceById(pieceId);
         if (!piece || !isValidTeam(team)) return;
+        if (isOpeningSealLockedPiece(piece)) {
+            setBoardHint("C. Miner unlocks after the opening seal collapses.");
+            return false;
+        }
         if (!gameState.cheatEnabled && !piece.special && window.NULLFIELD_DRAFT && !window.NULLFIELD_DRAFT.isAllowed(team, pieceId)) {
             setBoardHint(`${piece.name} is not in ${team}'s current draft.`);
             return false;
@@ -3484,7 +3497,7 @@
             return false;
         }
         const piece = getPieceById(pending.pieceId);
-        if (!piece || (!gameState.cheatEnabled && !piece.special && window.NULLFIELD_DRAFT && !window.NULLFIELD_DRAFT.isAllowed(pending.team, piece.id))) return false;
+        if (!piece || isOpeningSealLockedPiece(piece) || (!gameState.cheatEnabled && !piece.special && window.NULLFIELD_DRAFT && !window.NULLFIELD_DRAFT.isAllowed(pending.team, piece.id))) return false;
         if (!gameState.cheatEnabled && gameState.coins[pending.team] < piece.cost) return false;
         if (!spendCoins(pending.team, piece.cost)) return false;
         if (!useAction("summon", pending.team)) {
@@ -4243,7 +4256,7 @@
     function getAISummonOptions(team) {
         if (!isValidTeam(team) || team !== gameState.currentTurn || !canUseAction("summon", team)) return [];
         return getAIPieceCatalog(team).filter(piece =>
-            gameState.cheatEnabled || gameState.coins[team] >= piece.cost
+            !isOpeningSealLockedPiece(piece) && (gameState.cheatEnabled || gameState.coins[team] >= piece.cost)
         );
     }
 
@@ -4253,6 +4266,7 @@
     function getAIPieceCatalog(team) {
         if (!isValidTeam(team)) return [];
         return Object.values(pieceRegistry)
+            .filter(piece => !isOpeningSealLockedPiece(piece))
             .filter(piece => piece.special || !window.NULLFIELD_DRAFT || window.NULLFIELD_DRAFT.isAllowed(team, piece.id))
             .map(piece => ({
                 id: piece.id,
@@ -4593,6 +4607,7 @@
             };
             const pendingSummonPiece = getPieceById(saved.pendingSummon?.pieceId);
             gameState.pendingSummon = saved.phase !== "GAME_OVER" && pendingSummonPiece &&
+                !isOpeningSealLockedPiece(pendingSummonPiece) &&
                 isValidTeam(saved.pendingSummon?.team) && saved.pendingSummon.team === saved.currentTurn
                 ? { pieceId: pendingSummonPiece.id, team: saved.pendingSummon.team }
                 : null;
