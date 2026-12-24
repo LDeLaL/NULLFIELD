@@ -211,14 +211,29 @@
         return element;
     }
 
-    function createPathData(barrier) {
+    // Build one ordered vertex list for both the SVG path and its corner nodes.
+    // A bend must begin exactly where the previous segment ended; never let the
+    // renderer silently draw a diagonal connector between malformed segments.
+    function getPathVertices(barrier) {
         const points = [];
-        for (const segment of barrier.segments) {
+        for (const segment of barrier.segments || []) {
             const [start, end] = segmentStartEnd(segment);
-            if (!points.length) points.push(start);
+            if (!points.length) {
+                points.push(start, end);
+                continue;
+            }
+            const previous = points[points.length - 1];
+            if (previous[0] !== start[0] || previous[1] !== start[1]) return null;
             points.push(end);
         }
-        return points.map((point, index) => `${index === 0 ? "M" : "L"}${point[0]} ${point[1]}`).join(" ");
+        return points.length >= 2 ? points : null;
+    }
+
+    function createPathData(points) {
+        if (!Array.isArray(points) || points.length < 2) return "";
+        return points
+            .map((point, index) => `${index === 0 ? "M" : "L"}${point[0]} ${point[1]}`)
+            .join(" ");
     }
 
     function createBarrierElement(barrier, index) {
@@ -247,20 +262,26 @@
         defs.appendChild(gradient);
         svg.appendChild(defs);
 
-        const pathData = createPathData(barrier);
-        const glow = createSvgElement("path", { d: pathData, class: "map-barrier-glow", stroke: `url(#${gradientId})` });
-        const core = createSvgElement("path", { d: pathData, class: "map-barrier-core", stroke: `url(#${gradientId})` });
-        const highlight = createSvgElement("path", { d: pathData, class: "map-barrier-highlight" });
-        const glitch = createSvgElement("path", { d: pathData, class: "map-barrier-glitch" });
+        const points = getPathVertices(barrier);
+        if (!points) {
+            // Invalid saved geometry should not be rendered as a broken or
+            // diagonal wall. The caller will regenerate it on the next layout.
+            return element;
+        }
+        const pathData = createPathData(points);
+        const sharedPathAttributes = {
+            d: pathData,
+            "stroke-linecap": "round",
+            "stroke-linejoin": "round"
+        };
+        const glow = createSvgElement("path", { ...sharedPathAttributes, class: "map-barrier-glow", stroke: `url(#${gradientId})` });
+        const core = createSvgElement("path", { ...sharedPathAttributes, class: "map-barrier-core", stroke: `url(#${gradientId})` });
+        const highlight = createSvgElement("path", { ...sharedPathAttributes, class: "map-barrier-highlight" });
+        const glitch = createSvgElement("path", { ...sharedPathAttributes, class: "map-barrier-glitch" });
         svg.append(glow, core, highlight, glitch);
 
-        // Small corner nodes make every 90-degree joint read as one continuous wall.
-        const points = [];
-        for (const segment of barrier.segments) {
-            const [start, end] = segmentStartEnd(segment);
-            if (!points.length) points.push(start);
-            points.push(end);
-        }
+        // Reuse the exact same vertices for the joint accents. This keeps every
+        // 90-degree corner centered on the physical edge intersection.
         for (let pointIndex = 1; pointIndex < points.length - 1; pointIndex += 1) {
             const before = points[pointIndex - 1];
             const current = points[pointIndex];
@@ -269,7 +290,7 @@
             const afterHorizontal = current[1] === after[1];
             if (beforeHorizontal !== afterHorizontal) {
                 svg.appendChild(createSvgElement("circle", {
-                    cx: current[0], cy: current[1], r: 0.17, class: "map-barrier-joint"
+                    cx: current[0], cy: current[1], r: 0.14, class: "map-barrier-joint"
                 }));
             }
         }
