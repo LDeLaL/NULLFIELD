@@ -3567,6 +3567,8 @@
             }
         } else if (unit.team !== gameState.currentTurn) {
             setBoardHint(`Viewing ${unit.team} ${unit.name} at ${unit.coordinate}. Only ${gameState.currentTurn} units can act now.`);
+        } else if (gameState.phase === "SETUP") {
+            setBoardHint(`${unit.team} ${unit.name} is deployed. Movement starts after both teams finish placing their pieces.`);
         } else {
             setBoardHint(`You have used all ${MAX_ACTIONS_PER_TURN} actions this turn.`);
         }
