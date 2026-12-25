@@ -1973,26 +1973,12 @@
                 square.type = "button";
                 square.className = `board-square ${isLight ? "light-square" : "dark-square"}`;
 
-                // Stable pseudo-random distribution: ambient accents never affect gameplay.
-                const ambientSeed = (row * 37 + col * 19 + row * col * 11) % 101;
-                if (ambientSeed < 11) {
-                    square.classList.add("ambient-pulse");
-                    const phase = ((row * 7 + col * 13) % 23) * 0.39;
-                    const duration = 9 + ((row * 3 + col * 5) % 7);
-                    square.style.setProperty("--ambient-delay", `-${phase.toFixed(2)}s`);
-                    square.style.setProperty("--ambient-duration", `${duration}s`);
-                }
-                if ((row * 13 + col * 29 + row * col * 5) % 53 === 17) {
-                    square.classList.add("ambient-glint");
-                    const glint = document.createElement("span");
-                    glint.className = "square-ambient-glint";
-                    glint.setAttribute("aria-hidden", "true");
-                    square.appendChild(glint);
-                    if (!square.style.getPropertyValue("--ambient-delay")) {
-                        const glintPhase = ((row * 5 + col * 3) % 29) * 0.61;
-                        square.style.setProperty("--ambient-delay", `-${glintPhase.toFixed(2)}s`);
-                    }
-                }
+                // Every tile receives its own ambient light layer. The field-effects
+                // module assigns staggered pulse timings after the board is mounted.
+                const ambientLayer = document.createElement("span");
+                ambientLayer.className = "nf-tile-ambient";
+                ambientLayer.setAttribute("aria-hidden", "true");
+                square.appendChild(ambientLayer);
 
                 square.dataset.row = String(row);
                 square.dataset.col = String(col);
@@ -2003,6 +1989,7 @@
             }
         }
         elements.board.appendChild(fragment);
+        window.NULLFIELD_FIELD_EFFECTS?.decorateBoard?.(elements.board);
         renderOpeningBarrier();
         window.NULLFIELD_MAP_BARRIER?.render?.(elements.board);
         renderUnits();
