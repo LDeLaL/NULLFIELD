@@ -18,7 +18,7 @@
         id: "barrier",
         name: "Barrier",
         special: true,
-        cost: 2,
+        cost: 1,
         health: 1,
         attack: 0,
         movement: 1,
