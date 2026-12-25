@@ -1,7 +1,8 @@
 /* ================================================================
-   NULLFIELD — SHARED FIELD EFFECTS (OPTIMIZED)
-   Keeps the violet/blue aurora and random square lighting while
-   removing per-tile shimmer layers and geometric line flashes.
+   NULLFIELD — SHARED FIELD EFFECTS (V5)
+   The background aurora is intentionally kept as in V4.
+   Board lighting combines overlapping tile waves, random groups,
+   and orderly geometric flashes. Visual-only; no game-state changes.
    ================================================================ */
 (() => {
     "use strict";
@@ -12,16 +13,12 @@
         document.getElementById("chessboard"),
         document.getElementById("test-space-board")
     ].filter(Boolean);
-    const boardCaches = new WeakMap();
     const activeSchedulers = new WeakSet();
     const activeObservers = new WeakSet();
-    const activeListeners = new WeakSet();
 
-    // Preserve the atmosphere's existing palette and broad composition with
-    // fewer animated layers (the third ribbon and second sweep were redundant).
+    // Keep the existing V4 aurora composition unchanged.
     function buildAmbientField(host, name) {
         if (!host || host.querySelector(`:scope > .nf-ambient-field[data-field="${name}"]`)) return;
-
         const field = document.createElement("div");
         field.className = "nf-ambient-field";
         field.dataset.field = name;
@@ -39,7 +36,8 @@
 
         [
             "nf-aurora-ribbon",
-            "nf-aurora-ribbon nf-aurora-ribbon--second"
+            "nf-aurora-ribbon nf-aurora-ribbon--second",
+            "nf-aurora-ribbon nf-aurora-ribbon--third"
         ].forEach(className => {
             const ribbon = document.createElement("span");
             ribbon.className = className;
@@ -50,31 +48,40 @@
         sweep.className = "nf-aurora-sweep";
         field.appendChild(sweep);
 
-        // Fewer, deterministic dust points keep the same atmosphere at lower cost.
+        const secondSweep = document.createElement("span");
+        secondSweep.className = "nf-aurora-sweep nf-aurora-sweep--second";
+        field.appendChild(secondSweep);
+
+        // Stable positions make the ambient dust feel continuous between views.
         let seed = name === "game" ? 9137 : 5279;
         const random = () => {
             seed = (seed * 48271) % 2147483647;
             return seed / 2147483647;
         };
-        for (let i = 0; i < 18; i += 1) {
+        for (let i = 0; i < 24; i += 1) {
             const star = document.createElement("i");
             star.className = "nf-ambient-star";
             star.style.setProperty("--nf-star-x", `${(random() * 96 + 2).toFixed(2)}%`);
             star.style.setProperty("--nf-star-y", `${(random() * 94 + 3).toFixed(2)}%`);
-            star.style.setProperty("--nf-star-size", `${(random() * 2 + .8).toFixed(2)}px`);
+            star.style.setProperty("--nf-star-size", `${(random() * 2.0 + .8).toFixed(2)}px`);
             star.style.setProperty("--nf-star-duration", `${(random() * 9 + 11).toFixed(2)}s`);
             star.style.setProperty("--nf-star-delay", `-${(random() * 25).toFixed(2)}s`);
             field.appendChild(star);
         }
-
         host.prepend(field);
     }
 
-    function ensureEventLayer(square) {
-        let layer = square.querySelector(":scope > .nf-tile-event");
+    function tileSeed(row, col) {
+        let value = ((row + 17) * 73856093) ^ ((col + 31) * 19349663) ^ ((row * col + 11) * 83492791);
+        value = Math.abs(value | 0);
+        return value >>> 0;
+    }
+
+    function ensureLayer(square, className) {
+        let layer = square.querySelector(`:scope > .${className}`);
         if (!layer) {
             layer = document.createElement("span");
-            layer.className = "nf-tile-event";
+            layer.className = className;
             layer.setAttribute("aria-hidden", "true");
             square.appendChild(layer);
         }
@@ -83,134 +90,98 @@
 
     function decorateSquare(square) {
         if (!square) return;
-        ensureEventLayer(square);
-    }
-
-    function rebuildBoardCache(board) {
-        const squares = Array.from(board.querySelectorAll(BOARD_SQUARE_SELECTOR));
-        const byCoord = new Map();
-        for (const square of squares) {
-            const row = Number(square.dataset.row);
-            const col = Number(square.dataset.col);
-            if (Number.isInteger(row) && Number.isInteger(col)) {
-                byCoord.set(`${row},${col}`, square);
-            }
-        }
-        boardCaches.set(board, { squares, byCoord });
-        return boardCaches.get(board);
+        ensureLayer(square, "nf-tile-event");
+        square.classList.add("nf-ambient-square");
+        // Remove legacy wave/glint classes and their timing variables.
+        square.classList.remove("nf-tile-wave-alt", "nf-tile-wave-accent", "nf-tile-wave-boost", "nf-tile-glint", "nf-structured-flash");
+        ["--nf-base-delay", "--nf-wave-a-delay", "--nf-wave-b-delay", "--nf-glint-delay", "--nf-glint-duration"].forEach(key => square.style.removeProperty(key));
     }
 
     function boardIsVisible(board) {
-        return Boolean(board && board.isConnected && !board.closest("[hidden]"));
+        if (!board || !board.isConnected || board.closest("[hidden]")) return false;
+        return true;
     }
 
     function pickUnique(source, count) {
         const pool = source.slice();
         const picked = [];
         while (pool.length && picked.length < count) {
-            const index = Math.floor(Math.random() * pool.length);
-            picked.push(pool[index]);
-            pool.splice(index, 1);
+            picked.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
         }
         return picked;
     }
 
-    // A single delegated listener handles completed flashes; no timer per tile.
-    function observeFlashCompletion(board) {
-        if (!board || activeListeners.has(board)) return;
-        activeListeners.add(board);
-        board.addEventListener("animationend", event => {
-            if (event.animationName !== "nf-random-square-flash") return;
-            const square = event.target.closest?.(BOARD_SQUARE_SELECTOR);
-            if (!square) return;
+    function triggerSquare(square, delay = 0, duration = 1500) {
+        if (!square?.isConnected) return;
+        const nextToken = String((Number(square.dataset.nfRandomFlashToken) || 0) + 1);
+        square.dataset.nfRandomFlashToken = nextToken;
+        square.style.setProperty("--nf-event-delay", `${delay.toFixed(3)}s`);
+        square.style.setProperty("--nf-flash-duration", `${duration.toFixed(0)}ms`);
+        square.classList.remove("nf-random-flash");
+        // Restart only this tile's one-shot animation.
+        void square.offsetWidth;
+        square.classList.add("nf-random-flash");
+        window.setTimeout(() => {
+            if (square.dataset.nfRandomFlashToken !== nextToken) return;
             square.classList.remove("nf-random-flash");
             square.style.removeProperty("--nf-event-delay");
-        });
-    }
-
-    function triggerSquare(square, delay = 0) {
-        if (!square?.isConnected || square.classList.contains("nf-random-flash")) return;
-        square.style.setProperty("--nf-event-delay", `${delay.toFixed(3)}s`);
-        square.classList.add("nf-random-flash");
+            square.style.removeProperty("--nf-flash-duration");
+        }, delay * 1000 + duration + 100);
     }
 
     function randomTileBurst(board) {
-        const cache = boardCaches.get(board) || rebuildBoardCache(board);
-        if (!cache.squares.length) return;
-
-        let chosen = [];
-        if (Math.random() < .66) {
-            // Independent random tiles.
-            chosen = pickUnique(cache.squares, 2 + Math.floor(Math.random() * 5));
-        } else {
-            // A small irregular cluster. No rows, columns, or geometric streaks.
-            const centerRow = Math.floor(Math.random() * 20);
-            const centerCol = Math.floor(Math.random() * 20);
-            const offsets = [
-                [0, 0], [-1, 0], [1, 0], [0, -1], [0, 1],
-                [-1, -1], [1, 1], [-1, 1], [1, -1]
-            ];
-            const count = 3 + Math.floor(Math.random() * 3);
-            chosen = pickUnique(offsets, count)
-                .map(([dr, dc]) => cache.byCoord.get(`${centerRow + dr},${centerCol + dc}`))
-                .filter(Boolean);
-        }
-
-        chosen.forEach((square, index) => {
-            triggerSquare(square, Math.random() * .09 + index * .014);
+        const squares = Array.from(board.querySelectorAll(BOARD_SQUARE_SELECTOR));
+        if (!squares.length) return;
+        // Keep each event sparse: one to three fully illuminated square tiles.
+        const count = 1 + Math.floor(Math.random() * 3);
+        pickUnique(squares, count).forEach((square, index) => {
+            const delay = Math.random() * 1.25 + index * (0.12 + Math.random() * 0.42);
+            const duration = 1050 + Math.random() * 1450;
+            triggerSquare(square, delay, duration);
         });
     }
 
     function scheduleTileEffects(board) {
         if (!board || activeSchedulers.has(board) || reducedMotion) return;
         activeSchedulers.add(board);
-
-        const randomLoop = () => {
+        const loop = () => {
+            // Randomized pause avoids a visible repeating rhythm.
+            const wait = 2600 + Math.random() * 6800;
             window.setTimeout(() => {
                 if (!board.isConnected) return;
                 if (boardIsVisible(board)) randomTileBurst(board);
-                randomLoop();
-            }, 1150 + Math.random() * 900);
+                loop();
+            }, wait);
         };
-
-        randomLoop();
+        window.setTimeout(loop, 900 + Math.random() * 5200);
     }
 
     function decorateBoard(board) {
         if (!board) return;
         board.querySelectorAll(BOARD_SQUARE_SELECTOR).forEach(decorateSquare);
-        rebuildBoardCache(board);
-        observeFlashCompletion(board);
         observeBoard(board);
         scheduleTileEffects(board);
     }
 
-    // Watch only direct board children. Piece/effect changes inside a square
-    // no longer wake this observer during every game render.
     function observeBoard(board) {
         if (!board || activeObservers.has(board) || !("MutationObserver" in window)) return;
         activeObservers.add(board);
-
         const observer = new MutationObserver(records => {
-            let addedSquares = false;
+            const changedSquares = new Set();
             records.forEach(record => {
-                if (record.target !== board) return;
+                const targetSquare = record.target.nodeType === 1
+                    ? record.target.closest?.(BOARD_SQUARE_SELECTOR)
+                    : null;
+                if (targetSquare) changedSquares.add(targetSquare);
                 record.addedNodes.forEach(node => {
                     if (node.nodeType !== 1) return;
-                    if (node.matches?.(BOARD_SQUARE_SELECTOR)) {
-                        decorateSquare(node);
-                        addedSquares = true;
-                    }
-                    node.querySelectorAll?.(BOARD_SQUARE_SELECTOR).forEach(square => {
-                        decorateSquare(square);
-                        addedSquares = true;
-                    });
+                    if (node.matches?.(BOARD_SQUARE_SELECTOR)) changedSquares.add(node);
+                    node.querySelectorAll?.(BOARD_SQUARE_SELECTOR).forEach(square => changedSquares.add(square));
                 });
             });
-            if (addedSquares) rebuildBoardCache(board);
+            changedSquares.forEach(decorateSquare);
         });
-
-        observer.observe(board, { childList: true });
+        observer.observe(board, { childList: true, subtree: true });
     }
 
     buildAmbientField(document.getElementById("main-menu"), "menu");
