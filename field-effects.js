@@ -210,7 +210,7 @@
             square,
             // Each cell gets its own independently randomized delay and duration.
             delay: randomBetween(0.04, patterned ? 0.9 : 0.65) + index * Math.random() * 0.11,
-            duration: reducedMotion ? randomBetween(900, 1250) : randomBetween(1250, 2050)
+            duration: reducedMotion ? randomBetween(1900, 2500) : randomBetween(2600, 3600)
         }));
     }
 
@@ -282,7 +282,7 @@
                     eventsBySquare.set(square, {
                         square,
                         delay: randomBetween(0.04, 0.65),
-                        duration: reducedMotion ? randomBetween(900, 1250) : randomBetween(1250, 2050)
+                        duration: reducedMotion ? randomBetween(1900, 2500) : randomBetween(2600, 3600)
                     });
                     state.nextAt.set(square, now + randomBetween(16000, 56000));
                 } else {
@@ -347,7 +347,6 @@
     }
 
     buildAmbientField(document.getElementById("main-menu"), "menu");
-    buildAmbientField(document.getElementById("game-container"), "game");
     boards.forEach(decorateBoard);
 
     window.NULLFIELD_FIELD_EFFECTS = Object.freeze({ decorateSquare, decorateBoard });
