@@ -48,6 +48,7 @@
 .nf-aurora-blob,
 .nf-aurora-ribbon,
 .nf-aurora-sweep,
+.nf-aurora-sweep--second,
 .nf-ambient-star {
     position: absolute;
     display: block;
@@ -71,7 +72,7 @@
         rgba(126, 67, 238, .55) 31%,
         rgba(101, 54, 196, .25) 55%,
         transparent 76%);
-    animation: nf-aurora-drift-violet 34s cubic-bezier(.42,0,.58,1) infinite alternate;
+    animation: nf-aurora-drift-violet 29s cubic-bezier(.42,0,.58,1) infinite alternate;
 }
 .nf-aurora-blob--blue {
     width: min(83vw, 1180px);
@@ -83,7 +84,7 @@
         rgba(112, 89, 237, .40) 36%,
         rgba(118, 73, 201, .17) 60%,
         transparent 78%);
-    animation: nf-aurora-drift-blue 41s cubic-bezier(.42,0,.58,1) infinite alternate;
+    animation: nf-aurora-drift-blue 35s cubic-bezier(.42,0,.58,1) infinite alternate;
 }
 .nf-aurora-blob--magenta {
     width: min(91vw, 1260px);
@@ -95,7 +96,7 @@
         rgba(164, 74, 232, .37) 39%,
         rgba(106, 58, 190, .15) 64%,
         transparent 80%);
-    animation: nf-aurora-drift-magenta 38s cubic-bezier(.42,0,.58,1) infinite alternate;
+    animation: nf-aurora-drift-magenta 32s cubic-bezier(.42,0,.58,1) infinite alternate;
 }
 
 /* Wide curtains with uneven edges create a recognisable aurora shape. */
@@ -125,7 +126,7 @@
             transparent 100%);
     background-size: 125% 100%, 100% 100%;
     clip-path: polygon(0 31%, 8% 18%, 17% 29%, 27% 8%, 38% 23%, 49% 5%, 61% 24%, 72% 11%, 84% 27%, 93% 15%, 100% 25%, 100% 75%, 91% 66%, 80% 82%, 68% 66%, 56% 91%, 44% 72%, 32% 89%, 20% 70%, 9% 82%, 0 69%);
-    animation: nf-aurora-ribbon-flow 32s ease-in-out infinite alternate;
+    animation: nf-aurora-ribbon-flow 27s ease-in-out infinite alternate;
 }
 .nf-aurora-ribbon--second {
     top: 31%;
@@ -150,7 +151,7 @@
             rgba(174, 82, 235, .11) 72%,
             transparent 100%);
     background-size: 130% 100%, 100% 100%;
-    animation: nf-aurora-ribbon-flow-two 39s ease-in-out infinite alternate;
+    animation: nf-aurora-ribbon-flow-two 33s ease-in-out infinite alternate;
 }
 .nf-aurora-ribbon--third {
     top: -13%;
@@ -167,7 +168,7 @@
             transparent 19% 27%),
         linear-gradient(180deg, transparent, rgba(195, 145, 255, .25) 45%, rgba(102, 129, 255, .18) 59%, transparent);
     background-size: 120% 100%, 100% 100%;
-    animation: nf-aurora-ribbon-flow-three 36s ease-in-out infinite alternate;
+    animation: nf-aurora-ribbon-flow-three 30s ease-in-out infinite alternate;
 }
 
 /* A broad light current sweeps across the scene occasionally. */
@@ -185,7 +186,29 @@
         rgba(227, 215, 255, .27) 49%,
         rgba(136, 132, 255, .14) 68%,
         transparent);
-    animation: nf-aurora-sweep 29s cubic-bezier(.4,0,.25,1) infinite;
+    animation: nf-aurora-sweep 24s cubic-bezier(.4,0,.25,1) infinite;
+}
+
+.nf-aurora-sweep--second {
+    top: -26%;
+    bottom: -24%;
+    left: -58%;
+    width: 34%;
+    opacity: 0;
+    filter: blur(34px);
+    transform: skewX(-23deg);
+    background: linear-gradient(90deg,
+        transparent,
+        rgba(118, 94, 255, .07) 23%,
+        rgba(203, 190, 255, .22) 50%,
+        rgba(176, 110, 255, .11) 72%,
+        transparent);
+    animation: nf-aurora-sweep-second 37s cubic-bezier(.4,0,.25,1) -13s infinite;
+}
+@keyframes nf-aurora-sweep-second {
+    0%, 14% { left: -58%; opacity: 0; }
+    32% { opacity: .55; }
+    72%, 100% { left: 132%; opacity: 0; }
 }
 
 .nf-ambient-star {
@@ -202,19 +225,19 @@
 }
 
 @keyframes nf-aurora-drift-violet {
-    0% { transform: translate3d(-8%, -4%, 0) scale(.91) rotate(-8deg); opacity: .66; }
+    0% { transform: translate3d(-11%, -6%, 0) scale(.91) rotate(-8deg); opacity: .66; }
     50% { transform: translate3d(2%, 5%, 0) scale(1.04) rotate(1deg); opacity: .94; }
-    100% { transform: translate3d(17%, 12%, 0) scale(1.15) rotate(9deg); opacity: .78; }
+    100% { transform: translate3d(21%, 15%, 0) scale(1.17) rotate(9deg); opacity: .78; }
 }
 @keyframes nf-aurora-drift-blue {
-    0% { transform: translate3d(10%, -8%, 0) scale(1.08) rotate(10deg); opacity: .58; }
+    0% { transform: translate3d(13%, -10%, 0) scale(1.08) rotate(10deg); opacity: .58; }
     50% { transform: translate3d(-3%, 3%, 0) scale(.98) rotate(1deg); opacity: .9; }
-    100% { transform: translate3d(-18%, 13%, 0) scale(.9) rotate(-10deg); opacity: .69; }
+    100% { transform: translate3d(-22%, 16%, 0) scale(.9) rotate(-10deg); opacity: .69; }
 }
 @keyframes nf-aurora-drift-magenta {
-    0% { transform: translate3d(11%, 7%, 0) scale(.88) rotate(8deg); opacity: .56; }
+    0% { transform: translate3d(14%, 9%, 0) scale(.88) rotate(8deg); opacity: .56; }
     50% { transform: translate3d(-1%, -2%, 0) scale(1.02) rotate(0deg); opacity: .82; }
-    100% { transform: translate3d(-15%, -12%, 0) scale(1.13) rotate(-8deg); opacity: .68; }
+    100% { transform: translate3d(-19%, -15%, 0) scale(1.15) rotate(-8deg); opacity: .68; }
 }
 @keyframes nf-aurora-ribbon-flow {
     0% { transform: translate3d(-8%, -8%, 0) rotate(-10deg) scaleY(.84); background-position: 0% 50%, 50% 50%; opacity: .46; }
@@ -231,9 +254,9 @@
     100% { transform: translate3d(11%, 8%, 0) rotate(-6deg) scaleY(1.15); background-position: 100% 50%, 50% 50%; opacity: .54; }
 }
 @keyframes nf-aurora-sweep {
-    0%, 12% { left: -64%; opacity: 0; }
-    30% { opacity: .62; }
-    66%, 100% { left: 132%; opacity: 0; }
+    0%, 9% { left: -64%; opacity: 0; }
+    27% { opacity: .68; }
+    65%, 100% { left: 132%; opacity: 0; }
 }
 @keyframes nf-star-drift {
     0%, 100% { opacity: 0; transform: translate3d(-4px, 14px, 0) scale(.55); }
@@ -276,7 +299,7 @@
         rgba(190, 155, 255, .30) 48%,
         rgba(113, 100, 255, .38) 100%);
     mix-blend-mode: screen;
-    animation: nf-tile-wave var(--nf-wave-duration, 29s) ease-in-out infinite;
+    animation: nf-tile-wave var(--nf-wave-duration, 22s) ease-in-out infinite;
     animation-delay: var(--nf-wave-delay, 0s);
 }
 .nf-tile-wave-accent .nf-tile-ambient::before {
@@ -285,12 +308,19 @@
         rgba(220, 194, 255, .42) 48%,
         rgba(121, 111, 255, .50) 100%);
 }
+.nf-tile-wave-boost .nf-tile-ambient::before {
+    background: linear-gradient(135deg,
+        rgba(197, 151, 255, .68) 0%,
+        rgba(231, 211, 255, .52) 48%,
+        rgba(145, 132, 255, .62) 100%);
+}
 @keyframes nf-tile-wave {
-    0%, 5%, 29%, 100% { opacity: 0; }
-    9% { opacity: .035; }
-    15% { opacity: var(--nf-wave-opacity, .22); }
-    20% { opacity: .075; }
-    25% { opacity: 0; }
+    0%, 100% { opacity: 0; }
+    6% { opacity: .07; }
+    11% { opacity: var(--nf-wave-opacity, .34); }
+    16% { opacity: var(--nf-wave-mid-opacity, .25); }
+    21% { opacity: .12; }
+    27% { opacity: 0; }
 }
 
 /* Rare diagonal glints pass through selected tiles, with a soft leading edge. */
@@ -314,16 +344,16 @@
 }
 @keyframes nf-tile-glint {
     0%, 64%, 100% { opacity: 0; transform: translate3d(-72%, 72%, 0) rotate(24deg); }
-    67% { opacity: .12; }
-    73% { opacity: .50; }
-    79% { opacity: .11; transform: translate3d(72%, -72%, 0) rotate(24deg); }
+    67% { opacity: .18; }
+    73% { opacity: .66; }
+    79% { opacity: .16; transform: translate3d(72%, -72%, 0) rotate(24deg); }
     82% { opacity: 0; }
 }
 
 /* Unpredictable flashes are short and rare, but still illuminate the whole tile. */
 .board-square.nf-random-flash .nf-tile-ambient::before,
 .test-space-square.nf-random-flash .nf-tile-ambient::before {
-    animation: nf-tile-random-flash 1.25s cubic-bezier(.18,.68,.24,1) both !important;
+    animation: nf-tile-random-flash 1.45s cubic-bezier(.18,.68,.24,1) both !important;
     animation-delay: 0s !important;
     background: linear-gradient(135deg,
         rgba(242, 230, 255, .76),
@@ -332,8 +362,8 @@
 }
 @keyframes nf-tile-random-flash {
     0% { opacity: 0; filter: brightness(1); }
-    22% { opacity: .62; filter: brightness(1.55); }
-    43% { opacity: .34; filter: brightness(1.22); }
+    20% { opacity: .72; filter: brightness(1.72); }
+    46% { opacity: .40; filter: brightness(1.28); }
     100% { opacity: 0; filter: brightness(1); }
 }
 
@@ -344,13 +374,14 @@
 }
 @keyframes nf-board-frame {
     0%, 100% { border-color: rgba(125, 94, 164, .88); box-shadow: 0 10px 48px rgba(0,0,0,.46), 0 0 24px rgba(152,116,200,.13); }
-    50% { border-color: rgba(174, 137, 224, .98); box-shadow: 0 10px 48px rgba(0,0,0,.46), 0 0 36px rgba(164,123,231,.25); }
+    50% { border-color: rgba(174, 137, 224, .98); box-shadow: 0 10px 48px rgba(0,0,0,.46), 0 0 36px rgba(164,123,231,.30); }
 }
 
 @media (prefers-reduced-motion: reduce) {
     .nf-aurora-blob,
     .nf-aurora-ribbon,
     .nf-aurora-sweep,
+    .nf-aurora-sweep--second,
     .nf-ambient-star,
     .nf-tile-ambient::before,
     .nf-tile-glint .nf-tile-ambient::after,
