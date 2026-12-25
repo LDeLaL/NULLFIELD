@@ -280,7 +280,7 @@
 .test-space-square { isolation: isolate; }
 .nf-tile-event {
     position: absolute;
-    z-index: 0;
+    z-index: 1;
     inset: 0;
     display: block;
     overflow: hidden;
@@ -295,9 +295,10 @@
     border-radius: 0;
     pointer-events: none;
     background: linear-gradient(135deg,
-        rgba(228, 211, 255, .68) 0%,
-        rgba(170, 128, 255, .60) 48%,
-        rgba(111, 116, 255, .50) 100%);
+        rgba(255, 251, 255, .96) 0%,
+        rgba(206, 173, 255, .90) 48%,
+        rgba(139, 164, 255, .84) 100%);
+    box-shadow: inset 0 0 15px rgba(255, 255, 255, .7);
     mix-blend-mode: screen;
 }
 .nf-random-flash .nf-tile-event::before {
@@ -306,15 +307,15 @@
 }
 @keyframes nf-random-square-flash {
     0% { opacity: 0; }
-    18% { opacity: .64; }
-    43% { opacity: .34; }
-    68% { opacity: .48; }
+    17% { opacity: .98; }
+    43% { opacity: .55; }
+    69% { opacity: .88; }
     100% { opacity: 0; }
 }
 
 /* Keep board pieces, move/attack marks and selection rings above the light. */
 .board-square > .nf-tile-event,
-.test-space-square > .nf-tile-event { z-index: 0; }
+.test-space-square > .nf-tile-event { z-index: 1; }
 .board-piece-image,
 .test-space-piece-image { position: relative; z-index: 2; }
 
@@ -329,18 +330,19 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    #game-container .menu-light-orb,
-    #game-container .menu-ambient {
-        animation: none !important;
-    }
     .nf-aurora-blob,
     .nf-aurora-ribbon,
     .nf-aurora-sweep,
     .nf-aurora-sweep--second,
     .nf-ambient-star,
-    .nf-tile-event::before,
     #chessboard,
     .test-space-board {
         animation: none !important;
+    }
+
+    /* style.css reduces every animation to .01ms; keep tile glows visible. */
+    .nf-random-flash .nf-tile-event::before {
+        animation-duration: var(--nf-flash-duration, 1600ms) !important;
+        animation-iteration-count: 1 !important;
     }
 }
