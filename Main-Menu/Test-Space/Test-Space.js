@@ -218,6 +218,11 @@
             square.classList.toggle("is-selected-unit", Boolean(selected && selected.id === unit?.id));
             square.classList.toggle("is-occupied", Boolean(unit));
             square.replaceChildren();
+            const ambientLayer = document.createElement("span");
+            ambientLayer.className = "nf-tile-ambient";
+            ambientLayer.setAttribute("aria-hidden", "true");
+            square.appendChild(ambientLayer);
+            window.NULLFIELD_FIELD_EFFECTS?.decorateSquare?.(square);
 
             if (unit) {
                 const piece = pieceById(unit.pieceId);
@@ -331,6 +336,7 @@
             }
         }
         board.replaceChildren(fragment);
+        window.NULLFIELD_FIELD_EFFECTS?.decorateBoard?.(board);
         board.addEventListener("click", handleSquareClick);
     }
 
