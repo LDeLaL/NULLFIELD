@@ -610,8 +610,7 @@
         // Turn priority is deliberately simple and deterministic:
         // 1) If the AI can afford and place a unit, summon it.
         // 2) If it cannot summon, it MUST move/attack with an existing unit.
-        // 3) Only when neither is possible may it spend an action on a tactical
-        //    ability; PASS ACTION is the final fallback after that.
+        // 3) Only when neither is possible may it spend an action on a tactical ability.
         const summon = bestSummonCandidate(state, false);
         if (summon) return { kind: "summon", action: summon, value: summon.score };
 
@@ -647,7 +646,7 @@
         const state = api().getState();
         if (!state || state.currentTurn !== config.aiTeam || state.phase !== "PLAY") return;
         if (state.cheatEnabled) api().finishAITurn(config.aiTeam);
-        else api().passAction(config.aiTeam);
+        else api().skipAction(config.aiTeam);
     }
 
     function attemptFallbackMove() {
@@ -699,7 +698,7 @@
 
                 // If a chosen action became invalid, try a fresh legal move.
                 // With no affordable summon, movement is the required fallback.
-                // PASS ACTION is only the last resort when no move can be made.
+                // Skip the AI action slot only when no legal move is available.
                 const after = api().getState();
                 if (!changed && after.currentTurn === config.aiTeam && after.phase === "PLAY") {
                     if (!attemptFallbackMove()) endAITurnWhenIdle();
