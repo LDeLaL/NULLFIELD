@@ -11,7 +11,6 @@
     const MIN_LENGTH = 2;
     const MAX_LENGTH = 8;
     const MAX_TURNS = 4;
-    const SVG_NS = "http://www.w3.org/2000/svg";
 
     let barriers = [];
     let enabled = true;
@@ -205,15 +204,7 @@
         clearImpactTimers();
     }
 
-    function createSvgElement(name, attributes = {}) {
-        const element = document.createElementNS(SVG_NS, name);
-        Object.entries(attributes).forEach(([key, value]) => element.setAttribute(key, String(value)));
-        return element;
-    }
-
-    // Build one ordered vertex list for both the SVG path and its corner nodes.
-    // A bend must begin exactly where the previous segment ended; never let the
-    // renderer silently draw a diagonal connector between malformed segments.
+    // Validate and preserve the ordered endpoints before drawing a path.
     function getPathVertices(barrier) {
         const points = [];
         for (const segment of barrier.segments || []) {
@@ -229,59 +220,98 @@
         return points.length >= 2 ? points : null;
     }
 
-    function createPathData(points) {
-        if (!Array.isArray(points) || points.length < 2) return "";
-        return points
-            .map((point, index) => `${index === 0 ? "M" : "L"}${point[0]} ${point[1]}`)
-            .join(" ");
+    function createDecorativeSpan(className, parent) {
+        const element = document.createElement("span");
+        element.className = className;
+        element.setAttribute("aria-hidden", "true");
+        parent.appendChild(element);
+        return element;
     }
 
+    // Keep the original glitch-barrier construction: clipped animated field,
+    // scan rails, corrupted code, pixel fragments, anchors and terminal seals.
+    function createBarrierSegmentElement(barrier, segment, barrierIndex, segmentIndex) {
+        const element = document.createElement("div");
+        element.className = `map-barrier-segment is-${segment.orientation}`;
+        element.dataset.barrierId = barrier.id;
+        element.dataset.segmentIndex = String(segmentIndex);
+        element.setAttribute("aria-hidden", "true");
+        element.style.setProperty("--barrier-phase", `${barrierIndex * -0.43 + segmentIndex * -0.17}s`);
+        element.style.setProperty("--barrier-arrival-delay", `${barrierIndex * 55 + segmentIndex * 28}ms`);
+
+        const field = document.createElement("span");
+        field.className = "map-barrier-field";
+        field.setAttribute("aria-hidden", "true");
+        element.appendChild(field);
+
+        createDecorativeSpan("map-barrier-coreline", field);
+        const code = createDecorativeSpan("map-barrier-code", field);
+        code.textContent = "ERR // 0x00 // NULL";
+
+        for (let fragmentIndex = 0; fragmentIndex < 6; fragmentIndex += 1) {
+            createDecorativeSpan(`map-barrier-fragment fragment-${fragmentIndex + 1}`, field);
+        }
+
+        const lastSegmentIndex = barrier.segments.length - 1;
+        const forward = Number(segment.direction) >= 0;
+        if (segmentIndex === 0) {
+            createDecorativeSpan(`map-barrier-anchor is-${forward ? "start" : "end"}`, field);
+        }
+        createDecorativeSpan("map-barrier-anchor is-middle", field);
+        if (segmentIndex === lastSegmentIndex) {
+            createDecorativeSpan(`map-barrier-anchor is-${forward ? "end" : "start"}`, field);
+        }
+
+        if (segmentIndex === 0) {
+            createDecorativeSpan(`map-barrier-terminal is-${forward ? "start" : "end"}`, element);
+        }
+        if (segmentIndex === lastSegmentIndex) {
+            createDecorativeSpan(`map-barrier-terminal is-${forward ? "end" : "start"}`, element);
+        }
+
+        if (segment.orientation === "horizontal") {
+            element.style.left = `${(segment.start / BOARD_SIZE) * 100}%`;
+            element.style.top = `${((segment.boundary + 1) / BOARD_SIZE) * 100}%`;
+            element.style.width = `${(segment.length / BOARD_SIZE) * 100}%`;
+        } else {
+            element.style.left = `${((segment.boundary + 1) / BOARD_SIZE) * 100}%`;
+            element.style.top = `${(segment.start / BOARD_SIZE) * 100}%`;
+            element.style.height = `${(segment.length / BOARD_SIZE) * 100}%`;
+        }
+
+        return element;
+    }
+
+    function createBarrierCorner(point, barrierIndex, cornerIndex) {
+        const corner = document.createElement("span");
+        corner.className = "map-barrier-corner";
+        corner.setAttribute("aria-hidden", "true");
+        corner.style.left = `${(point[0] / BOARD_SIZE) * 100}%`;
+        corner.style.top = `${(point[1] / BOARD_SIZE) * 100}%`;
+        corner.style.setProperty("--barrier-phase", `${barrierIndex * -0.43 + cornerIndex * -0.21}s`);
+        return corner;
+    }
+
+    // The legacy visual was designed for straight pieces. Render each straight
+    // run of a modern path with that exact visual, then cap each 90-degree join
+    // with a small energy node so the connected wall reads as one continuous path.
     function createBarrierElement(barrier, index) {
         const element = document.createElement("div");
         element.className = "map-barrier-path";
         element.dataset.barrierId = barrier.id;
         element.setAttribute("role", "img");
         element.setAttribute("aria-label", `Glitch energy barrier with ${barrier.segments.length - 1} right-angle bends`);
-        element.style.setProperty("--barrier-phase", `${index * -0.43}s`);
-        element.style.setProperty("--barrier-arrival-delay", `${index * 55}ms`);
-
-        const svg = createSvgElement("svg", {
-            viewBox: `0 0 ${BOARD_SIZE} ${BOARD_SIZE}`,
-            preserveAspectRatio: "none",
-            "aria-hidden": "true",
-            focusable: "false"
-        });
-        svg.classList.add("map-barrier-svg");
-
-        const gradientId = `${barrier.id}-gradient`;
-        const defs = createSvgElement("defs");
-        const gradient = createSvgElement("linearGradient", { id: gradientId, x1: "0%", y1: "0%", x2: "100%", y2: "100%" });
-        [
-            ["0%", "#ff315f"], ["35%", "#7f1b8d"], ["68%", "#a34dff"], ["100%", "#ff477e"]
-        ].forEach(([offset, color]) => gradient.appendChild(createSvgElement("stop", { offset, "stop-color": color })));
-        defs.appendChild(gradient);
-        svg.appendChild(defs);
 
         const points = getPathVertices(barrier);
         if (!points) {
-            // Invalid saved geometry should not be rendered as a broken or
-            // diagonal wall. The caller will regenerate it on the next layout.
+            // Never draw a malformed path with accidental diagonal connectors.
             return element;
         }
-        const pathData = createPathData(points);
-        const sharedPathAttributes = {
-            d: pathData,
-            "stroke-linecap": "round",
-            "stroke-linejoin": "round"
-        };
-        const glow = createSvgElement("path", { ...sharedPathAttributes, class: "map-barrier-glow", stroke: `url(#${gradientId})` });
-        const core = createSvgElement("path", { ...sharedPathAttributes, class: "map-barrier-core", stroke: `url(#${gradientId})` });
-        const highlight = createSvgElement("path", { ...sharedPathAttributes, class: "map-barrier-highlight" });
-        const glitch = createSvgElement("path", { ...sharedPathAttributes, class: "map-barrier-glitch" });
-        svg.append(glow, core, highlight, glitch);
 
-        // Reuse the exact same vertices for the joint accents. This keeps every
-        // 90-degree corner centered on the physical edge intersection.
+        barrier.segments.forEach((segment, segmentIndex) => {
+            element.appendChild(createBarrierSegmentElement(barrier, segment, index, segmentIndex));
+        });
+
         for (let pointIndex = 1; pointIndex < points.length - 1; pointIndex += 1) {
             const before = points[pointIndex - 1];
             const current = points[pointIndex];
@@ -289,13 +319,10 @@
             const beforeHorizontal = before[1] === current[1];
             const afterHorizontal = current[1] === after[1];
             if (beforeHorizontal !== afterHorizontal) {
-                svg.appendChild(createSvgElement("circle", {
-                    cx: current[0], cy: current[1], r: 0.14, class: "map-barrier-joint"
-                }));
+                element.appendChild(createBarrierCorner(current, index, pointIndex));
             }
         }
 
-        element.appendChild(svg);
         return element;
     }
 
