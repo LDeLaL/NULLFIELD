@@ -5,15 +5,6 @@
     "use strict";
 
     const LEVELS = ["beginner", "novice", "casual", "tactical", "strategic", "expert", "null"];
-    const NAMES = {
-        beginner: "Beginner",
-        novice: "Novice",
-        casual: "Casual",
-        tactical: "Tactical",
-        strategic: "Strategic",
-        expert: "Expert",
-        null: "NULL"
-    };
 
     // Each level adds a little more consistency and strategic awareness.
     // NULL has every evaluation system enabled and the least decision noise.
@@ -109,12 +100,7 @@
     };
     const unitValue = unit => valueOfPiece(unit) + Math.max(0, Number(unit?.health || 1) - 1) * 0.12;
 
-    function updateBadge() {
-        const badge = document.getElementById("ai-turn-badge");
-        const state = api()?.getState?.();
-        if (!badge) return;
-        badge.hidden = !config.enabled || state?.currentTurn !== config.aiTeam || state?.phase === "GAME_OVER";
-        badge.textContent = config.enabled ? `AI · ${NAMES[config.level].toUpperCase()}` : "AI";
+    function updateMatchMarker() {
         document.getElementById("game-container")?.toggleAttribute("data-ai-match", config.enabled);
     }
 
@@ -128,7 +114,7 @@
             humanTeam,
             aiTeam: otherTeam(humanTeam)
         };
-        updateBadge();
+        updateMatchMarker();
         api()?.refreshTurnUI?.();
         if (config.enabled) schedule();
     }
@@ -157,7 +143,7 @@
         const state = api()?.getState?.();
         if (!config.enabled || !state || state.phase === "GAME_OVER" || state.currentTurn !== config.aiTeam) return;
         api().finishAITurn(config.aiTeam);
-        updateBadge();
+        updateMatchMarker();
     }
 
     function schedule() {
@@ -672,7 +658,7 @@
         // refreshed before the next action changes the board.
         threatCache.clear();
         const state = api()?.getState?.();
-        updateBadge();
+        updateMatchMarker();
         if (!state || state.phase === "GAME_OVER" || state.currentTurn !== config.aiTeam) return;
         if (turnStartedAt !== null && Date.now() - turnStartedAt >= MAX_AI_TURN_TIME_MS) {
             finishTimedOutTurn();
@@ -713,7 +699,7 @@
         } finally {
             busy = false;
         }
-        updateBadge();
+        updateMatchMarker();
         schedule();
     }
 
@@ -721,7 +707,7 @@
         window.addEventListener(eventName, event => {
             if (eventName === "nullfield:reset") aiTurnsCompleted = 0;
             if (eventName === "nullfield:turnchange" && event.detail?.incomeTeam === config.aiTeam) aiTurnsCompleted += 1;
-            updateBadge();
+            updateMatchMarker();
             schedule();
         });
     });
@@ -730,7 +716,7 @@
         if (timer !== null) window.clearTimeout(timer);
         timer = null;
         turnStartedAt = null;
-        updateBadge();
+        updateMatchMarker();
     });
 
     window.NULLFIELD_AI = {
@@ -741,5 +727,5 @@
         schedule,
         isAITurn: team => config.enabled && team === config.aiTeam
     };
-    updateBadge();
+    updateMatchMarker();
 })();
