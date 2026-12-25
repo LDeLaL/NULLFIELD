@@ -1,8 +1,8 @@
 /* ================================================================
    NULLFIELD — LIVING FIELD ATMOSPHERE
    Shared by the main match and TEST SPACE.
-   Aurora is continuous and slow; tile lighting is square-shaped,
-   wave-led and deliberately sparse.
+   Aurora is continuous and slow; tile lighting is randomized with rare
+   geometric bursts.
    ================================================================ */
 
 /* Full-screen atmosphere: above the background artwork, below UI. */
@@ -23,7 +23,7 @@
 }
 
 #main-menu > .nf-ambient-field { z-index: 0; }
-#game-container > .nf-ambient-field { z-index: 1; }
+#game-container > .nf-ambient-field { z-index: 0; }
 #game-container::before,
 #game-container::after { z-index: 0; }
 
@@ -274,8 +274,7 @@
 }
 
 /* ================================================================
-   TILE LIGHTING — sparse, irregular, full-square flashes only.
-   No circles, travelling lines, waves, or permanent tile shimmer.
+   TILE LIGHTING — random single flashes, small clusters, and rare lines.
    ================================================================ */
 .board-square,
 .test-space-square { isolation: isolate; }
@@ -330,6 +329,10 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
+    #game-container .menu-light-orb,
+    #game-container .menu-ambient {
+        animation: none !important;
+    }
     .nf-aurora-blob,
     .nf-aurora-ribbon,
     .nf-aurora-sweep,
