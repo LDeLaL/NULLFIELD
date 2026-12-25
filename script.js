@@ -46,7 +46,6 @@
         currentTurn: document.getElementById("current-turn"),
         turnIndicator: document.getElementById("turn-indicator"),
         turnActions: document.getElementById("turn-actions"),
-        passActionButton: document.getElementById("pass-action-button"),
         whiteCoins: document.getElementById("white-coins"),
         blackCoins: document.getElementById("black-coins"),
         whitePieceList: document.getElementById("white-piece-list"),
@@ -3132,8 +3131,8 @@
 
     function canUseAction(action, team = gameState.currentTurn) {
         if (gameState.phase !== "PLAY" || gameState.gameOver || team !== gameState.currentTurn) return false;
-        if (action !== "summon" && action !== "move" && action !== "pass") return false;
-        if (gameState.cheatEnabled) return action !== "pass";
+        if (action !== "summon" && action !== "move" && action !== "skip") return false;
+        if (gameState.cheatEnabled) return action !== "skip";
         return gameState.actions.totalCount < MAX_ACTIONS_PER_TURN;
     }
 
@@ -3141,7 +3140,7 @@
         if (!canUseAction(action, team)) return false;
         if (action === "summon") gameState.actions.summonCount += 1;
         else if (action === "move") gameState.actions.moveCount += 1;
-        else if (action === "pass") gameState.actions.passCount += 1;
+        else if (action === "skip") gameState.actions.passCount += 1;
         else return false;
         gameState.actions.totalCount += 1;
         updateTurnUI();
@@ -3163,12 +3162,7 @@
             elements.currentTurn.textContent = `${gameState.currentTurn} TURN`;
             elements.turnActions.textContent = gameState.cheatEnabled
                 ? "CHEAT MODE · UNLIMITED ACTIONS"
-                : `ACTIONS ${gameState.actions.totalCount}/${MAX_ACTIONS_PER_TURN} · SUMMON ${gameState.actions.summonCount} · MOVE ${gameState.actions.moveCount} · PASS ${gameState.actions.passCount}`;
-        }
-        if (elements.passActionButton) {
-            const isHumanTurn = !isComputerTurn(gameState.currentTurn);
-            elements.passActionButton.hidden = gameState.phase !== "PLAY" || gameState.cheatEnabled || !isHumanTurn || gameState.actions.totalCount >= MAX_ACTIONS_PER_TURN;
-            elements.passActionButton.disabled = elements.passActionButton.hidden;
+                : `ACTIONS ${gameState.actions.totalCount}/${MAX_ACTIONS_PER_TURN} · SUMMON ${gameState.actions.summonCount} · MOVE ${gameState.actions.moveCount}`;
         }
         elements.turnIndicator.classList.toggle("black-turn", gameState.currentTurn === "BLACK");
         elements.turnIndicator.classList.toggle("game-over", gameState.phase === "GAME_OVER");
@@ -3277,7 +3271,7 @@
             .filter(unit => unit.team === completedTeam && unit.pieceId === "cminer")
             .forEach(animateCMinerCoinProduction);
         updateTurnUI();
-        setBoardHint(`${gameState.currentTurn} turn. Take exactly 2 actions: summon, move/attack, or PASS ACTION when needed. ${completedTeam} received +${turnIncome} coin${turnIncome === 1 ? "" : "s"} for completing its turn${cMinerCount ? ` (${cMinerCount} C. Miner bonus)` : ""}. Any armed tactical selection remains saved for that team's next turn.`);
+        setBoardHint(`${gameState.currentTurn} turn. Take exactly 2 actions by summoning or moving/attacking. ${completedTeam} received +${turnIncome} coin${turnIncome === 1 ? "" : "s"} for completing its turn${cMinerCount ? ` (${cMinerCount} C. Miner bonus)` : ""}. Any armed tactical selection remains saved for that team's next turn.`);
         window.dispatchEvent(new CustomEvent("nullfield:turnchange", {
             detail: {
                 currentTurn: gameState.currentTurn,
@@ -3292,15 +3286,15 @@
         return true;
     }
 
-    function passAction(team = gameState.currentTurn, reason = "") {
-        if (!canUseAction("pass", team)) return false;
+    function skipAction(team = gameState.currentTurn, reason = "") {
+        if (!canUseAction("skip", team)) return false;
         if (gameState.pendingSummon?.team === team) {
             gameState.pendingSummon = null;
             renderSummonLists();
             updateBoardHighlights();
         }
-        if (!useAction("pass", team)) return false;
-        const message = reason || `${team} used PASS ACTION. Actions ${gameState.actions.totalCount}/${MAX_ACTIONS_PER_TURN}.`;
+        if (!useAction("skip", team)) return false;
+        const message = reason || `${team} used the remaining action slot. Actions ${gameState.actions.totalCount}/${MAX_ACTIONS_PER_TURN}.`;
         setBoardHint(message);
         finishTurnIfReady();
         return true;
@@ -3311,11 +3305,10 @@
         if (gameState.phase !== "PLAY") return false;
         if (gameState.cheatEnabled) return setCheatTurn(enemyOf(team));
 
-        // A timeout may skip the AI's remaining choices, but it still consumes
-        // the exact number of action slots before the turn is allowed to end.
+        // A timeout may skip the AI's remaining choices before the turn ends.
         let completed = false;
         while (gameState.currentTurn === team && gameState.actions.totalCount < MAX_ACTIONS_PER_TURN) {
-            if (!passAction(team, "AI reached its turn time limit and used a remaining PASS ACTION.")) break;
+            if (!skipAction(team, "AI reached its turn time limit; the remaining action slot was skipped.")) break;
             completed = true;
         }
         return completed || gameState.currentTurn !== team;
@@ -4213,11 +4206,6 @@
     elements.cheatToggleButton?.addEventListener("click", toggleCheatMode);
     elements.cheatTurnSelect?.addEventListener("change", event => setCheatTurn(event.target.value));
     elements.cheatFinishSetup?.addEventListener("click", finishInitialSetup);
-    elements.passActionButton?.addEventListener("click", () => {
-        if (isComputerTurn(gameState.currentTurn)) return;
-        passAction(gameState.currentTurn);
-    });
-
     // ---------- Restart and public API ----------
     function resetGame(confirmBeforeReset = true, resetCheat = false) {
         if (confirmBeforeReset && !window.confirm("Are you sure you want to restart the game?")) return false;
@@ -4250,7 +4238,7 @@
         updateTurnUI();
         setBoardHint(gameState.cheatEnabled
             ? "CHEAT MODE ON: all regular and special units are unlocked, both teams have infinite coins and unlimited actions, and all barriers are disabled."
-            : "WHITE's first turn begins. Every turn has exactly 2 actions: summon, move/attack, or PASS ACTION. Coins only limit summoning; they never delay the turn change. After BLACK completes its first turn, normal capture victory checks begin.");
+            : "WHITE's first turn begins. Every turn has exactly 2 actions: summon or move/attack. Coins only limit summoning; they never delay the turn change. After BLACK completes its first turn, normal capture victory checks begin.");
         window.dispatchEvent(new CustomEvent("nullfield:reset"));
         return true;
     }
@@ -4687,7 +4675,7 @@
         canUseAction,
         useAction,
         endTurn,
-        passAction,
+        skipAction,
         finishAITurn,
         beginSummon,
         toggleCheatMode,
