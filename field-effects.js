@@ -1,7 +1,7 @@
 /* ================================================================
    NULLFIELD — SHARED FIELD EFFECTS
-   Adds aurora layers and staggered per-square light animations to
-   both the main match and TEST SPACE. Visual-only; no game state.
+   Continuous aurora movement + calm, diagonal tile waves + rare flashes.
+   Visual-only: does not read or modify game state.
    ================================================================ */
 (() => {
     "use strict";
@@ -20,20 +20,23 @@
         field.dataset.field = name;
         field.setAttribute("aria-hidden", "true");
 
-        const blobClasses = [
+        [
             "nf-aurora-blob nf-aurora-blob--violet",
             "nf-aurora-blob nf-aurora-blob--blue",
             "nf-aurora-blob nf-aurora-blob--magenta"
-        ];
-        blobClasses.forEach(className => {
+        ].forEach(className => {
             const blob = document.createElement("span");
             blob.className = className;
             field.appendChild(blob);
         });
 
-        ["", " nf-aurora-ribbon--second", " nf-aurora-ribbon--third"].forEach(suffix => {
+        [
+            "nf-aurora-ribbon",
+            "nf-aurora-ribbon nf-aurora-ribbon--second",
+            "nf-aurora-ribbon nf-aurora-ribbon--third"
+        ].forEach(className => {
             const ribbon = document.createElement("span");
-            ribbon.className = `nf-aurora-ribbon${suffix}`;
+            ribbon.className = className;
             field.appendChild(ribbon);
         });
 
@@ -41,27 +44,28 @@
         sweep.className = "nf-aurora-sweep";
         field.appendChild(sweep);
 
-        // Sparse drifting dust-stars add depth without covering controls.
+        // A restrained field of drifting dust-lights. Their positions and phases
+        // are deterministic so a screen does not reshuffle on every redraw.
         let seed = name === "game" ? 9137 : 5279;
         const random = () => {
             seed = (seed * 48271) % 2147483647;
             return seed / 2147483647;
         };
-        for (let i = 0; i < 30; i += 1) {
+        for (let i = 0; i < 24; i += 1) {
             const star = document.createElement("i");
             star.className = "nf-ambient-star";
             star.style.setProperty("--nf-star-x", `${(random() * 96 + 2).toFixed(2)}%`);
             star.style.setProperty("--nf-star-y", `${(random() * 94 + 3).toFixed(2)}%`);
-            star.style.setProperty("--nf-star-size", `${(random() * 2.1 + .8).toFixed(2)}px`);
-            star.style.setProperty("--nf-star-duration", `${(random() * 9 + 9).toFixed(2)}s`);
-            star.style.setProperty("--nf-star-delay", `-${(random() * 18).toFixed(2)}s`);
+            star.style.setProperty("--nf-star-size", `${(random() * 1.8 + .7).toFixed(2)}px`);
+            star.style.setProperty("--nf-star-duration", `${(random() * 10 + 13).toFixed(2)}s`);
+            star.style.setProperty("--nf-star-delay", `-${(random() * 23).toFixed(2)}s`);
             field.appendChild(star);
         }
         host.prepend(field);
     }
 
     function tileSeed(row, col) {
-        let value = (row + 17) * 73856093 ^ (col + 31) * 19349663 ^ (row * col + 11) * 83492791;
+        let value = ((row + 17) * 73856093) ^ ((col + 31) * 19349663) ^ ((row * col + 11) * 83492791);
         value = Math.abs(value | 0);
         return value >>> 0;
     }
@@ -73,6 +77,7 @@
         if (!Number.isFinite(row)) row = 0;
         if (!Number.isFinite(col)) col = 0;
         const seed = tileSeed(row, col);
+
         let layer = square.querySelector(":scope > .nf-tile-ambient");
         if (!layer) {
             layer = document.createElement("span");
@@ -80,21 +85,25 @@
             layer.setAttribute("aria-hidden", "true");
             square.prepend(layer);
         }
-        square.classList.add("nf-ambient-square");
-        square.classList.toggle("nf-tile-glint", seed % 5 === 0 || seed % 13 === 4);
-        square.classList.toggle("nf-tile-hotspot", seed % 17 === 3);
 
-        // Every tile has its own phase and cycle length. A small row/column
-        // component keeps a travelling rhythm while the hash adds randomness.
+        // Every square participates in one broad diagonal wave. Only a modest
+        // subset gets an extra-bright wave or a travelling glint.
+        square.classList.add("nf-ambient-square");
+        square.classList.toggle("nf-tile-wave-accent", seed % 7 === 2);
+        square.classList.toggle("nf-tile-glint", seed % 19 === 3);
+
         if (square.dataset.nfAmbientReady !== "true") {
-            const phase = ((seed % 10000) / 10000) * 15 + ((row + col) % 7) * .19;
-            const duration = 7.2 + ((seed >>> 8) % 1000) / 1000 * 8.8;
-            const opacity = .48 + ((seed >>> 19) % 1000) / 1000 * .46;
-            const glintDelay = ((seed >>> 4) % 11000) / 1000;
-            const glintDuration = 5.8 + ((seed >>> 13) % 800) / 1000 * 5.5;
-            square.style.setProperty("--nf-tile-delay", `-${phase.toFixed(2)}s`);
-            square.style.setProperty("--nf-tile-duration", `${duration.toFixed(2)}s`);
-            square.style.setProperty("--nf-tile-opacity", opacity.toFixed(2));
+            const jitter = ((seed >>> 10) % 1000) / 1000 * .34;
+            const waveDelay = (row + col) * .19 + jitter;
+            const waveOpacity = square.classList.contains("nf-tile-wave-accent")
+                ? (.29 + ((seed >>> 18) % 100) / 1000)
+                : (.18 + ((seed >>> 18) % 100) / 1500);
+            const glintDelay = ((seed >>> 5) % 9000) / 1000;
+            const glintDuration = 19 + ((seed >>> 14) % 700) / 100;
+
+            square.style.setProperty("--nf-wave-delay", `${waveDelay.toFixed(2)}s`);
+            square.style.setProperty("--nf-wave-duration", "30s");
+            square.style.setProperty("--nf-wave-opacity", waveOpacity.toFixed(2));
             square.style.setProperty("--nf-glint-delay", `-${glintDelay.toFixed(2)}s`);
             square.style.setProperty("--nf-glint-duration", `${glintDuration.toFixed(2)}s`);
             square.dataset.nfAmbientReady = "true";
@@ -110,26 +119,28 @@
     function scheduleRandomFlash(board) {
         if (!board || activeSchedulers.has(board) || reducedMotion) return;
         activeSchedulers.add(board);
+
         const loop = () => {
+            // Much slower than the previous version: flashes are occasional
+            // accents, while the wave provides the continuous visual rhythm.
             window.setTimeout(() => {
                 if (!board.isConnected) return;
                 if (boardIsVisible(board)) {
                     const squares = board.querySelectorAll(".board-square, .test-space-square");
                     if (squares.length) {
-                        const count = Math.random() < .22 ? 2 : 1;
+                        const count = Math.random() < .08 ? 2 : 1;
                         for (let i = 0; i < count; i += 1) {
                             const square = squares[Math.floor(Math.random() * squares.length)];
                             if (!square) continue;
                             square.classList.remove("nf-random-flash");
-                            // Restart the short burst animation if the same cell is chosen twice.
                             void square.offsetWidth;
                             square.classList.add("nf-random-flash");
-                            window.setTimeout(() => square.classList.remove("nf-random-flash"), 980);
+                            window.setTimeout(() => square.classList.remove("nf-random-flash"), 1300);
                         }
                     }
                 }
                 loop();
-            }, 820 + Math.random() * 1180);
+            }, 3800 + Math.random() * 2700);
         };
         loop();
     }
@@ -140,14 +151,10 @@
         scheduleRandomFlash(board);
     }
 
+    // Main menu contains TEST SPACE, so its field is shared by that view.
     buildAmbientField(document.getElementById("main-menu"), "menu");
     buildAmbientField(document.getElementById("game-container"), "game");
     boards.forEach(decorateBoard);
 
-    // Public visual-only hook used when either board is rebuilt or a TEST SPACE
-    // square is redrawn after placing/removing a piece or range marker.
     window.NULLFIELD_FIELD_EFFECTS = Object.freeze({ decorateSquare, decorateBoard });
-
-    // Board creation and TEST SPACE square redraws call decorateBoard/decorateSquare
-    // directly, so no DOM-wide observer or gameplay-state hook is necessary.
 })();
