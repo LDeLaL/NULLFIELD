@@ -149,7 +149,7 @@
     function describeBarrierBlock(blocker, action = "movement or attack") {
         return blocker?.type === "opening"
             ? `The opening seal blocks ${action} across the center. It will collapse after BLACK's fourth turn.`
-            : `A MAP BARRIER blocks this ${action}. The eight barriers will relocate after a randomized 1-4 completed turns.`;
+            : `A MAP BARRIER blocks this ${action}. Each barrier relocates on its own randomized 1-4 completed-turn timer.`;
     }
     const PENDING_TACTICAL_KEYS = [
         "pendingLagaxyTeleportUnitId",
@@ -377,7 +377,8 @@
     }
 
     // XU can land on any empty square along the board's outer perimeter:
-    // the entire top/bottom rows and the entire left/right columns.
+    // all 76 perimeter squares are valid, regardless of barriers between the
+    // origin and destination. Occupied perimeter squares remain unavailable.
     function getProjectQXuTargets(unit) {
         if (!unit || unit.pieceId !== "projectq") return [];
         const last = BOARD_SIZE - 1;
@@ -386,9 +387,9 @@
             for (let col = 0; col < BOARD_SIZE; col += 1) {
                 const isOuterEdge = row === 0 || row === last || col === 0 || col === last;
                 if (!isOuterEdge) continue;
-                // The unit's current square is occupied, so the empty-square
-                // check naturally excludes it along with every other occupied tile.
-                if (!getUnitAt(row, col) && isSameOpeningBarrierSide(unit, { row, col })) edgeSquares.push({ row, col });
+                // Teleportation ignores the opening seal and map barriers.
+                // The empty-square check excludes the unit's current tile too.
+                if (!getUnitAt(row, col)) edgeSquares.push({ row, col });
             }
         }
         return edgeSquares;
@@ -1932,7 +1933,7 @@
 
         updateBoardHighlights();
         updateTurnUI();
-        setBoardHint("THE OPENING SEAL HAS COLLAPSED. Eight red-violet GLITCH BARRIERS now appear between squares; they block movement and attacks across their edges and relocate every time a random 1-4 turns are completed. C. Miner is now unlocked.");
+        setBoardHint("THE OPENING SEAL HAS COLLAPSED. Eight red-violet GLITCH BARRIERS now appear between squares; they block movement and attacks across their edges. Each barrier independently relocates after its own random 1-4 completed turns. C. Miner is now unlocked.");
         window.dispatchEvent(new CustomEvent("nullfield:openingbarrierremoved", {
             detail: { reason: "first-five-piece-refresh", cycle: window.NULLFIELD_DRAFT?.getState?.().cycle ?? 2 }
         }));
@@ -1944,7 +1945,14 @@
         updateBoardHighlights();
         if (gameState.phase === "PLAY" && !gameState.cheatEnabled) {
             const cycle = Number.isInteger(event.detail?.cycle) ? event.detail.cycle : null;
-            setBoardHint(`MAP BARRIERS RECONFIGURED${cycle ? ` · CYCLE ${cycle}` : ""}. Eight red-violet glitch walls now block movement and attacks across their edges.`);
+            const movedCount = Array.isArray(event.detail?.movedBarrierIds)
+                ? event.detail.movedBarrierIds.length
+                : 0;
+            if (event.detail?.reason === "independent-barrier-relocation") {
+                setBoardHint(`${movedCount} MAP BARRIER${movedCount === 1 ? "" : "S"} RECONFIGURED. The remaining barriers keep their current positions; each wall follows its own random 1-4 turn timer.`);
+            } else {
+                setBoardHint(`MAP BARRIERS RECONFIGURED${cycle ? ` · CYCLE ${cycle}` : ""}. Eight red-violet glitch walls now block movement and attacks across their edges. Each wall relocates independently after a random 1-4 completed turns.`);
+            }
         }
     });
 
@@ -3185,7 +3193,7 @@
             gameState.actions.summonCount = 0;
             gameState.actions.moveCount = 0;
             gameState.actions.totalCount = 0;
-            setBoardHint("Initial deployment complete. WHITE's first turn begins. The opening seal blocks crossing and attacks until BLACK completes four turns. It then collapses and eight red-violet GLITCH BARRIERS appear between squares. Each barrier may bend up to four times, and the full set relocates after a random 1-4 completed turns. Each turn has 2 actions and grants 1 base coin at turn end; each owned C. Miner adds another coin.");
+            setBoardHint("Initial deployment complete. WHITE's first turn begins. The opening seal blocks crossing and attacks until BLACK completes four turns. It then collapses and eight red-violet GLITCH BARRIERS appear between squares. Each barrier may bend up to four times and independently relocates after its own random 1-4 completed turns. Each turn has 2 actions and grants 1 base coin at turn end; each owned C. Miner adds another coin.");
         }
 
         updateBoardHighlights();
@@ -4243,7 +4251,7 @@
         updateTurnUI();
         setBoardHint(gameState.cheatEnabled
             ? "CHEAT MODE ON: all regular and special units are unlocked. Choose either team's deployment and place units anywhere; all barriers are disabled. Select FINISH SETUP when ready."
-            : "WHITE initial deployment. Place as many units as your starting coins can afford. BLACK deploys after WHITE has no affordable units. The opening seal blocks the center until the first BLACK fourth-turn refresh, when eight movable glitch barriers appear. Their paths can bend, and they relocate every 1-4 completed turns.");
+            : "WHITE initial deployment. Place as many units as your starting coins can afford. BLACK deploys after WHITE has no affordable units. The opening seal blocks the center until the first BLACK fourth-turn refresh, when eight movable glitch barriers appear. Their paths can bend, and each one independently relocates after a random 1-4 completed turns.");
         window.dispatchEvent(new CustomEvent("nullfield:reset"));
         return true;
     }
