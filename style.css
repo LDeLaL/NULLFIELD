@@ -987,131 +987,171 @@ button:focus-visible { outline: 2px solid var(--purple-light); outline-offset: 2
 
 
 /* =========================================
-   NULLFIELD ambient field effects
-   Slow, low-contrast motion keeps the arena alive without distracting from play.
+   NULLFIELD ambient field effects — visible, calm and behind gameplay
    ========================================= */
-#game-container {
-    isolation: isolate;
-}
-
-/* Soft drifting light and sparse dust-like stars over the static background art. */
-#game-container::before,
-#game-container::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    pointer-events: none;
-}
-#game-container::before {
-    inset: -4%;
-    opacity: .7;
-    background:
-        radial-gradient(ellipse at 13% 24%, rgba(132, 88, 194, .15), transparent 38%),
-        radial-gradient(ellipse at 83% 72%, rgba(98, 66, 150, .16), transparent 40%),
-        radial-gradient(1.2px 1.2px at 8% 18%, rgba(231, 215, 255, .62) 55%, transparent 100%),
-        radial-gradient(1px 1px at 19% 76%, rgba(214, 190, 255, .48) 55%, transparent 100%),
-        radial-gradient(1.4px 1.4px at 34% 39%, rgba(239, 226, 255, .42) 55%, transparent 100%),
-        radial-gradient(1px 1px at 47% 84%, rgba(208, 182, 255, .38) 55%, transparent 100%),
-        radial-gradient(1.2px 1.2px at 63% 17%, rgba(232, 217, 255, .5) 55%, transparent 100%),
-        radial-gradient(1px 1px at 76% 45%, rgba(213, 191, 255, .42) 55%, transparent 100%),
-        radial-gradient(1.3px 1.3px at 91% 25%, rgba(238, 224, 255, .5) 55%, transparent 100%),
-        radial-gradient(1px 1px at 88% 87%, rgba(211, 186, 255, .38) 55%, transparent 100%);
-    transform: translate3d(-.5%, -.3%, 0) scale(1.02);
-    animation: nullfield-ambient-drift 34s ease-in-out infinite alternate;
-}
-#game-container::after {
-    inset: -32% -45%;
-    opacity: 0;
-    background: linear-gradient(116deg,
-        transparent 40%,
-        rgba(177, 137, 231, .018) 47%,
-        rgba(231, 215, 255, .055) 50%,
-        rgba(177, 137, 231, .018) 53%,
-        transparent 60%);
-    transform: translate3d(-24%, 0, 0) rotate(3deg);
-    animation: nullfield-ambient-sweep 31s ease-in-out infinite;
-}
-@keyframes nullfield-ambient-drift {
-    from { transform: translate3d(-.7%, -.45%, 0) scale(1.02); }
-    to { transform: translate3d(.75%, .55%, 0) scale(1.055); }
-}
-@keyframes nullfield-ambient-sweep {
-    0%, 18% { opacity: 0; transform: translate3d(-25%, 0, 0) rotate(3deg); }
-    38% { opacity: .75; }
-    68%, 100% { opacity: 0; transform: translate3d(25%, 0, 0) rotate(3deg); }
-}
-
-/* Keep the game surface above the full-screen ambient layer. */
+#game-container { isolation: isolate; }
 #board-viewport { z-index: 2; }
 
-/* A few extra pinprick glows sit behind the chessboard, not over the pieces. */
-#board-viewport::before {
-    background:
-        radial-gradient(ellipse at 50% 50%, rgba(131, 75, 205, .13), transparent 54%),
-        linear-gradient(90deg, rgba(10, 6, 18, .32), transparent 25% 75%, rgba(10, 6, 18, .32)),
-        radial-gradient(1px 1px at 12% 27%, rgba(226, 207, 255, .34) 55%, transparent 100%),
-        radial-gradient(1px 1px at 82% 19%, rgba(226, 207, 255, .3) 55%, transparent 100%),
-        radial-gradient(1px 1px at 76% 78%, rgba(226, 207, 255, .28) 55%, transparent 100%);
-    background-size: auto, auto, 100% 100%, 100% 100%, 100% 100%;
+/* Independent atmosphere layer: it is inside the real game viewport, above
+   the background image and below the board, so it cannot be hidden by panels. */
+#field-ambient-layer {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    overflow: hidden;
+    pointer-events: none;
+    isolation: isolate;
+}
+.field-ambient-orb {
+    position: absolute;
+    display: block;
+    border-radius: 50%;
+    filter: blur(22px);
+    mix-blend-mode: screen;
+    will-change: transform, opacity;
+}
+.field-ambient-orb-one {
+    width: clamp(220px, 34vw, 440px);
+    height: clamp(220px, 34vw, 440px);
+    left: -12%;
+    top: 3%;
+    opacity: .62;
+    background: radial-gradient(circle, rgba(147, 89, 220, .30) 0%, rgba(117, 71, 184, .16) 36%, transparent 73%);
+    animation: field-orb-drift-one 23s ease-in-out infinite alternate;
+}
+.field-ambient-orb-two {
+    width: clamp(260px, 40vw, 500px);
+    height: clamp(260px, 40vw, 500px);
+    right: -15%;
+    bottom: -22%;
+    opacity: .57;
+    background: radial-gradient(circle, rgba(91, 74, 177, .28) 0%, rgba(112, 70, 165, .13) 39%, transparent 72%);
+    animation: field-orb-drift-two 29s ease-in-out infinite alternate;
+}
+.field-ambient-orb-three {
+    width: clamp(180px, 25vw, 340px);
+    height: clamp(180px, 25vw, 340px);
+    left: 42%;
+    top: 40%;
+    opacity: .34;
+    background: radial-gradient(circle, rgba(190, 143, 245, .18) 0%, rgba(135, 89, 201, .08) 40%, transparent 72%);
+    animation: field-orb-drift-three 19s ease-in-out infinite alternate;
+}
+@keyframes field-orb-drift-one {
+    from { transform: translate3d(-2%, -1%, 0) scale(.90); }
+    to   { transform: translate3d(20%, 13%, 0) scale(1.12); }
+}
+@keyframes field-orb-drift-two {
+    from { transform: translate3d(1%, 2%, 0) scale(1.02); }
+    to   { transform: translate3d(-18%, -15%, 0) scale(.88); }
+}
+@keyframes field-orb-drift-three {
+    from { transform: translate3d(-8%, 7%, 0) scale(.82); opacity: .20; }
+    to   { transform: translate3d(12%, -9%, 0) scale(1.18); opacity: .48; }
 }
 
-/* Some board squares breathe with a very small tint change, in staggered cycles. */
+/* Tiny star points and a slow light pass add movement without flashing. */
+.field-ambient-dust {
+    position: absolute;
+    inset: 0;
+    opacity: .68;
+    background-image:
+        radial-gradient(circle at 7% 19%, rgba(244, 231, 255, .88) 0 1px, transparent 1.8px),
+        radial-gradient(circle at 16% 73%, rgba(214, 190, 255, .78) 0 1px, transparent 1.9px),
+        radial-gradient(circle at 29% 37%, rgba(243, 229, 255, .72) 0 1px, transparent 1.8px),
+        radial-gradient(circle at 39% 86%, rgba(204, 176, 255, .78) 0 1px, transparent 1.9px),
+        radial-gradient(circle at 53% 15%, rgba(247, 236, 255, .76) 0 1px, transparent 1.8px),
+        radial-gradient(circle at 64% 66%, rgba(217, 193, 255, .76) 0 1px, transparent 1.9px),
+        radial-gradient(circle at 78% 31%, rgba(242, 226, 255, .76) 0 1px, transparent 1.8px),
+        radial-gradient(circle at 91% 78%, rgba(212, 185, 255, .76) 0 1px, transparent 1.9px);
+    animation: field-dust-twinkle 8s ease-in-out infinite alternate;
+}
+@keyframes field-dust-twinkle {
+    from { opacity: .30; transform: translate3d(-.3%, .2%, 0); }
+    to   { opacity: .78; transform: translate3d(.4%, -.3%, 0); }
+}
+.field-ambient-sweep {
+    position: absolute;
+    top: -38%;
+    bottom: -38%;
+    left: -65%;
+    width: 52%;
+    opacity: 0;
+    background: linear-gradient(110deg, transparent 0%, rgba(177, 137, 231, .025) 34%, rgba(237, 220, 255, .13) 50%, rgba(177, 137, 231, .035) 66%, transparent 100%);
+    transform: skewX(-13deg);
+    animation: field-light-sweep 27s ease-in-out infinite;
+}
+@keyframes field-light-sweep {
+    0%, 22% { transform: translateX(0) skewX(-13deg); opacity: 0; }
+    38% { opacity: .76; }
+    54%, 100% { transform: translateX(350%) skewX(-13deg); opacity: 0; }
+}
+
+/* A sparse, coordinate-seeded selection of tiles gently changes tint. */
 .board-square.ambient-pulse.light-square {
     --ambient-rest-color: var(--board-light);
-    --ambient-glow-color: color-mix(in srgb, var(--board-light) 93%, #C9A9F4);
-    animation: nullfield-square-breathe var(--ambient-duration, 11s) ease-in-out infinite;
+    --ambient-glow-color: color-mix(in srgb, var(--board-light) 74%, #B98AEF);
+    animation: nullfield-square-breathe var(--ambient-duration, 10s) ease-in-out infinite;
     animation-delay: var(--ambient-delay, -2s);
 }
 .board-square.ambient-pulse.dark-square {
     --ambient-rest-color: var(--board-dark);
-    --ambient-glow-color: color-mix(in srgb, var(--board-dark) 95%, #F0E6FF);
-    animation: nullfield-square-breathe var(--ambient-duration, 11s) ease-in-out infinite;
+    --ambient-glow-color: color-mix(in srgb, var(--board-dark) 80%, #E9D8FF);
+    animation: nullfield-square-breathe var(--ambient-duration, 10s) ease-in-out infinite;
     animation-delay: var(--ambient-delay, -2s);
 }
 @keyframes nullfield-square-breathe {
     0%, 100% { background-color: var(--ambient-rest-color); }
-    46% { background-color: var(--ambient-glow-color); }
-    57% { background-color: var(--ambient-rest-color); }
+    39% { background-color: var(--ambient-glow-color); }
+    53% { background-color: var(--ambient-rest-color); }
 }
 
-/* A handful of tiles receive a slow, faint diagonal glint. */
-.board-square.ambient-glint {
-    background-image: linear-gradient(132deg,
+/* A few individual tiles receive a small glint. Pieces and range markers stay above it. */
+.board-square .square-ambient-glint {
+    position: absolute;
+    z-index: 1;
+    inset: -28%;
+    display: block;
+    pointer-events: none;
+    opacity: 0;
+    background: linear-gradient(132deg,
         transparent 39%,
-        rgba(244, 232, 255, .085) 49.5%,
-        transparent 60%);
-    background-repeat: no-repeat;
-    background-size: 260% 260%;
-    animation: nullfield-square-glint 16s ease-in-out infinite;
+        rgba(245, 231, 255, .02) 45%,
+        rgba(245, 231, 255, .30) 50%,
+        rgba(194, 157, 244, .10) 54%,
+        transparent 61%);
+    transform: translate3d(-20%, -20%, 0);
+    animation: nullfield-square-glint 18s ease-in-out infinite;
     animation-delay: var(--ambient-delay, -4s);
 }
 @keyframes nullfield-square-glint {
-    0%, 68%, 100% { background-position: 180% 180%; }
-    83% { background-position: -20% -20%; }
+    0%, 66%, 100% { opacity: 0; transform: translate3d(-22%, -22%, 0); }
+    76% { opacity: .72; }
+    88% { opacity: 0; transform: translate3d(22%, 22%, 0); }
 }
 
-/* The board frame itself has a restrained violet pulse. */
+/* The field border softly breathes to tie the board into the purple atmosphere. */
 #chessboard {
     animation: nullfield-board-frame 17s ease-in-out infinite;
 }
 @keyframes nullfield-board-frame {
     0%, 100% {
         border-color: #6D548B;
-        box-shadow: 0 10px 48px rgba(0,0,0,.48), 0 0 23px rgba(152,116,200,.10);
+        box-shadow: 0 10px 48px rgba(0,0,0,.48), 0 0 23px rgba(152,116,200,.13);
     }
     50% {
-        border-color: #8065A1;
-        box-shadow: 0 10px 48px rgba(0,0,0,.48), 0 0 30px rgba(152,116,200,.17);
+        border-color: #9272B5;
+        box-shadow: 0 10px 48px rgba(0,0,0,.48), 0 0 34px rgba(166,124,221,.24);
     }
 }
 
 @media (prefers-reduced-motion: reduce) {
-    #game-container::before,
-    #game-container::after,
+    .field-ambient-orb,
+    .field-ambient-dust,
+    .field-ambient-sweep,
     #chessboard,
     .board-square.ambient-pulse,
-    .board-square.ambient-glint {
+    .board-square .square-ambient-glint {
         animation: none !important;
     }
 }
