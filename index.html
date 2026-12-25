@@ -243,15 +243,15 @@
 
 <main id="game-container" hidden>
 
-    <!-- Match the ambient lights and floor grid used behind TEST SPACE. -->
-    <div class="menu-light-orb menu-light-orb-violet" aria-hidden="true"></div>
-    <div class="menu-light-orb menu-light-orb-blue" aria-hidden="true"></div>
-    <div class="menu-light-orb menu-light-orb-rose" aria-hidden="true"></div>
-    <div class="menu-ambient menu-ambient-one" aria-hidden="true"></div>
-    <div class="menu-ambient menu-ambient-two" aria-hidden="true"></div>
-    <div class="menu-grid-glow" aria-hidden="true"></div>
-
     <section id="board-viewport" aria-label="Game board viewport">
+
+        <!-- Dedicated low-cost animated aurora for live matches. -->
+        <div id="game-aurora-layer" aria-hidden="true">
+            <span class="game-aurora-cloud game-aurora-cloud-violet"></span>
+            <span class="game-aurora-cloud game-aurora-cloud-blue"></span>
+            <span class="game-aurora-ribbon"></span>
+            <span class="game-aurora-dust"></span>
+        </div>
 
         <div id="top-bar">
 
@@ -264,7 +264,6 @@
                 <strong id="current-turn">WHITE TURN</strong>
 
                 <span id="turn-actions">ACTIONS 0/2</span>
-                <span id="ai-turn-badge" class="ai-turn-badge" hidden>AI</span>
 
             </div>
 
