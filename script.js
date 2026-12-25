@@ -1972,6 +1972,25 @@
                 const isLight = (row + col) % 2 === 0;
                 square.type = "button";
                 square.className = `board-square ${isLight ? "light-square" : "dark-square"}`;
+
+                // A coordinate-based pattern keeps ambient board accents balanced and
+                // stable between renders without adding randomness to gameplay.
+                const ambientSeed = (row * 37 + col * 19 + row * col * 11) % 97;
+                if (ambientSeed < 5 || ambientSeed > 92) {
+                    square.classList.add("ambient-pulse");
+                    const phase = ((row * 7 + col * 13) % 17) * 0.47;
+                    const duration = 8 + ((row * 3 + col * 5) % 7);
+                    square.style.setProperty("--ambient-delay", `-${phase.toFixed(2)}s`);
+                    square.style.setProperty("--ambient-duration", `${duration}s`);
+                }
+                if ((row * 13 + col * 29 + row * col * 5) % 89 === 11) {
+                    square.classList.add("ambient-glint");
+                    if (!square.style.getPropertyValue("--ambient-delay")) {
+                        const glintPhase = ((row * 5 + col * 3) % 19) * 0.62;
+                        square.style.setProperty("--ambient-delay", `-${glintPhase.toFixed(2)}s`);
+                    }
+                }
+
                 square.dataset.row = String(row);
                 square.dataset.col = String(col);
                 square.dataset.coordinate = coordinate;
