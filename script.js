@@ -83,6 +83,9 @@
         tacticalPopupClose: document.getElementById("tactical-popup-close")
     };
 
+    // Reuse the fixed 20×20 square references instead of querying the DOM for every unit render.
+    let boardSquareCache = [];
+
     const pieceRegistry = window.NULLFIELD_PIECES || {};
     const isComputerTurn = team => Boolean(window.NULLFIELD_AI?.isAITurn?.(team));
 
@@ -1965,6 +1968,7 @@
         elements.board.setAttribute("aria-label", `${BOARD_SIZE} by ${BOARD_SIZE} game board`);
 
         const fragment = document.createDocumentFragment();
+        boardSquareCache = [];
         for (let row = 0; row < BOARD_SIZE; row += 1) {
             for (let col = 0; col < BOARD_SIZE; col += 1) {
                 const coordinate = getCoordinate(row, col);
@@ -1973,12 +1977,12 @@
                 square.type = "button";
                 square.className = `board-square ${isLight ? "light-square" : "dark-square"}`;
 
-                // Every tile receives its own ambient light layer. The field-effects
-                // module assigns staggered pulse timings after the board is mounted.
-                const ambientLayer = document.createElement("span");
-                ambientLayer.className = "nf-tile-ambient";
-                ambientLayer.setAttribute("aria-hidden", "true");
-                square.appendChild(ambientLayer);
+                // One lightweight overlay is enough for occasional random tile flashes.
+                const eventLayer = document.createElement("span");
+                eventLayer.className = "nf-tile-event";
+                eventLayer.setAttribute("aria-hidden", "true");
+                square.appendChild(eventLayer);
+                boardSquareCache.push(square);
 
                 square.dataset.row = String(row);
                 square.dataset.col = String(col);
@@ -1998,15 +2002,16 @@
 
     function renderUnits(animation = null) {
         elements.board.querySelectorAll(".board-piece-image").forEach(image => image.remove());
-        elements.board.querySelectorAll(".board-square").forEach(square => {
+        const squares = boardSquareCache.length === BOARD_SIZE * BOARD_SIZE
+            ? boardSquareCache
+            : Array.from(elements.board.querySelectorAll(".board-square"));
+        for (const square of squares) {
             square.classList.remove("occupied", "selected-unit", "hardcore-armed", "killust-armed", "lagaxy-teleport-target", "projectq-qu-target", "projectq-xu-target");
             square.setAttribute("aria-label", `${square.dataset.coordinate}, empty square`);
-        });
+        }
 
         for (const unit of gameState.units) {
-            const square = elements.board.querySelector(
-                `.board-square[data-row="${unit.row}"][data-col="${unit.col}"]`
-            );
+            const square = squares[unit.row * BOARD_SIZE + unit.col];
             if (!square) continue;
             const image = imageElement(unit.image, `${unit.team} ${unit.name}`, "board-piece-image");
             square.appendChild(image);
