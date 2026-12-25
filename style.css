@@ -257,6 +257,14 @@ button:focus-visible { outline: 2px solid var(--purple-light); outline-offset: 2
 }
 .turn-indicator strong { font-size: 11px; letter-spacing: 1.5px; }
 .turn-indicator #turn-actions { color: var(--text-secondary); font-size: 8px; letter-spacing: 1px; }
+.pass-action-button {
+    min-height: 23px; padding: 0 8px; border: 1px solid rgba(197,167,242,.38);
+    border-radius: 5px; color: #d9c8f6; background: rgba(115,79,157,.18);
+    font-size: 8px; font-weight: 800; letter-spacing: .7px; cursor: pointer;
+}
+.pass-action-button:hover { border-color: rgba(197,167,242,.8); background: rgba(115,79,157,.32); }
+.pass-action-button:disabled { opacity: .45; cursor: default; }
+.pass-action-button[hidden] { display: none; }
 .turn-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--white-main); box-shadow: 0 0 9px rgba(255,255,255,.45); }
 .turn-indicator.black-turn .turn-dot { background: #292333; border: 1px solid #E6DDF2; }
 .turn-indicator.game-over { border-color: rgba(232,120,145,.65); box-shadow: 0 4px 22px rgba(232,120,145,.16); }
