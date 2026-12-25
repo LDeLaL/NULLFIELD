@@ -15,7 +15,6 @@
     let barriers = [];
     let enabled = true;
     let hasSpawned = false;
-    let turnsUntilMove = null;
     let layer = null;
     let renderTimer = null;
     let moveCycle = 0;
@@ -27,7 +26,8 @@
     function cloneState() {
         return barriers.map(barrier => ({
             id: barrier.id,
-            segments: barrier.segments.map(segment => ({ ...segment }))
+            segments: barrier.segments.map(segment => ({ ...segment })),
+            turnsUntilMove: barrier.turnsUntilMove
         }));
     }
 
@@ -58,6 +58,13 @@
             }
         }
         return edges;
+    }
+
+    function geometryKey(barrier) {
+        return expandEdges(barrier)
+            .map(edge => `${edge.orientation}:${edge.boundary}:${edge.start}`)
+            .sort()
+            .join("|");
     }
 
     function edgeUnitEndpoints(edge) {
@@ -343,6 +350,23 @@
         return layer;
     }
 
+    // Replace only the wall that actually changed. Rebuilding the whole layer
+    // would restart the visual effects on all seven stationary barriers.
+    function renderBarrier(barrierId) {
+        if (!enabled) return null;
+        const board = document.getElementById("chessboard");
+        if (!board) return null;
+        if (!layer?.isConnected) return render(board);
+
+        const index = barriers.findIndex(barrier => barrier.id === barrierId);
+        if (index < 0) return null;
+        const previous = Array.from(layer.children).find(element => element.dataset.barrierId === barrierId);
+        const replacement = createBarrierElement(barriers[index], index);
+        if (previous) layer.replaceChild(replacement, previous);
+        else layer.appendChild(replacement);
+        return replacement;
+    }
+
     function getEdgeBarrier(orientation, boundary, start) {
         for (const barrier of barriers) {
             if (barrier.segments.some(segment =>
@@ -425,18 +449,27 @@
         return true;
     }
 
+    function getNearestMoveCounter() {
+        if (!hasSpawned || !barriers.length) return null;
+        return Math.min(...barriers.map(barrier => Number(barrier.turnsUntilMove) || 1));
+    }
+
     function serializeState() {
         return {
-            version: 2,
+            version: 3,
             barriers: cloneState(),
-            turnsUntilMove
+            // Retain the old field for compatibility with older save readers.
+            // Each barrier's own turnsUntilMove is authoritative in v3.
+            turnsUntilMove: getNearestMoveCounter()
         };
     }
 
     function regenerate(cycle = null, visualDelay = 0, reason = "relocation") {
-        barriers = generateLayout();
+        barriers = generateLayout().map(barrier => ({
+            ...barrier,
+            turnsUntilMove: randomInt(1, 4)
+        }));
         hasSpawned = barriers.length === BARRIER_COUNT;
-        turnsUntilMove = randomInt(1, 4);
         moveCycle += 1;
         if (renderTimer !== null) {
             window.clearTimeout(renderTimer);
@@ -456,12 +489,75 @@
                 cycle,
                 moveCycle,
                 reason,
-                turnsUntilMove,
+                turnsUntilMove: getNearestMoveCounter(),
                 barriers: cloneState(),
-                count: barriers.length
+                count: barriers.length,
+                movedBarrierIds: barriers.map(barrier => barrier.id)
             }
         }));
         return cloneState();
+    }
+
+    // Relocate one wall without changing the other seven. Candidate generation
+    // receives the current seven paths so the new wall cannot overlap them.
+    function relocateBarrier(index) {
+        const current = barriers[index];
+        if (!current) return false;
+
+        const otherBarriers = barriers.filter((_, otherIndex) => otherIndex !== index);
+        let candidate = null;
+        for (let attempt = 0; attempt < 12 && !candidate; attempt += 1) {
+            const proposed = makePathCandidate(current.id, otherBarriers);
+            if (proposed && geometryKey(proposed) !== geometryKey(current)) {
+                candidate = proposed;
+            }
+        }
+
+        if (!candidate) {
+            // Keep the existing valid path and retry soon if the board is too
+            // constrained to find a fresh non-overlapping route this turn.
+            current.turnsUntilMove = 1;
+            return false;
+        }
+
+        barriers[index] = {
+            ...candidate,
+            turnsUntilMove: randomInt(1, 4)
+        };
+        return true;
+    }
+
+    function advanceIndependentTimers() {
+        if (!enabled || !hasSpawned || barriers.length !== BARRIER_COUNT) return [];
+
+        const movedBarrierIds = [];
+        for (let index = 0; index < barriers.length; index += 1) {
+            const barrier = barriers[index];
+            const remaining = Number.isInteger(barrier.turnsUntilMove)
+                ? barrier.turnsUntilMove
+                : randomInt(1, 4);
+            barrier.turnsUntilMove = Math.max(0, remaining - 1);
+            if (barrier.turnsUntilMove > 0) continue;
+            if (relocateBarrier(index)) movedBarrierIds.push(barriers[index].id);
+        }
+
+        if (movedBarrierIds.length) {
+            moveCycle += 1;
+            movedBarrierIds.forEach(renderBarrier);
+            window.dispatchEvent(new CustomEvent("nullfield:mapbarrierchanged", {
+                detail: {
+                    cycle: null,
+                    moveCycle,
+                    reason: "independent-barrier-relocation",
+                    turnsUntilMove: getNearestMoveCounter(),
+                    barriers: cloneState(),
+                    count: barriers.length,
+                    movedBarrierIds
+                }
+            }));
+        }
+
+        return movedBarrierIds;
     }
 
     function validateSavedBarriers(saved) {
@@ -493,7 +589,14 @@
                 segments.push(segment);
             }
 
-            const candidate = { id: `map-barrier-${index + 1}`, segments };
+            const savedCounter = Number(source.turnsUntilMove);
+            const candidate = {
+                id: `map-barrier-${index + 1}`,
+                segments,
+                turnsUntilMove: Number.isInteger(savedCounter) && savedCounter >= 1 && savedCounter <= 4
+                    ? savedCounter
+                    : null
+            };
             const points = [];
             for (const segment of segments) {
                 const [start, end] = segmentStartEnd(segment);
@@ -513,10 +616,14 @@
         const valid = validateSavedBarriers(saved);
         barriers = valid || (spawnIfMissing ? generateLayout() : []);
         hasSpawned = barriers.length === BARRIER_COUNT;
-        const savedCounter = Number(saved?.turnsUntilMove);
-        turnsUntilMove = hasSpawned
-            ? (Number.isInteger(savedCounter) && savedCounter >= 1 && savedCounter <= 4 ? savedCounter : randomInt(1, 4))
-            : null;
+        if (hasSpawned) {
+            barriers = barriers.map(barrier => ({
+                ...barrier,
+                turnsUntilMove: Number.isInteger(barrier.turnsUntilMove)
+                    ? barrier.turnsUntilMove
+                    : randomInt(1, 4)
+            }));
+        }
         enabled = Boolean(shouldEnable);
         render();
         return serializeState();
@@ -525,7 +632,6 @@
     function reset() {
         barriers = [];
         hasSpawned = false;
-        turnsUntilMove = null;
         moveCycle = 0;
         if (renderTimer !== null) {
             window.clearTimeout(renderTimer);
@@ -552,13 +658,14 @@
         animateImpact,
         isEnabled: () => enabled,
         hasSpawned: () => hasSpawned,
-        getTurnsUntilMove: () => turnsUntilMove
+        getTurnsUntilMove: getNearestMoveCounter,
+        advanceIndependentTimers
     };
 
     window.NULLFIELD_MAP_BARRIER = api;
 
     // Generate the first random wall set when the opening seal is removed.
-    // Subsequent wall movements are driven only by the independent 1-4 turn timer.
+    // Subsequent wall movements use one independent 1-4 turn timer per barrier.
     window.addEventListener("nullfield:draftrefresh", event => {
         if (!enabled || hasSpawned) return;
         const openingSeal = document.querySelector?.("#chessboard .opening-barrier");
@@ -566,10 +673,8 @@
     });
 
     window.addEventListener("nullfield:turnchange", event => {
-        if (!enabled || !hasSpawned || !turnsUntilMove) return;
         if (event.detail?.incomeTeam !== "WHITE" && event.detail?.incomeTeam !== "BLACK") return;
-        turnsUntilMove -= 1;
-        if (turnsUntilMove <= 0) regenerate(null, 0, "random-turn-relocation");
+        advanceIndependentTimers();
     });
 
     window.addEventListener("nullfield:reset", reset);
