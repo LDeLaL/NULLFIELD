@@ -101,7 +101,7 @@
             <section class="test-space-stage" aria-label="20 by 20 test board">
                 <div class="test-space-stage-heading">
                     <strong>20 × 20 FIELD</strong>
-                    <span id="test-space-status" role="status" aria-live="polite">Select a piece, then click an empty square to place it.</span>
+                    <span id="test-space-status" role="status" aria-live="polite">Select a piece or a range marker, then click a square on the board.</span>
                 </div>
                 <div id="test-space-board" class="test-space-board" aria-label="20 by 20 test board"></div>
                 <div class="test-space-legend" aria-label="Range legend">
@@ -127,6 +127,15 @@
                     <button id="test-space-erase-mode" type="button" aria-pressed="false">⌫ ERASE</button>
                 </div>
 
+                <div class="test-space-marker-tools" aria-label="Manual range markers">
+                    <div class="test-space-marker-heading">MANUAL RANGE MARKERS</div>
+                    <div class="test-space-marker-options">
+                        <button class="test-space-marker-option" type="button" data-test-marker="move" aria-pressed="false">MOVE</button>
+                        <button class="test-space-marker-option" type="button" data-test-marker="attack" aria-pressed="false">ATTACK</button>
+                        <button class="test-space-marker-option" type="button" data-test-marker="both" aria-pressed="false">BOTH</button>
+                    </div>
+                </div>
+
                 <div class="test-space-piece-list-heading"><span>SELECT A UNIT</span><small>14 AVAILABLE</small></div>
                 <div id="test-space-piece-list" class="test-space-piece-list" aria-label="Available pieces"></div>
 
@@ -136,7 +145,7 @@
                     <small id="test-space-selected-hint">Click an empty square to place.</small>
                 </div>
 
-                <button id="test-space-clear-button" class="test-space-clear-button" type="button">CLEAR ALL UNITS</button>
+                <button id="test-space-clear-button" class="test-space-clear-button" type="button">CLEAR BOARD</button>
             </aside>
         </div>
     </section>
