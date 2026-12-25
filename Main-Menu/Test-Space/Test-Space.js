@@ -217,11 +217,8 @@
             square.classList.toggle("has-manual-marker", Boolean(marker));
             square.classList.toggle("is-selected-unit", Boolean(selected && selected.id === unit?.id));
             square.classList.toggle("is-occupied", Boolean(unit));
-            square.replaceChildren();
-            const ambientLayer = document.createElement("span");
-            ambientLayer.className = "nf-tile-ambient";
-            ambientLayer.setAttribute("aria-hidden", "true");
-            square.appendChild(ambientLayer);
+            // Reuse the single lighting overlay instead of rebuilding every tile's children.
+            square.querySelector(":scope > .test-space-piece-image")?.remove();
             window.NULLFIELD_FIELD_EFFECTS?.decorateSquare?.(square);
 
             if (unit) {
