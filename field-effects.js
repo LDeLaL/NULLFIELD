@@ -119,6 +119,10 @@
         return Math.floor(Math.random() * maxExclusive);
     }
 
+    function randomBetween(min, max) {
+        return min + Math.random() * (max - min);
+    }
+
     function pickUnique(squares, count) {
         const picked = [];
         const used = new Set();
@@ -189,45 +193,117 @@
         });
     }
 
-    function randomTileBurst(board) {
-        const cache = squareCache.get(board) || cacheBoardSquares(board);
+    function randomTileBurst(cache, patterned = false) {
         const { squares } = cache;
-        if (!squares.length) return;
+        if (!squares.length) return [];
 
         let selected;
-        const roll = Math.random();
-        if (roll < 0.16) {
-            // Occasional rows, columns, and diagonals give the lights a clear rhythm.
+        if (patterned && Math.random() < 0.36) {
+            // Rare rows, columns, and diagonals add a brief regular pattern.
             selected = randomPattern(cache);
-        } else if (roll < 0.50) {
-            selected = pickUnique(squares, 2 + randomInt(3));
         } else {
-            selected = pickUnique(squares, 1);
+            selected = pickUnique(squares, patterned ? 2 + randomInt(3) : 1);
         }
         if (!selected.length) selected = pickUnique(squares, 1);
 
-        const baseDelay = Math.random() * 0.55;
-        triggerBurst(selected.map((square, index) => ({
+        return selected.map((square, index) => ({
             square,
-            // Every tile gets its own small timing offset, including patterned bursts.
-            delay: baseDelay + Math.random() * 0.48 + index * Math.random() * 0.16,
-            duration: 900 + Math.random() * 950
-        })));
+            // Each cell gets its own independently randomized delay and duration.
+            delay: randomBetween(0.04, patterned ? 0.9 : 0.65) + index * Math.random() * 0.11,
+            duration: reducedMotion ? randomBetween(900, 1250) : randomBetween(1250, 2050)
+        }));
     }
 
     function scheduleTileEffects(board) {
-        if (!board || activeSchedulers.has(board) || reducedMotion) return;
+        if (!board || activeSchedulers.has(board)) return;
         activeSchedulers.add(board);
-        const loop = () => {
-            // Randomized pause avoids a visible repeating rhythm.
-            const wait = 1800 + Math.random() * 3900;
-            window.setTimeout(() => {
-                if (!board.isConnected) return;
-                if (boardIsVisible(board)) randomTileBurst(board);
-                loop();
-            }, wait);
+        const state = {
+            timer: null,
+            nextAt: new Map(),
+            nextPatternAt: 0,
+            wasVisible: false
         };
-        window.setTimeout(loop, 500 + Math.random() * 1700);
+
+        const loop = () => {
+            if (!board.isConnected) return;
+            if (!boardIsVisible(board)) {
+                state.wasVisible = false;
+                state.nextAt.clear();
+                state.timer = window.setTimeout(loop, 1100);
+                return;
+            }
+
+            const cache = squareCache.get(board) || cacheBoardSquares(board);
+            const { squares } = cache;
+            if (!squares.length) {
+                state.timer = window.setTimeout(loop, 800);
+                return;
+            }
+
+            const now = performance.now();
+            if (!state.wasVisible) {
+                // Show a few random cells quickly, then spread the rest over time.
+                state.nextAt.clear();
+                const earlyCells = new Set(pickUnique(squares, Math.min(10, squares.length)));
+                squares.forEach(square => {
+                    state.nextAt.set(square, now + (earlyCells.has(square)
+                        ? randomBetween(250, 1900)
+                        : randomBetween(20000, 78000)));
+                });
+                state.nextPatternAt = now + randomBetween(9000, 15000);
+                state.wasVisible = true;
+            }
+
+            const currentSquares = new Set(squares);
+            state.nextAt.forEach((_, square) => {
+                if (!currentSquares.has(square)) state.nextAt.delete(square);
+            });
+            squares.forEach(square => {
+                if (!state.nextAt.has(square)) state.nextAt.set(square, now + randomBetween(700, 4500));
+            });
+
+            const dueSquares = [];
+            let nextAt = state.nextPatternAt;
+            squares.forEach(square => {
+                const squareTime = state.nextAt.get(square);
+                if (squareTime <= now) {
+                    dueSquares.push(square);
+                } else {
+                    nextAt = Math.min(nextAt, squareTime);
+                }
+            });
+
+            // A resumed tab can have many overdue cells; stagger extras to avoid a flash wall.
+            const firingSquares = pickUnique(dueSquares, Math.min(6, dueSquares.length));
+            const firingSet = new Set(firingSquares);
+            const eventsBySquare = new Map();
+            dueSquares.forEach(square => {
+                if (firingSet.has(square)) {
+                    eventsBySquare.set(square, {
+                        square,
+                        delay: randomBetween(0.04, 0.65),
+                        duration: reducedMotion ? randomBetween(900, 1250) : randomBetween(1250, 2050)
+                    });
+                    state.nextAt.set(square, now + randomBetween(16000, 56000));
+                } else {
+                    const retryAt = now + randomBetween(1400, 5200);
+                    state.nextAt.set(square, retryAt);
+                    nextAt = Math.min(nextAt, retryAt);
+                }
+            });
+
+            if (state.nextPatternAt <= now) {
+                const patternEvents = randomTileBurst(cache, true);
+                patternEvents.forEach(event => eventsBySquare.set(event.square, event));
+                state.nextPatternAt = now + randomBetween(9000, 24000);
+                nextAt = Math.min(nextAt, state.nextPatternAt);
+            }
+
+            if (eventsBySquare.size) triggerBurst(Array.from(eventsBySquare.values()));
+            state.timer = window.setTimeout(loop, Math.max(90, nextAt - performance.now()));
+        };
+
+        state.timer = window.setTimeout(loop, 280 + Math.random() * 520);
     }
 
     function decorateBoard(board) {
