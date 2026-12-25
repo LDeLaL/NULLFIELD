@@ -3524,9 +3524,17 @@
         };
         gameState.units.push(unit);
 
-        // Keep the SUMMON PALETTE selection active after placement. The selected
-        // piece type lives in pendingSummon; selecting the newly placed board unit
-        // here would cancel repeat placement and force the player to pick it again.
+        // Keep repeat-summon mode only while the same piece remains affordable.
+        // If this purchase used the remaining coins, release placement mode so
+        // the player can select and move an existing unit with the next action.
+        // Other affordable options (including the 1-coin Barrier) remain available
+        // in the summon palette and can still be selected normally.
+        if (!gameState.cheatEnabled && gameState.coins[pending.team] < piece.cost) {
+            gameState.pendingSummon = null;
+        }
+
+        // Keep the SUMMON PALETTE selection active after placement only when
+        // another copy can still be afforded. Otherwise movement must be selectable.
         gameState.selectedUnitId = null;
         renderUnits({ type: "summon", unitId: unit.id });
         renderSummonLists();
