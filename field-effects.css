@@ -1,19 +1,20 @@
 /* ================================================================
-   NULLFIELD — FIELD ATMOSPHERE & TILE LIGHT SYSTEM
-   Strong, visible aurora motion and per-square light pulses.
+   NULLFIELD — LIVING FIELD ATMOSPHERE
    Shared by the main match and TEST SPACE.
+   Aurora is continuous and slow; tile lighting is square-shaped,
+   wave-led and deliberately sparse.
    ================================================================ */
 
-/* Full-screen atmospheric layer. It sits above the background art,
-   but below all menus, boards, pieces and controls. */
+/* Full-screen atmosphere: above the background artwork, below UI. */
 .nf-ambient-field {
     position: absolute;
     z-index: 1;
-    inset: 0;
+    inset: -5%;
     overflow: hidden;
     pointer-events: none;
     isolation: isolate;
     mix-blend-mode: screen;
+    opacity: .98;
 }
 
 #main-menu,
@@ -26,6 +27,24 @@
 #game-container::before,
 #game-container::after { z-index: 0; }
 
+/* Turn down the older, nearly-static overlays so the aurora layer is clear. */
+#game-container::before {
+    animation: none !important;
+    opacity: .42;
+}
+#game-container::after {
+    animation: none !important;
+    opacity: 0 !important;
+}
+#board-viewport::after {
+    animation: none !important;
+    opacity: 0 !important;
+}
+#board-viewport::before {
+    animation: none !important;
+    opacity: .5;
+}
+
 .nf-aurora-blob,
 .nf-aurora-ribbon,
 .nf-aurora-sweep,
@@ -35,97 +54,138 @@
     pointer-events: none;
 }
 
-/* Broad, visible aurora clouds. */
+/* Large clouds travel slowly across the field instead of simply pulsing. */
 .nf-aurora-blob {
     border-radius: 50%;
-    filter: blur(clamp(34px, 5vw, 82px));
+    filter: blur(clamp(42px, 5.4vw, 92px)) saturate(1.34);
     will-change: transform, opacity;
-    opacity: .76;
+    opacity: .82;
 }
 .nf-aurora-blob--violet {
-    width: min(82vw, 1160px);
-    height: min(66vh, 690px);
-    top: -18%;
-    left: -23%;
-    background: radial-gradient(ellipse at 48% 52%, rgba(139, 62, 255, .72) 0%, rgba(114, 58, 224, .48) 33%, rgba(96, 49, 178, .16) 59%, transparent 76%);
-    animation: nf-aurora-drift-violet 18s ease-in-out infinite alternate;
+    width: min(96vw, 1420px);
+    height: min(84vh, 860px);
+    top: -23%;
+    left: -27%;
+    background: radial-gradient(ellipse at 48% 50%,
+        rgba(151, 76, 255, .76) 0%,
+        rgba(126, 67, 238, .55) 31%,
+        rgba(101, 54, 196, .25) 55%,
+        transparent 76%);
+    animation: nf-aurora-drift-violet 34s cubic-bezier(.42,0,.58,1) infinite alternate;
 }
 .nf-aurora-blob--blue {
-    width: min(68vw, 940px);
-    height: min(61vh, 620px);
-    top: 8%;
-    right: -25%;
-    background: radial-gradient(ellipse at 50% 50%, rgba(91, 111, 255, .52) 0%, rgba(91, 87, 216, .33) 39%, rgba(116, 73, 198, .12) 62%, transparent 78%);
-    animation: nf-aurora-drift-blue 22s ease-in-out infinite alternate;
+    width: min(83vw, 1180px);
+    height: min(76vh, 760px);
+    top: -4%;
+    right: -30%;
+    background: radial-gradient(ellipse at 50% 50%,
+        rgba(89, 113, 255, .60) 0%,
+        rgba(112, 89, 237, .40) 36%,
+        rgba(118, 73, 201, .17) 60%,
+        transparent 78%);
+    animation: nf-aurora-drift-blue 41s cubic-bezier(.42,0,.58,1) infinite alternate;
 }
 .nf-aurora-blob--magenta {
-    width: min(72vw, 940px);
-    height: min(50vh, 520px);
-    right: 8%;
-    bottom: -28%;
-    background: radial-gradient(ellipse at 50% 50%, rgba(220, 81, 239, .48) 0%, rgba(157, 71, 222, .3) 38%, rgba(98, 56, 174, .1) 64%, transparent 78%);
-    animation: nf-aurora-drift-magenta 20s ease-in-out infinite alternate;
+    width: min(91vw, 1260px);
+    height: min(67vh, 700px);
+    right: -3%;
+    bottom: -35%;
+    background: radial-gradient(ellipse at 50% 50%,
+        rgba(221, 83, 241, .55) 0%,
+        rgba(164, 74, 232, .37) 39%,
+        rgba(106, 58, 190, .15) 64%,
+        transparent 80%);
+    animation: nf-aurora-drift-magenta 38s cubic-bezier(.42,0,.58,1) infinite alternate;
 }
 
-/* Long translucent curtains create an actual northern-lights-like sweep. */
+/* Wide curtains with uneven edges create a recognisable aurora shape. */
 .nf-aurora-ribbon {
-    width: 126vw;
-    height: 42vh;
-    left: -12vw;
-    top: 12%;
-    border-radius: 50%;
-    filter: blur(29px);
-    opacity: .57;
+    width: 148vw;
+    height: 66vh;
+    left: -24vw;
+    top: 1%;
+    border-radius: 48%;
+    filter: blur(17px) saturate(1.48);
+    opacity: .72;
     transform-origin: 50% 50%;
-    will-change: transform, opacity;
-    background: linear-gradient(180deg,
-        transparent 0%,
-        rgba(130, 76, 255, .02) 17%,
-        rgba(148, 88, 255, .19) 31%,
-        rgba(208, 181, 255, .29) 43%,
-        rgba(106, 97, 244, .18) 54%,
-        rgba(169, 86, 230, .09) 67%,
-        transparent 100%);
-    clip-path: polygon(0 28%, 8% 19%, 18% 29%, 29% 10%, 41% 22%, 53% 4%, 66% 24%, 77% 12%, 89% 26%, 100% 17%, 100% 77%, 88% 67%, 76% 82%, 64% 68%, 50% 90%, 38% 70%, 27% 88%, 15% 68%, 0 81%);
-    animation: nf-aurora-ribbon-flow 21s ease-in-out infinite alternate;
+    will-change: transform, opacity, background-position;
+    background:
+        repeating-linear-gradient(96deg,
+            transparent 0 7%,
+            rgba(130, 89, 255, .025) 8%,
+            rgba(204, 175, 255, .24) 9.5%,
+            rgba(119, 100, 255, .10) 11%,
+            transparent 14% 19%),
+        linear-gradient(180deg,
+            transparent 0%,
+            rgba(125, 75, 255, .12) 22%,
+            rgba(191, 147, 255, .43) 42%,
+            rgba(148, 133, 255, .30) 55%,
+            rgba(183, 93, 238, .16) 68%,
+            transparent 100%);
+    background-size: 125% 100%, 100% 100%;
+    clip-path: polygon(0 31%, 8% 18%, 17% 29%, 27% 8%, 38% 23%, 49% 5%, 61% 24%, 72% 11%, 84% 27%, 93% 15%, 100% 25%, 100% 75%, 91% 66%, 80% 82%, 68% 66%, 56% 91%, 44% 72%, 32% 89%, 20% 70%, 9% 82%, 0 69%);
+    animation: nf-aurora-ribbon-flow 32s ease-in-out infinite alternate;
 }
 .nf-aurora-ribbon--second {
-    top: 38%;
-    left: -18vw;
-    height: 34vh;
-    opacity: .43;
-    filter: blur(37px);
-    transform: rotate(-8deg) scaleX(.92);
-    background: linear-gradient(180deg,
-        transparent 0%,
-        rgba(75, 105, 255, .03) 19%,
-        rgba(117, 91, 247, .2) 37%,
-        rgba(189, 143, 255, .24) 49%,
-        rgba(174, 73, 224, .14) 64%,
-        transparent 100%);
-    animation: nf-aurora-ribbon-flow-two 27s ease-in-out infinite alternate;
+    top: 31%;
+    left: -28vw;
+    width: 154vw;
+    height: 55vh;
+    opacity: .60;
+    filter: blur(22px) saturate(1.42);
+    transform: rotate(-8deg) scaleX(.94);
+    background:
+        repeating-linear-gradient(102deg,
+            transparent 0 10%,
+            rgba(89, 119, 255, .04) 11%,
+            rgba(171, 166, 255, .22) 12.5%,
+            rgba(203, 126, 255, .08) 14%,
+            transparent 17% 24%),
+        linear-gradient(180deg,
+            transparent 0%,
+            rgba(71, 108, 255, .10) 24%,
+            rgba(132, 122, 255, .28) 45%,
+            rgba(206, 135, 255, .24) 58%,
+            rgba(174, 82, 235, .11) 72%,
+            transparent 100%);
+    background-size: 130% 100%, 100% 100%;
+    animation: nf-aurora-ribbon-flow-two 39s ease-in-out infinite alternate;
 }
 .nf-aurora-ribbon--third {
-    top: 4%;
-    left: 20vw;
-    width: 105vw;
-    height: 28vh;
-    opacity: .38;
-    filter: blur(43px);
-    background: linear-gradient(180deg, transparent, rgba(203, 151, 255, .18) 42%, rgba(91, 103, 255, .16) 56%, transparent);
-    animation: nf-aurora-ribbon-flow-three 24s ease-in-out infinite alternate;
+    top: -13%;
+    left: 13vw;
+    width: 122vw;
+    height: 42vh;
+    opacity: .47;
+    filter: blur(25px) saturate(1.52);
+    background:
+        repeating-linear-gradient(92deg,
+            transparent 0 13%,
+            rgba(221, 190, 255, .18) 14.5%,
+            rgba(104, 128, 255, .10) 16%,
+            transparent 19% 27%),
+        linear-gradient(180deg, transparent, rgba(195, 145, 255, .25) 45%, rgba(102, 129, 255, .18) 59%, transparent);
+    background-size: 120% 100%, 100% 100%;
+    animation: nf-aurora-ribbon-flow-three 36s ease-in-out infinite alternate;
 }
 
+/* A broad light current sweeps across the scene occasionally. */
 .nf-aurora-sweep {
-    top: -20%;
-    bottom: -20%;
-    left: -55%;
-    width: 34%;
+    top: -18%;
+    bottom: -18%;
+    left: -64%;
+    width: 48%;
     opacity: 0;
-    filter: blur(18px);
-    transform: skewX(-17deg);
-    background: linear-gradient(90deg, transparent, rgba(181, 146, 255, .06) 25%, rgba(227, 211, 255, .28) 50%, rgba(123, 104, 255, .11) 70%, transparent);
-    animation: nf-aurora-sweep 19s ease-in-out infinite;
+    filter: blur(25px);
+    transform: skewX(-18deg);
+    background: linear-gradient(90deg,
+        transparent,
+        rgba(154, 116, 255, .08) 24%,
+        rgba(227, 215, 255, .27) 49%,
+        rgba(136, 132, 255, .14) 68%,
+        transparent);
+    animation: nf-aurora-sweep 29s cubic-bezier(.4,0,.25,1) infinite;
 }
 
 .nf-ambient-star {
@@ -135,53 +195,60 @@
     top: var(--nf-star-y, 50%);
     border-radius: 50%;
     opacity: 0;
-    background: #f2eaff;
-    box-shadow: 0 0 7px 2px rgba(205, 174, 255, .72), 0 0 17px 4px rgba(133, 91, 255, .42);
-    animation: nf-star-drift var(--nf-star-duration, 13s) ease-in-out infinite;
+    background: #f6efff;
+    box-shadow: 0 0 7px 2px rgba(218, 193, 255, .78), 0 0 20px 5px rgba(137, 98, 255, .46);
+    animation: nf-star-drift var(--nf-star-duration, 16s) ease-in-out infinite;
     animation-delay: var(--nf-star-delay, -3s);
 }
 
 @keyframes nf-aurora-drift-violet {
-    0% { transform: translate3d(-3%, -2%, 0) scale(.94) rotate(-6deg); opacity: .56; }
-    50% { opacity: .9; }
-    100% { transform: translate3d(14%, 10%, 0) scale(1.16) rotate(7deg); opacity: .75; }
+    0% { transform: translate3d(-8%, -4%, 0) scale(.91) rotate(-8deg); opacity: .66; }
+    50% { transform: translate3d(2%, 5%, 0) scale(1.04) rotate(1deg); opacity: .94; }
+    100% { transform: translate3d(17%, 12%, 0) scale(1.15) rotate(9deg); opacity: .78; }
 }
 @keyframes nf-aurora-drift-blue {
-    0% { transform: translate3d(5%, -4%, 0) scale(1.04) rotate(8deg); opacity: .46; }
-    100% { transform: translate3d(-15%, 11%, 0) scale(.88) rotate(-9deg); opacity: .82; }
+    0% { transform: translate3d(10%, -8%, 0) scale(1.08) rotate(10deg); opacity: .58; }
+    50% { transform: translate3d(-3%, 3%, 0) scale(.98) rotate(1deg); opacity: .9; }
+    100% { transform: translate3d(-18%, 13%, 0) scale(.9) rotate(-10deg); opacity: .69; }
 }
 @keyframes nf-aurora-drift-magenta {
-    0% { transform: translate3d(7%, 4%, 0) scale(.9) rotate(5deg); opacity: .48; }
-    100% { transform: translate3d(-12%, -7%, 0) scale(1.13) rotate(-8deg); opacity: .78; }
+    0% { transform: translate3d(11%, 7%, 0) scale(.88) rotate(8deg); opacity: .56; }
+    50% { transform: translate3d(-1%, -2%, 0) scale(1.02) rotate(0deg); opacity: .82; }
+    100% { transform: translate3d(-15%, -12%, 0) scale(1.13) rotate(-8deg); opacity: .68; }
 }
 @keyframes nf-aurora-ribbon-flow {
-    0% { transform: translate3d(-5%, -9%, 0) rotate(-9deg) scaleY(.82); opacity: .28; }
-    50% { opacity: .72; }
-    100% { transform: translate3d(9%, 13%, 0) rotate(-2deg) scaleY(1.14); opacity: .54; }
+    0% { transform: translate3d(-8%, -8%, 0) rotate(-10deg) scaleY(.84); background-position: 0% 50%, 50% 50%; opacity: .46; }
+    50% { transform: translate3d(1%, 3%, 0) rotate(-5deg) scaleY(1.08); background-position: 48% 50%, 50% 50%; opacity: .78; }
+    100% { transform: translate3d(10%, 11%, 0) rotate(1deg) scaleY(.94); background-position: 100% 50%, 50% 50%; opacity: .62; }
 }
 @keyframes nf-aurora-ribbon-flow-two {
-    0% { transform: translate3d(8%, 4%, 0) rotate(7deg) scaleY(.78); opacity: .2; }
-    100% { transform: translate3d(-8%, -11%, 0) rotate(-5deg) scaleY(1.16); opacity: .64; }
+    0% { transform: translate3d(10%, 7%, 0) rotate(5deg) scaleY(.82); background-position: 100% 50%, 50% 50%; opacity: .37; }
+    50% { transform: translate3d(-1%, -2%, 0) rotate(-1deg) scaleY(1.08); background-position: 50% 50%, 50% 50%; opacity: .67; }
+    100% { transform: translate3d(-12%, -9%, 0) rotate(-8deg) scaleY(.96); background-position: 0% 50%, 50% 50%; opacity: .48; }
 }
 @keyframes nf-aurora-ribbon-flow-three {
-    0% { transform: translate3d(-7%, -4%, 0) rotate(5deg) scaleY(.75); opacity: .2; }
-    100% { transform: translate3d(10%, 8%, 0) rotate(-7deg) scaleY(1.12); opacity: .5; }
+    0% { transform: translate3d(-8%, -5%, 0) rotate(7deg) scaleY(.8); background-position: 0% 50%, 50% 50%; opacity: .27; }
+    100% { transform: translate3d(11%, 8%, 0) rotate(-6deg) scaleY(1.15); background-position: 100% 50%, 50% 50%; opacity: .54; }
 }
 @keyframes nf-aurora-sweep {
-    0%, 15% { left: -55%; opacity: 0; }
-    35% { opacity: .8; }
-    70%, 100% { left: 125%; opacity: 0; }
+    0%, 12% { left: -64%; opacity: 0; }
+    30% { opacity: .62; }
+    66%, 100% { left: 132%; opacity: 0; }
 }
 @keyframes nf-star-drift {
-    0%, 100% { opacity: 0; transform: translate3d(0, 16px, 0) scale(.55); }
-    32% { opacity: .72; }
-    58% { opacity: .22; }
-    75% { opacity: .88; transform: translate3d(18px, -22px, 0) scale(1.25); }
+    0%, 100% { opacity: 0; transform: translate3d(-4px, 14px, 0) scale(.55); }
+    28% { opacity: .42; }
+    54% { opacity: .12; }
+    76% { opacity: .76; transform: translate3d(17px, -19px, 0) scale(1.18); }
 }
 
-/* Ambient tile layer lives below pieces and tactical markers. */
+/* ================================================================
+   SQUARE LIGHTING
+   The glow fills the entire tile. There is no circular centre glow.
+   ================================================================ */
 .board-square,
 .test-space-square { isolation: isolate; }
+
 .nf-tile-ambient {
     position: absolute;
     z-index: 0;
@@ -197,114 +264,98 @@
     content: "";
     pointer-events: none;
 }
+
+/* A broad square wash driven by a slow diagonal wave across the board. */
 .nf-tile-ambient::before {
-    inset: -25%;
+    inset: 0;
     opacity: 0;
-    transform: scale(.35);
-    background: radial-gradient(ellipse at 50% 50%,
-        rgba(246, 235, 255, .98) 0%,
-        rgba(213, 179, 255, .88) 14%,
-        rgba(166, 103, 255, .67) 34%,
-        rgba(122, 74, 214, .3) 55%,
-        transparent 76%);
-    mix-blend-mode: screen;
-    animation: nf-tile-glow var(--nf-tile-duration, 11s) ease-in-out infinite;
-    animation-delay: var(--nf-tile-delay, -3s);
-}
-.nf-tile-ambient::after {
-    inset: -60%;
-    opacity: 0;
-    transform: translate3d(-55%, 55%, 0) rotate(25deg);
+    border-radius: 0;
+    transform: none;
     background: linear-gradient(135deg,
-        transparent 39%,
-        rgba(229, 207, 255, .04) 45%,
-        rgba(255, 250, 255, .92) 49.5%,
-        rgba(190, 145, 255, .78) 52%,
-        rgba(148, 114, 255, .06) 58%,
-        transparent 64%);
+        rgba(157, 104, 255, .42) 0%,
+        rgba(190, 155, 255, .30) 48%,
+        rgba(113, 100, 255, .38) 100%);
     mix-blend-mode: screen;
+    animation: nf-tile-wave var(--nf-wave-duration, 29s) ease-in-out infinite;
+    animation-delay: var(--nf-wave-delay, 0s);
+}
+.nf-tile-wave-accent .nf-tile-ambient::before {
+    background: linear-gradient(135deg,
+        rgba(177, 123, 255, .58) 0%,
+        rgba(220, 194, 255, .42) 48%,
+        rgba(121, 111, 255, .50) 100%);
+}
+@keyframes nf-tile-wave {
+    0%, 5%, 29%, 100% { opacity: 0; }
+    9% { opacity: .035; }
+    15% { opacity: var(--nf-wave-opacity, .22); }
+    20% { opacity: .075; }
+    25% { opacity: 0; }
+}
+
+/* Rare diagonal glints pass through selected tiles, with a soft leading edge. */
+.nf-tile-ambient::after {
+    inset: -38%;
+    opacity: 0;
+    transform: translate3d(-72%, 72%, 0) rotate(24deg);
+    background: linear-gradient(135deg,
+        transparent 43%,
+        rgba(230, 215, 255, .035) 47%,
+        rgba(255, 251, 255, .52) 49.3%,
+        rgba(206, 177, 255, .34) 51%,
+        rgba(158, 126, 255, .035) 54%,
+        transparent 59%);
+    mix-blend-mode: screen;
+    filter: blur(.35px);
 }
 .nf-tile-glint .nf-tile-ambient::after {
-    animation: nf-tile-glint var(--nf-glint-duration, 8s) cubic-bezier(.2,.65,.2,1) infinite;
-    animation-delay: var(--nf-glint-delay, -2s);
-}
-.nf-tile-hotspot .nf-tile-ambient::before {
-    background: radial-gradient(ellipse at 50% 50%,
-        rgba(255, 255, 255, 1) 0%,
-        rgba(237, 213, 255, .96) 17%,
-        rgba(188, 133, 255, .86) 38%,
-        rgba(137, 87, 240, .4) 62%,
-        transparent 82%);
-}
-
-@keyframes nf-tile-glow {
-    0%, 61%, 100% { opacity: 0; transform: scale(.32); }
-    69% { opacity: .16; transform: scale(.72); }
-    76% { opacity: var(--nf-tile-opacity, .78); transform: scale(1.1); }
-    83% { opacity: .22; transform: scale(1.34); }
-    89% { opacity: .04; transform: scale(1.46); }
+    animation: nf-tile-glint var(--nf-glint-duration, 18s) cubic-bezier(.34,.02,.28,1) infinite;
+    animation-delay: var(--nf-glint-delay, -4s);
 }
 @keyframes nf-tile-glint {
-    0%, 72%, 100% { opacity: 0; transform: translate3d(-58%, 58%, 0) rotate(25deg); }
-    78% { opacity: .15; }
-    84% { opacity: .92; }
-    90% { opacity: .08; transform: translate3d(55%, -55%, 0) rotate(25deg); }
+    0%, 64%, 100% { opacity: 0; transform: translate3d(-72%, 72%, 0) rotate(24deg); }
+    67% { opacity: .12; }
+    73% { opacity: .50; }
+    79% { opacity: .11; transform: translate3d(72%, -72%, 0) rotate(24deg); }
+    82% { opacity: 0; }
 }
 
-/* Random impact flash: driven by the shared JS scheduler, not gameplay. */
-.board-square.nf-random-flash,
-.test-space-square.nf-random-flash {
-    outline: 1px solid rgba(248, 232, 255, .96);
-    outline-offset: -1px;
-    box-shadow: inset 0 0 0 1px rgba(235, 212, 255, .82), inset 0 0 18px rgba(177, 112, 255, .72), 0 0 15px rgba(156, 93, 255, .8);
-}
-.nf-random-flash .nf-tile-ambient::before {
-    animation: nf-tile-random-burst .92s cubic-bezier(.12,.76,.18,1) both !important;
+/* Unpredictable flashes are short and rare, but still illuminate the whole tile. */
+.board-square.nf-random-flash .nf-tile-ambient::before,
+.test-space-square.nf-random-flash .nf-tile-ambient::before {
+    animation: nf-tile-random-flash 1.25s cubic-bezier(.18,.68,.24,1) both !important;
     animation-delay: 0s !important;
+    background: linear-gradient(135deg,
+        rgba(242, 230, 255, .76),
+        rgba(180, 135, 255, .64) 48%,
+        rgba(127, 112, 255, .52));
 }
-.nf-random-flash .nf-tile-ambient::after {
-    opacity: 1;
-    animation: nf-tile-random-cross .8s ease-out both !important;
-    animation-delay: 0s !important;
-}
-@keyframes nf-tile-random-burst {
-    0% { opacity: 0; transform: scale(.1); }
-    24% { opacity: 1; transform: scale(.9); }
-    48% { opacity: .92; transform: scale(1.35); }
-    100% { opacity: 0; transform: scale(1.8); }
-}
-@keyframes nf-tile-random-cross {
-    0% { opacity: 0; transform: translate3d(-60%, 60%, 0) rotate(25deg); }
-    25% { opacity: 1; }
-    100% { opacity: 0; transform: translate3d(70%, -70%, 0) rotate(25deg); }
+@keyframes nf-tile-random-flash {
+    0% { opacity: 0; filter: brightness(1); }
+    22% { opacity: .62; filter: brightness(1.55); }
+    43% { opacity: .34; filter: brightness(1.22); }
+    100% { opacity: 0; filter: brightness(1); }
 }
 
-/* Board frame has a more noticeable, but slow, energy pulse. */
+/* Quiet frame movement ties the board itself to the ambient atmosphere. */
 #chessboard,
 .test-space-board {
-    animation: nf-board-energy 9s ease-in-out infinite;
+    animation: nf-board-frame 21s ease-in-out infinite;
 }
-@keyframes nf-board-energy {
-    0%, 100% {
-        border-color: rgba(125, 91, 164, .9);
-        box-shadow: 0 13px 48px rgba(0, 0, 0, .48), 0 0 20px rgba(145, 86, 226, .24), 0 0 48px rgba(118, 70, 194, .12);
-    }
-    50% {
-        border-color: rgba(192, 151, 244, .98);
-        box-shadow: 0 13px 48px rgba(0, 0, 0, .48), 0 0 32px rgba(174, 112, 255, .52), 0 0 72px rgba(129, 81, 224, .25);
-    }
+@keyframes nf-board-frame {
+    0%, 100% { border-color: rgba(125, 94, 164, .88); box-shadow: 0 10px 48px rgba(0,0,0,.46), 0 0 24px rgba(152,116,200,.13); }
+    50% { border-color: rgba(174, 137, 224, .98); box-shadow: 0 10px 48px rgba(0,0,0,.46), 0 0 36px rgba(164,123,231,.25); }
 }
-
-/* Test Space's surrounding background is the same aurora field as the match. */
-.test-space-view { position: relative; z-index: 1; }
 
 @media (prefers-reduced-motion: reduce) {
-    .nf-ambient-field *,
+    .nf-aurora-blob,
+    .nf-aurora-ribbon,
+    .nf-aurora-sweep,
+    .nf-ambient-star,
     .nf-tile-ambient::before,
-    .nf-tile-ambient::after,
+    .nf-tile-glint .nf-tile-ambient::after,
     #chessboard,
     .test-space-board {
         animation: none !important;
     }
-    .nf-ambient-star { opacity: .28; }
 }
