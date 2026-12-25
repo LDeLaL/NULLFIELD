@@ -129,6 +129,7 @@
             aiTeam: otherTeam(humanTeam)
         };
         updateBadge();
+        api()?.refreshTurnUI?.();
         if (config.enabled) schedule();
     }
 
@@ -605,33 +606,33 @@
 
     function chooseAction(state) {
         const profile = currentProfile();
-        const candidates = [];
-        const legalMoves = api().getLegalActions(config.aiTeam);
 
-        for (const action of legalMoves) {
-            candidates.push({ kind: "move", action, value: scoreMove(action, state) });
-        }
-
+        // Turn priority is deliberately simple and deterministic:
+        // 1) If the AI can afford and place a unit, summon it.
+        // 2) If it cannot summon, it MUST move/attack with an existing unit.
+        // 3) Only when neither is possible may it spend an action on a tactical
+        //    ability; PASS ACTION is the final fallback after that.
         const summon = bestSummonCandidate(state, false);
-        if (summon) candidates.push({ kind: "summon", action: summon, value: summon.score });
-        else if (legalMoves.length) {
-            // With no legal summon available, use an available move even when
-            // its strategic score is below the optional pass threshold.
-            const moveCandidates = candidates.filter(candidate => candidate.kind === "move");
-            if (moveCandidates.length) return choose(moveCandidates, candidate => candidate.value);
+        if (summon) return { kind: "summon", action: summon, value: summon.score };
+
+        const legalMoves = api().getLegalActions(config.aiTeam);
+        if (legalMoves.length) {
+            const moveCandidates = legalMoves.map(action => ({
+                kind: "move",
+                action,
+                value: scoreMove(action, state)
+            }));
+            return choose(moveCandidates, candidate => candidate.value);
         }
 
         if (profile.abilities > 0) {
             const tactical = api().getTacticalOptions(config.aiTeam)
                 .map(option => ({ kind: "tactical", action: option, value: scoreTacticalOption(option, state) }))
                 .filter(candidate => candidate.value >= profile.abilityThreshold);
-            candidates.push(...tactical);
+            if (tactical.length) return choose(tactical, candidate => candidate.value);
         }
 
-        if (!candidates.length) return null;
-        const selected = choose(candidates, candidate => candidate.value);
-        if (selected && selected.value < profile.passThreshold) return null;
-        return selected;
+        return null;
     }
 
     function summonAt(piece, square, team) {
@@ -646,7 +647,7 @@
         const state = api().getState();
         if (!state || state.currentTurn !== config.aiTeam || state.phase !== "PLAY") return;
         if (state.cheatEnabled) api().finishAITurn(config.aiTeam);
-        else api().endTurn();
+        else api().passAction(config.aiTeam);
     }
 
     function attemptFallbackMove() {
@@ -682,10 +683,7 @@
         busy = true;
         try {
             let changed = false;
-            if (state.phase === "SETUP") {
-                const candidate = bestSummonCandidate(state, true);
-                if (candidate) changed = summonAt(candidate.piece, candidate.square, config.aiTeam);
-            } else if (state.phase === "PLAY") {
+            if (state.phase === "PLAY") {
                 if (api().resolvePendingAIAbility(config.aiTeam)) {
                     changed = true;
                 } else {
@@ -699,8 +697,9 @@
                     }
                 }
 
-                // A strategic AI is allowed to save its coins and pass when
-                // every available action is worse than preserving its position.
+                // If a chosen action became invalid, try a fresh legal move.
+                // With no affordable summon, movement is the required fallback.
+                // PASS ACTION is only the last resort when no move can be made.
                 const after = api().getState();
                 if (!changed && after.currentTurn === config.aiTeam && after.phase === "PLAY") {
                     if (!attemptFallbackMove()) endAITurnWhenIdle();
