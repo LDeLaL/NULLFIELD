@@ -10,6 +10,7 @@
 
     <link rel="stylesheet" href="style.css">
     <link rel="stylesheet" href="Main-Menu/Main-Menu.css">
+    <link rel="stylesheet" href="Main-Menu/Test-Space.css">
     <link rel="stylesheet" href="Main-Menu/New-Game/New-Game.css">
     <link rel="stylesheet" href="plus/AI.css">
     <link rel="stylesheet" href="Main-Menu/Continue/Continue.css">
@@ -71,12 +72,72 @@
                 <span class="menu-action-copy"><strong>PIECE ARCHIVE</strong><small>Explore every unit</small></span>
                 <span class="menu-action-arrow" aria-hidden="true">↗</span>
             </button>
+            <button id="test-space-button" class="menu-action menu-action-test-space" type="button">
+                <span class="menu-action-icon" aria-hidden="true">⌗</span>
+                <span class="menu-action-copy"><strong>TEST SPACE</strong><small>Test unit movement and attack ranges</small></span>
+                <span class="menu-action-arrow" aria-hidden="true">↗</span>
+            </button>
         </nav>
 
         <div class="menu-footer">
             <span>BUILD YOUR FIELD</span>
             <span class="menu-footer-line"></span>
             <span>PLAY WITH PURPOSE</span>
+        </div>
+    </section>
+
+    <section id="test-space-view" class="test-space-view" aria-label="Test Space" hidden>
+        <header class="test-space-header">
+            <button id="test-space-back-button" class="test-space-back-button" type="button"><span aria-hidden="true">←</span> MAIN MENU</button>
+            <div class="test-space-heading">
+                <span class="test-space-kicker">TACTICAL LAB · FREE PLACEMENT</span>
+                <h2>TEST SPACE</h2>
+                <p>Place units, inspect movement and attack ranges, and arrange the field freely.</p>
+            </div>
+            <div class="test-space-mark" aria-hidden="true">NF<span>/</span>03</div>
+        </header>
+
+        <div class="test-space-layout">
+            <section class="test-space-stage" aria-label="20 by 20 test board">
+                <div class="test-space-stage-heading">
+                    <strong>20 × 20 FIELD</strong>
+                    <span id="test-space-status" role="status" aria-live="polite">Select a piece, then click an empty square to place it.</span>
+                </div>
+                <div id="test-space-board" class="test-space-board" aria-label="20 by 20 test board"></div>
+                <div class="test-space-legend" aria-label="Range legend">
+                    <span><i class="test-space-legend-move"></i> MOVE</span>
+                    <span><i class="test-space-legend-attack"></i> ATTACK</span>
+                    <span><i class="test-space-legend-both"></i> BOTH</span>
+                </div>
+            </section>
+
+            <aside class="test-space-panel" aria-label="Test Space controls">
+                <div class="test-space-panel-heading">
+                    <div><span>FIELD TOOLS</span><h3>PIECE SETUP</h3></div>
+                    <span class="test-space-count" id="test-space-piece-count">0 UNITS</span>
+                </div>
+
+                <div class="test-space-team-switch" aria-label="Piece color for new placements">
+                    <button type="button" data-test-team="WHITE" aria-pressed="true">WHITE</button>
+                    <button type="button" data-test-team="BLACK" aria-pressed="false">BLACK</button>
+                </div>
+
+                <div class="test-space-mode-switch" aria-label="Board editing mode">
+                    <button id="test-space-place-mode" type="button" aria-pressed="true">＋ PLACE</button>
+                    <button id="test-space-erase-mode" type="button" aria-pressed="false">⌫ ERASE</button>
+                </div>
+
+                <div class="test-space-piece-list-heading"><span>SELECT A UNIT</span><small>14 AVAILABLE</small></div>
+                <div id="test-space-piece-list" class="test-space-piece-list" aria-label="Available pieces"></div>
+
+                <div class="test-space-selected" id="test-space-selected">
+                    <span class="test-space-selected-label">ACTIVE UNIT</span>
+                    <strong id="test-space-selected-name">Inn</strong>
+                    <small id="test-space-selected-hint">Click an empty square to place.</small>
+                </div>
+
+                <button id="test-space-clear-button" class="test-space-clear-button" type="button">CLEAR ALL UNITS</button>
+            </aside>
         </div>
     </section>
 
@@ -482,6 +543,7 @@
 <script src="Main-Menu/Piece-Archive/Piece-Archive.js"></script>
 <script src="Main-Menu/New-Game/New-Game.js"></script>
 <script src="Main-Menu/Continue/Continue.js"></script>
+<script src="Main-Menu/Test-Space.js"></script>
 <script src="Main-Menu/Main-Menu.js"></script>
 
 </body>
