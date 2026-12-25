@@ -21,15 +21,18 @@
     const eraseButton = document.getElementById("test-space-erase-mode");
     const clearButton = document.getElementById("test-space-clear-button");
     const teamButtons = [...document.querySelectorAll("[data-test-team]")];
+    const markerButtons = [...document.querySelectorAll("[data-test-marker]")];
 
     if (!view || !openButton || !backButton || !board || !list || !pieces.length) return;
 
     const state = {
         units: [],
+        markers: new Map(),
         selectedPiece: pieces[0],
         selectedUnitId: null,
         team: "WHITE",
         mode: "place",
+        markerType: "move",
         nextId: 1
     };
 
@@ -44,14 +47,26 @@
         if (status) status.textContent = message;
     }
 
+    function markerLabel(type) {
+        return type === "attack" ? "ATTACK" : type === "both" ? "BOTH" : "MOVE";
+    }
+
     function setMode(mode) {
         state.mode = mode;
         placeButton?.setAttribute("aria-pressed", String(mode === "place"));
         eraseButton?.setAttribute("aria-pressed", String(mode === "erase"));
+        markerButtons.forEach(button => {
+            button.setAttribute("aria-pressed", String(mode === "mark" && button.dataset.testMarker === state.markerType));
+        });
         board.classList.toggle("is-erasing", mode === "erase");
+        board.classList.toggle("is-marking", mode === "mark");
+
         if (mode === "erase") {
-            selectedHint.textContent = "Click a placed unit to remove it.";
-            setStatus("ERASE MODE · Click any placed unit to remove it.");
+            selectedHint.textContent = "Click a unit or marker to erase it.";
+            setStatus("ERASE MODE · Click a square to remove its unit and/or marker.");
+        } else if (mode === "mark") {
+            selectedHint.textContent = `${markerLabel(state.markerType)} marker · Click a square to place it; click the same marker again to remove it.`;
+            setStatus(`MARK MODE · ${markerLabel(state.markerType)} marker selected. Click a square to place it.`);
         } else {
             selectedHint.textContent = state.selectedPiece
                 ? "Click an empty square to place. Select a placed unit to inspect its range."
@@ -61,6 +76,15 @@
                 : "Select a unit from the list to place it.");
         }
         renderBoard();
+    }
+
+    function selectMarker(type) {
+        if (!["move", "attack", "both"].includes(type)) return;
+        state.markerType = type;
+        state.selectedUnitId = null;
+        setMode("mark");
+        selectedName.textContent = `${markerLabel(type)} MARKER`;
+        selectedHint.textContent = "Click a square to place the marker. Click the same marker again to remove it.";
     }
 
     function selectPiece(piece) {
@@ -181,9 +205,16 @@
             const col = Number(square.dataset.col);
             const unit = unitAt(row, col);
             const key = `${row},${col}`;
-            square.classList.toggle("is-move", ranges.moves.has(key));
-            square.classList.toggle("is-attack", ranges.attacks.has(key));
-            square.classList.toggle("is-attack-preview", ranges.previews.has(key));
+            const marker = state.markers.get(key);
+            const manualMove = marker === "move" || marker === "both";
+            const manualAttack = marker === "attack" || marker === "both";
+            const showMove = ranges.moves.has(key) || manualMove;
+            const showAttack = ranges.attacks.has(key) || manualAttack || (ranges.previews.has(key) && showMove);
+            const showAttackPreview = ranges.previews.has(key) && !manualAttack && !showMove;
+            square.classList.toggle("is-move", showMove);
+            square.classList.toggle("is-attack", showAttack);
+            square.classList.toggle("is-attack-preview", showAttackPreview);
+            square.classList.toggle("has-manual-marker", Boolean(marker));
             square.classList.toggle("is-selected-unit", Boolean(selected && selected.id === unit?.id));
             square.classList.toggle("is-occupied", Boolean(unit));
             square.replaceChildren();
@@ -202,7 +233,7 @@
             }
         });
 
-        count.textContent = `${state.units.length} ${state.units.length === 1 ? "UNIT" : "UNITS"}`;
+        count.textContent = `${state.units.length} ${state.units.length === 1 ? "UNIT" : "UNITS"} · ${state.markers.size} MARKS`;
         if (selected) {
             const piece = pieceById(selected.pieceId);
             selectedName.textContent = `${selected.team} · ${piece?.name || "Unknown"}`;
@@ -212,7 +243,10 @@
             selectedHint.textContent = "Click an empty square to place. Select a placed unit to inspect its range.";
         } else if (state.mode === "erase") {
             selectedName.textContent = "ERASE MODE";
-            selectedHint.textContent = "Click a placed unit to remove it.";
+            selectedHint.textContent = "Click a unit or marker to erase it.";
+        } else if (state.mode === "mark") {
+            selectedName.textContent = `${markerLabel(state.markerType)} MARKER`;
+            selectedHint.textContent = "Click a square to place the marker. Click the same marker again to remove it.";
         }
     }
 
@@ -222,13 +256,33 @@
         const row = Number(square.dataset.row);
         const col = Number(square.dataset.col);
         const existing = unitAt(row, col);
+        const key = `${row},${col}`;
 
         if (state.mode === "erase") {
-            if (!existing) return;
-            const piece = pieceById(existing.pieceId);
-            state.units = state.units.filter(unit => unit.id !== existing.id);
-            if (state.selectedUnitId === existing.id) state.selectedUnitId = null;
-            setStatus(`${existing.team} ${piece?.name || "Unit"} removed from ${coordinate(row, col)}.`);
+            const removedMarker = state.markers.delete(key);
+            let removedUnit = false;
+            if (existing) {
+                const piece = pieceById(existing.pieceId);
+                state.units = state.units.filter(unit => unit.id !== existing.id);
+                if (state.selectedUnitId === existing.id) state.selectedUnitId = null;
+                setStatus(`${existing.team} ${piece?.name || "Unit"} removed from ${coordinate(row, col)}${removedMarker ? " with its marker" : ""}.`);
+                removedUnit = true;
+            }
+            if (!removedUnit && removedMarker) setStatus(`Marker removed from ${coordinate(row, col)}.`);
+            if (!removedUnit && !removedMarker) return;
+            renderBoard();
+            return;
+        }
+
+        if (state.mode === "mark") {
+            const currentMarker = state.markers.get(key);
+            if (currentMarker === state.markerType) {
+                state.markers.delete(key);
+                setStatus(`${markerLabel(state.markerType)} marker removed from ${coordinate(row, col)}.`);
+            } else {
+                state.markers.set(key, state.markerType);
+                setStatus(`${markerLabel(state.markerType)} marker placed at ${coordinate(row, col)}.`);
+            }
             renderBoard();
             return;
         }
@@ -307,12 +361,16 @@
     eraseButton?.addEventListener("click", () => setMode("erase"));
     clearButton?.addEventListener("click", () => {
         state.units = [];
+        state.markers.clear();
         state.selectedUnitId = null;
         setMode("place");
         setStatus("The test board has been cleared.");
     });
     teamButtons.forEach(button => {
         button.addEventListener("click", () => selectTeam(button.dataset.testTeam));
+    });
+    markerButtons.forEach(button => {
+        button.addEventListener("click", () => selectMarker(button.dataset.testMarker));
     });
 
     createBoard();
