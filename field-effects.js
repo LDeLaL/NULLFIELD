@@ -1,8 +1,8 @@
 /* ================================================================
    NULLFIELD — SHARED FIELD EFFECTS (V5)
-   The background aurora is intentionally kept as in V4.
-   Board lighting combines overlapping tile waves, random groups,
-   and orderly geometric flashes. Visual-only; no game-state changes.
+   Shared background aurora and randomized board lighting.
+   Most flashes are single tiles or small groups; geometric bursts are rare.
+   Visual-only; no game-state changes.
    ================================================================ */
 (() => {
     "use strict";
@@ -15,6 +15,7 @@
     ].filter(Boolean);
     const activeSchedulers = new WeakSet();
     const activeObservers = new WeakSet();
+    const squareCache = new WeakMap();
 
     // Keep the existing V4 aurora composition unchanged.
     function buildAmbientField(host, name) {
@@ -52,8 +53,8 @@
         secondSweep.className = "nf-aurora-sweep nf-aurora-sweep--second";
         field.appendChild(secondSweep);
 
-        // Stable positions make the ambient dust feel continuous between views.
-        let seed = name === "game" ? 9137 : 5279;
+        // Use the same stable dust positions in the menu and the live match.
+        let seed = 5279;
         const random = () => {
             seed = (seed * 48271) % 2147483647;
             return seed / 2147483647;
@@ -69,12 +70,6 @@
             field.appendChild(star);
         }
         host.prepend(field);
-    }
-
-    function tileSeed(row, col) {
-        let value = ((row + 17) * 73856093) ^ ((col + 31) * 19349663) ^ ((row * col + 11) * 83492791);
-        value = Math.abs(value | 0);
-        return value >>> 0;
     }
 
     function ensureLayer(square, className) {
@@ -98,47 +93,126 @@
     }
 
     function boardIsVisible(board) {
-        if (!board || !board.isConnected || board.closest("[hidden]")) return false;
+        if (!board || !board.isConnected || board.closest("[hidden]") || document.visibilityState === "hidden") return false;
         return true;
     }
 
-    function pickUnique(source, count) {
-        const pool = source.slice();
+    function cacheBoardSquares(board) {
+        const squares = Array.from(board.querySelectorAll(BOARD_SQUARE_SELECTOR));
+        const byPosition = new Map();
+        let rowCount = 0;
+        let colCount = 0;
+        squares.forEach(square => {
+            const row = Number(square.dataset.row);
+            const col = Number(square.dataset.col);
+            if (!Number.isInteger(row) || !Number.isInteger(col)) return;
+            byPosition.set(`${row},${col}`, square);
+            rowCount = Math.max(rowCount, row + 1);
+            colCount = Math.max(colCount, col + 1);
+        });
+        const cache = { squares, byPosition, rowCount, colCount };
+        squareCache.set(board, cache);
+        return cache;
+    }
+
+    function randomInt(maxExclusive) {
+        return Math.floor(Math.random() * maxExclusive);
+    }
+
+    function pickUnique(squares, count) {
         const picked = [];
-        while (pool.length && picked.length < count) {
-            picked.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+        const used = new Set();
+        const target = Math.min(count, squares.length);
+        while (picked.length < target) {
+            const index = randomInt(squares.length);
+            if (used.has(index)) continue;
+            used.add(index);
+            picked.push(squares[index]);
         }
         return picked;
     }
 
-    function triggerSquare(square, delay = 0, duration = 1500) {
-        if (!square?.isConnected) return;
-        const nextToken = String((Number(square.dataset.nfRandomFlashToken) || 0) + 1);
-        square.dataset.nfRandomFlashToken = nextToken;
-        square.style.setProperty("--nf-event-delay", `${delay.toFixed(3)}s`);
-        square.style.setProperty("--nf-flash-duration", `${duration.toFixed(0)}ms`);
-        square.classList.remove("nf-random-flash");
-        // Restart only this tile's one-shot animation.
-        void square.offsetWidth;
-        square.classList.add("nf-random-flash");
-        window.setTimeout(() => {
-            if (square.dataset.nfRandomFlashToken !== nextToken) return;
+    function randomPattern(cache) {
+        const { byPosition, rowCount, colCount } = cache;
+        if (rowCount < 2 || colCount < 2) return [];
+        const length = Math.min(3 + randomInt(3), rowCount, colCount);
+        const pattern = randomInt(4);
+        const squares = [];
+
+        if (pattern === 0) {
+            const row = randomInt(rowCount);
+            const startCol = randomInt(Math.max(1, colCount - length + 1));
+            for (let offset = 0; offset < length; offset += 1) {
+                squares.push(byPosition.get(`${row},${startCol + offset}`));
+            }
+        } else if (pattern === 1) {
+            const col = randomInt(colCount);
+            const startRow = randomInt(Math.max(1, rowCount - length + 1));
+            for (let offset = 0; offset < length; offset += 1) {
+                squares.push(byPosition.get(`${startRow + offset},${col}`));
+            }
+        } else {
+            const startRow = pattern === 2
+                ? randomInt(Math.max(1, rowCount - length + 1))
+                : length - 1 + randomInt(Math.max(1, rowCount - length + 1));
+            const startCol = randomInt(Math.max(1, colCount - length + 1));
+            for (let offset = 0; offset < length; offset += 1) {
+                const row = pattern === 2 ? startRow + offset : startRow - offset;
+                squares.push(byPosition.get(`${row},${startCol + offset}`));
+            }
+        }
+        return squares.filter(Boolean);
+    }
+
+    function triggerBurst(events) {
+        const prepared = events.map(({ square, delay, duration }) => {
+            const token = String((Number(square.dataset.nfRandomFlashToken) || 0) + 1);
+            square.dataset.nfRandomFlashToken = token;
+            square.style.setProperty("--nf-event-delay", `${delay.toFixed(3)}s`);
+            square.style.setProperty("--nf-flash-duration", `${duration.toFixed(0)}ms`);
             square.classList.remove("nf-random-flash");
-            square.style.removeProperty("--nf-event-delay");
-            square.style.removeProperty("--nf-flash-duration");
-        }, delay * 1000 + duration + 100);
+            return { square, delay, duration, token };
+        });
+
+        // Restart the selected tiles together without forcing a layout read for each one.
+        window.requestAnimationFrame(() => {
+            prepared.forEach(({ square, delay, duration, token }) => {
+                if (!square.isConnected || square.dataset.nfRandomFlashToken !== token) return;
+                square.classList.add("nf-random-flash");
+                window.setTimeout(() => {
+                    if (square.dataset.nfRandomFlashToken !== token) return;
+                    square.classList.remove("nf-random-flash");
+                    square.style.removeProperty("--nf-event-delay");
+                    square.style.removeProperty("--nf-flash-duration");
+                }, delay * 1000 + duration + 120);
+            });
+        });
     }
 
     function randomTileBurst(board) {
-        const squares = Array.from(board.querySelectorAll(BOARD_SQUARE_SELECTOR));
+        const cache = squareCache.get(board) || cacheBoardSquares(board);
+        const { squares } = cache;
         if (!squares.length) return;
-        // Keep each event sparse: one to three fully illuminated square tiles.
-        const count = 1 + Math.floor(Math.random() * 3);
-        pickUnique(squares, count).forEach((square, index) => {
-            const delay = Math.random() * 1.25 + index * (0.12 + Math.random() * 0.42);
-            const duration = 1050 + Math.random() * 1450;
-            triggerSquare(square, delay, duration);
-        });
+
+        let selected;
+        const roll = Math.random();
+        if (roll < 0.16) {
+            // Occasional rows, columns, and diagonals give the lights a clear rhythm.
+            selected = randomPattern(cache);
+        } else if (roll < 0.50) {
+            selected = pickUnique(squares, 2 + randomInt(3));
+        } else {
+            selected = pickUnique(squares, 1);
+        }
+        if (!selected.length) selected = pickUnique(squares, 1);
+
+        const baseDelay = Math.random() * 0.55;
+        triggerBurst(selected.map((square, index) => ({
+            square,
+            // Every tile gets its own small timing offset, including patterned bursts.
+            delay: baseDelay + Math.random() * 0.48 + index * Math.random() * 0.16,
+            duration: 900 + Math.random() * 950
+        })));
     }
 
     function scheduleTileEffects(board) {
@@ -146,19 +220,20 @@
         activeSchedulers.add(board);
         const loop = () => {
             // Randomized pause avoids a visible repeating rhythm.
-            const wait = 2600 + Math.random() * 6800;
+            const wait = 1800 + Math.random() * 3900;
             window.setTimeout(() => {
                 if (!board.isConnected) return;
                 if (boardIsVisible(board)) randomTileBurst(board);
                 loop();
             }, wait);
         };
-        window.setTimeout(loop, 900 + Math.random() * 5200);
+        window.setTimeout(loop, 500 + Math.random() * 1700);
     }
 
     function decorateBoard(board) {
         if (!board) return;
-        board.querySelectorAll(BOARD_SQUARE_SELECTOR).forEach(decorateSquare);
+        const cache = cacheBoardSquares(board);
+        cache.squares.forEach(decorateSquare);
         observeBoard(board);
         scheduleTileEffects(board);
     }
@@ -168,6 +243,7 @@
         activeObservers.add(board);
         const observer = new MutationObserver(records => {
             const changedSquares = new Set();
+            let boardSquaresChanged = false;
             records.forEach(record => {
                 const targetSquare = record.target.nodeType === 1
                     ? record.target.closest?.(BOARD_SQUARE_SELECTOR)
@@ -175,10 +251,20 @@
                 if (targetSquare) changedSquares.add(targetSquare);
                 record.addedNodes.forEach(node => {
                     if (node.nodeType !== 1) return;
+                    if (record.target === board && (node.matches?.(BOARD_SQUARE_SELECTOR) || node.querySelector?.(BOARD_SQUARE_SELECTOR))) {
+                        boardSquaresChanged = true;
+                    }
                     if (node.matches?.(BOARD_SQUARE_SELECTOR)) changedSquares.add(node);
                     node.querySelectorAll?.(BOARD_SQUARE_SELECTOR).forEach(square => changedSquares.add(square));
                 });
+                record.removedNodes.forEach(node => {
+                    if (record.target === board && node.nodeType === 1 &&
+                        (node.matches?.(BOARD_SQUARE_SELECTOR) || node.querySelector?.(BOARD_SQUARE_SELECTOR))) {
+                        boardSquaresChanged = true;
+                    }
+                });
             });
+            if (boardSquaresChanged) cacheBoardSquares(board);
             changedSquares.forEach(decorateSquare);
         });
         observer.observe(board, { childList: true, subtree: true });
