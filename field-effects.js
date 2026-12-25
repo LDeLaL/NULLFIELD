@@ -44,6 +44,10 @@
         sweep.className = "nf-aurora-sweep";
         field.appendChild(sweep);
 
+        const secondSweep = document.createElement("span");
+        secondSweep.className = "nf-aurora-sweep nf-aurora-sweep--second";
+        field.appendChild(secondSweep);
+
         // A restrained field of drifting dust-lights. Their positions and phases
         // are deterministic so a screen does not reshuffle on every redraw.
         let seed = name === "game" ? 9137 : 5279;
@@ -51,14 +55,14 @@
             seed = (seed * 48271) % 2147483647;
             return seed / 2147483647;
         };
-        for (let i = 0; i < 24; i += 1) {
+        for (let i = 0; i < 32; i += 1) {
             const star = document.createElement("i");
             star.className = "nf-ambient-star";
             star.style.setProperty("--nf-star-x", `${(random() * 96 + 2).toFixed(2)}%`);
             star.style.setProperty("--nf-star-y", `${(random() * 94 + 3).toFixed(2)}%`);
-            star.style.setProperty("--nf-star-size", `${(random() * 1.8 + .7).toFixed(2)}px`);
-            star.style.setProperty("--nf-star-duration", `${(random() * 10 + 13).toFixed(2)}s`);
-            star.style.setProperty("--nf-star-delay", `-${(random() * 23).toFixed(2)}s`);
+            star.style.setProperty("--nf-star-size", `${(random() * 2.0 + .8).toFixed(2)}px`);
+            star.style.setProperty("--nf-star-duration", `${(random() * 9 + 11).toFixed(2)}s`);
+            star.style.setProperty("--nf-star-delay", `-${(random() * 25).toFixed(2)}s`);
             field.appendChild(star);
         }
         host.prepend(field);
@@ -86,24 +90,28 @@
             square.prepend(layer);
         }
 
-        // Every square participates in one broad diagonal wave. Only a modest
-        // subset gets an extra-bright wave or a travelling glint.
+        // Every square participates in the diagonal wave. A larger subset
+        // receives a brighter pass or a travelling glint for visual variety.
         square.classList.add("nf-ambient-square");
-        square.classList.toggle("nf-tile-wave-accent", seed % 7 === 2);
-        square.classList.toggle("nf-tile-glint", seed % 19 === 3);
+        square.classList.toggle("nf-tile-wave-accent", seed % 5 === 2);
+        square.classList.toggle("nf-tile-wave-boost", seed % 9 === 5);
+        square.classList.toggle("nf-tile-glint", seed % 12 === 3);
 
         if (square.dataset.nfAmbientReady !== "true") {
-            const jitter = ((seed >>> 10) % 1000) / 1000 * .34;
-            const waveDelay = (row + col) * .19 + jitter;
-            const waveOpacity = square.classList.contains("nf-tile-wave-accent")
-                ? (.29 + ((seed >>> 18) % 100) / 1000)
-                : (.18 + ((seed >>> 18) % 100) / 1500);
-            const glintDelay = ((seed >>> 5) % 9000) / 1000;
-            const glintDuration = 19 + ((seed >>> 14) % 700) / 100;
+            const jitter = ((seed >>> 10) % 1000) / 1000 * .42;
+            const waveDelay = (row + col) * .115 + jitter;
+            const waveOpacity = square.classList.contains("nf-tile-wave-boost")
+                ? (.43 + ((seed >>> 18) % 100) / 1000)
+                : square.classList.contains("nf-tile-wave-accent")
+                    ? (.36 + ((seed >>> 18) % 100) / 1000)
+                    : (.27 + ((seed >>> 18) % 100) / 1400);
+            const glintDelay = ((seed >>> 5) % 8000) / 1000;
+            const glintDuration = 14 + ((seed >>> 14) % 650) / 100;
 
             square.style.setProperty("--nf-wave-delay", `${waveDelay.toFixed(2)}s`);
-            square.style.setProperty("--nf-wave-duration", "30s");
+            square.style.setProperty("--nf-wave-duration", "22s");
             square.style.setProperty("--nf-wave-opacity", waveOpacity.toFixed(2));
+            square.style.setProperty("--nf-wave-mid-opacity", (waveOpacity * .72).toFixed(2));
             square.style.setProperty("--nf-glint-delay", `-${glintDelay.toFixed(2)}s`);
             square.style.setProperty("--nf-glint-duration", `${glintDuration.toFixed(2)}s`);
             square.dataset.nfAmbientReady = "true";
@@ -121,26 +129,26 @@
         activeSchedulers.add(board);
 
         const loop = () => {
-            // Much slower than the previous version: flashes are occasional
-            // accents, while the wave provides the continuous visual rhythm.
+            // The diagonal wave remains the main rhythm; random flashes now
+            // add a little more life without turning the board into a strobe.
             window.setTimeout(() => {
                 if (!board.isConnected) return;
                 if (boardIsVisible(board)) {
                     const squares = board.querySelectorAll(".board-square, .test-space-square");
                     if (squares.length) {
-                        const count = Math.random() < .08 ? 2 : 1;
+                        const count = Math.random() < .22 ? 2 : 1;
                         for (let i = 0; i < count; i += 1) {
                             const square = squares[Math.floor(Math.random() * squares.length)];
                             if (!square) continue;
                             square.classList.remove("nf-random-flash");
                             void square.offsetWidth;
                             square.classList.add("nf-random-flash");
-                            window.setTimeout(() => square.classList.remove("nf-random-flash"), 1300);
+                            window.setTimeout(() => square.classList.remove("nf-random-flash"), 1500);
                         }
                     }
                 }
                 loop();
-            }, 3800 + Math.random() * 2700);
+            }, 2200 + Math.random() * 1800);
         };
         loop();
     }
