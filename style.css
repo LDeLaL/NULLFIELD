@@ -1087,71 +1087,14 @@ button:focus-visible { outline: 2px solid var(--purple-light); outline-offset: 2
     54%, 100% { transform: translateX(350%) skewX(-13deg); opacity: 0; }
 }
 
-/* A sparse, coordinate-seeded selection of tiles gently changes tint. */
-.board-square.ambient-pulse.light-square {
-    --ambient-rest-color: var(--board-light);
-    --ambient-glow-color: color-mix(in srgb, var(--board-light) 74%, #B98AEF);
-    animation: nullfield-square-breathe var(--ambient-duration, 10s) ease-in-out infinite;
-    animation-delay: var(--ambient-delay, -2s);
-}
-.board-square.ambient-pulse.dark-square {
-    --ambient-rest-color: var(--board-dark);
-    --ambient-glow-color: color-mix(in srgb, var(--board-dark) 80%, #E9D8FF);
-    animation: nullfield-square-breathe var(--ambient-duration, 10s) ease-in-out infinite;
-    animation-delay: var(--ambient-delay, -2s);
-}
-@keyframes nullfield-square-breathe {
-    0%, 100% { background-color: var(--ambient-rest-color); }
-    39% { background-color: var(--ambient-glow-color); }
-    53% { background-color: var(--ambient-rest-color); }
-}
-
-/* A few individual tiles receive a small glint. Pieces and range markers stay above it. */
-.board-square .square-ambient-glint {
-    position: absolute;
-    z-index: 1;
-    inset: -28%;
-    display: block;
-    pointer-events: none;
-    opacity: 0;
-    background: linear-gradient(132deg,
-        transparent 39%,
-        rgba(245, 231, 255, .02) 45%,
-        rgba(245, 231, 255, .30) 50%,
-        rgba(194, 157, 244, .10) 54%,
-        transparent 61%);
-    transform: translate3d(-20%, -20%, 0);
-    animation: nullfield-square-glint 18s ease-in-out infinite;
-    animation-delay: var(--ambient-delay, -4s);
-}
-@keyframes nullfield-square-glint {
-    0%, 66%, 100% { opacity: 0; transform: translate3d(-22%, -22%, 0); }
-    76% { opacity: .72; }
-    88% { opacity: 0; transform: translate3d(22%, 22%, 0); }
-}
-
-/* The field border softly breathes to tie the board into the purple atmosphere. */
-#chessboard {
-    animation: nullfield-board-frame 17s ease-in-out infinite;
-}
-@keyframes nullfield-board-frame {
-    0%, 100% {
-        border-color: #6D548B;
-        box-shadow: 0 10px 48px rgba(0,0,0,.48), 0 0 23px rgba(152,116,200,.13);
-    }
-    50% {
-        border-color: #9272B5;
-        box-shadow: 0 10px 48px rgba(0,0,0,.48), 0 0 34px rgba(166,124,221,.24);
-    }
-}
+/* Board-frame breathing is handled by the lightweight field-effects layer. */
 
 @media (prefers-reduced-motion: reduce) {
     .field-ambient-orb,
     .field-ambient-dust,
     .field-ambient-sweep,
     #chessboard,
-    .board-square.ambient-pulse,
-    .board-square .square-ambient-glint {
+    .nf-tile-event {
         animation: none !important;
     }
 }
