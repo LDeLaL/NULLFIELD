@@ -58,7 +58,7 @@
         linear-gradient(rgba(0, 0, 0, .19), rgba(0, 0, 0, .19));
 }
 
-/* Blackout desaturates map walls only. Their own relocation timers, scan
+/* Blackout darkens and desaturates map walls. Their relocation timers, scan
    animations, glitch fragments, and geometry are left completely untouched. */
 .map-barrier-layer,
 .opening-barrier {
@@ -66,7 +66,9 @@
 }
 body.nf-blackout-active .map-barrier-layer,
 body.nf-blackout-active .opening-barrier {
-    filter: grayscale(1) saturate(0);
+    /* Blackout removes color AND cuts luminance so both existing and newly
+       rendered walls remain visibly dim for the entire anomaly. */
+    filter: grayscale(1) saturate(0) brightness(.38);
 }
 
 .nf-blackout-title {
