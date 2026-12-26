@@ -728,11 +728,12 @@ button:focus-visible { outline: 2px solid var(--purple-light); outline-offset: 2
     flex-direction: column;
     align-items: stretch;
     gap: 6px;
-    width: 132px;
+    width: 164px;
     pointer-events: auto;
 }
 #restart-button,
 #cheat-toggle-button,
+#cheat-remove-barriers-button,
 #board-theme-toggle-button {
     position: static;
     width: 100%;
@@ -751,8 +752,37 @@ button:focus-visible { outline: 2px solid var(--purple-light); outline-offset: 2
 #restart-button:hover { border-color: var(--danger); color: var(--danger); }
 #board-theme-toggle-button { border-color: rgba(197,167,242,.48); }
 #board-theme-toggle-button:hover { border-color: var(--purple-light); color: var(--purple-light); }
+#cheat-button-row {
+    display: grid;
+    grid-template-columns: .82fr 1.18fr;
+    gap: 5px;
+    width: 100%;
+}
+#cheat-button-row button {
+    min-width: 0;
+    min-height: 34px;
+    padding: 4px 5px;
+    font-size: 8px;
+    line-height: 1.05;
+    white-space: normal;
+}
 #cheat-toggle-button { border-color: rgba(197,167,242,.48); }
 #cheat-toggle-button:hover { border-color: var(--purple-light); color: var(--purple-light); }
+#cheat-remove-barriers-button {
+    border-color: rgba(225,105,126,.5);
+    color: #f2c6d0;
+    background: rgba(53,27,39,.96);
+}
+#cheat-remove-barriers-button:hover:not(:disabled) {
+    border-color: #e77c91;
+    color: #fff0f3;
+    background: rgba(105,39,58,.96);
+}
+#cheat-remove-barriers-button:disabled {
+    opacity: .38;
+    cursor: not-allowed;
+}
+#cheat-remove-barriers-button[hidden] { display: none; }
 #cheat-toggle-button.cheat-active {
     color: #F0D9FF;
     border-color: #B88AF2;
@@ -813,8 +843,10 @@ button:focus-visible { outline: 2px solid var(--purple-light); outline-offset: 2
 }
 
 @media (max-width: 650px) {
-    #top-bar-tools { top: 2px; right: 6px; width: 94px; gap: 5px; }
-    #restart-button, #cheat-toggle-button { min-height: 29px; padding: 0 6px; font-size: 8px; }
+    #top-bar-tools { top: 2px; right: 6px; width: 138px; gap: 5px; }
+    #restart-button, #cheat-toggle-button, #cheat-remove-barriers-button { min-height: 29px; padding: 0 5px; font-size: 7px; }
+    #cheat-button-row { gap: 4px; }
+    #cheat-button-row button { min-height: 30px; padding: 3px 3px; font-size: 7px; }
     #cheat-controls { padding: 6px; gap: 4px; }
     #cheat-controls label { font-size: 7px; }
     #cheat-turn-select { min-height: 26px; font-size: 8px; }
