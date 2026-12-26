@@ -13,43 +13,50 @@
             noise: 3.2, randomness: 0.34, candidateWindow: 6, think: 360,
             combat: 0.38, defense: 0.30, positioning: 0.24, economy: 0.05,
             mining: 0.00, synergy: 0.00, saving: 0.02, abilities: 0.00,
-            awareness: 0.16, abilityThreshold: Infinity, planning: 0.10, passThreshold: -2
+            awareness: 0.16, abilityThreshold: Infinity, planning: 0.10, passThreshold: -2,
+            moveBias: 0.05, summonActionTax: 0.15, barrierPenalty: 4.0
         },
         novice: {
             noise: 1.9, randomness: 0.22, candidateWindow: 5, think: 420,
             combat: 0.58, defense: 0.48, positioning: 0.40, economy: 0.20,
             mining: 0.12, synergy: 0.12, saving: 0.16, abilities: 0.08,
-            awareness: 0.30, abilityThreshold: 12, planning: 0.30, passThreshold: -1
+            awareness: 0.30, abilityThreshold: 12, planning: 0.30, passThreshold: -1,
+            moveBias: 0.18, summonActionTax: 0.45, barrierPenalty: 5.0
         },
         casual: {
             noise: 1.05, randomness: 0.13, candidateWindow: 4, think: 500,
             combat: 0.72, defense: 0.68, positioning: 0.62, economy: 0.45,
             mining: 0.38, synergy: 0.38, saving: 0.38, abilities: 0.32,
-            awareness: 0.48, abilityThreshold: 8.5, planning: 0.52, passThreshold: -0.2
+            awareness: 0.48, abilityThreshold: 8.5, planning: 0.52, passThreshold: -0.2,
+            moveBias: 0.34, summonActionTax: 0.85, barrierPenalty: 6.0
         },
         tactical: {
             noise: 0.62, randomness: 0.075, candidateWindow: 3, think: 600,
             combat: 0.84, defense: 0.82, positioning: 0.78, economy: 0.62,
             mining: 0.58, synergy: 0.60, saving: 0.58, abilities: 0.66,
-            awareness: 0.66, abilityThreshold: 5.7, planning: 0.72, passThreshold: 0
+            awareness: 0.66, abilityThreshold: 5.7, planning: 0.72, passThreshold: 0,
+            moveBias: 0.55, summonActionTax: 1.35, barrierPenalty: 7.0
         },
         strategic: {
             noise: 0.34, randomness: 0.035, candidateWindow: 2, think: 690,
             combat: 0.92, defense: 0.92, positioning: 0.88, economy: 0.82,
             mining: 0.82, synergy: 0.82, saving: 0.82, abilities: 0.84,
-            awareness: 0.82, abilityThreshold: 3.8, planning: 0.88, passThreshold: 0.2
+            awareness: 0.82, abilityThreshold: 3.8, planning: 0.88, passThreshold: 0.2,
+            moveBias: 0.78, summonActionTax: 1.9, barrierPenalty: 8.0
         },
         expert: {
             noise: 0.16, randomness: 0.012, candidateWindow: 1, think: 780,
             combat: 0.98, defense: 0.98, positioning: 0.96, economy: 0.95,
             mining: 0.95, synergy: 0.95, saving: 0.95, abilities: 0.96,
-            awareness: 0.94, abilityThreshold: 2.4, planning: 0.97, passThreshold: 0.25
+            awareness: 0.94, abilityThreshold: 2.4, planning: 0.97, passThreshold: 0.25,
+            moveBias: 1.02, summonActionTax: 2.5, barrierPenalty: 9.0
         },
         null: {
             noise: 0.035, randomness: 0.001, candidateWindow: 1, think: 900,
             combat: 1, defense: 1, positioning: 1, economy: 1,
             mining: 1, synergy: 1, saving: 1, abilities: 1,
-            awareness: 1, abilityThreshold: 1.25, planning: 1, passThreshold: 0.3
+            awareness: 1, abilityThreshold: 1.25, planning: 1, passThreshold: 0.3,
+            moveBias: 1.25, summonActionTax: 3.0, barrierPenalty: 10.0
         }
     };
 
@@ -92,6 +99,8 @@
 
     const api = () => window.NULLFIELD;
     const threatCache = new Map();
+    const teamUnitCache = new WeakMap();
+    const purchaseCatalogCache = new WeakMap();
     const currentProfile = () => PROFILES[config.level] || PROFILES.casual;
     const otherTeam = team => team === "WHITE" ? "BLACK" : "WHITE";
     const valueOfPiece = pieceOrId => {
@@ -181,7 +190,15 @@
     }
 
     function getTeamUnits(state, team) {
-        return state.units.filter(unit => unit.team === team);
+        let byTeam = teamUnitCache.get(state);
+        if (!byTeam) {
+            byTeam = {
+                WHITE: state.units.filter(unit => unit.team === "WHITE"),
+                BLACK: state.units.filter(unit => unit.team === "BLACK")
+            };
+            teamUnitCache.set(state, byTeam);
+        }
+        return byTeam[team] || [];
     }
 
     function getMinerCount(state, team = config.aiTeam) {
@@ -202,15 +219,26 @@
     }
 
     function getBestFuturePurchase(state, remainingCoins) {
-        const catalog = getCatalog(state);
-        const unaffordable = catalog.filter(piece => piece.cost > remainingCoins);
-        if (!unaffordable.length) return null;
-        return unaffordable
-            .map(piece => ({
+        let catalog = purchaseCatalogCache.get(state);
+        if (!catalog) {
+            catalog = getCatalog(state).map(piece => ({
                 piece,
-                power: valueOfPiece(piece) * 0.72 + (Number(piece.attack) || 0) * 0.26 + (Number(piece.health) || 1) * 0.12 + 1.4
-            }))
-            .sort((a, b) => (b.power / Math.max(1, b.piece.cost)) - (a.power / Math.max(1, a.piece.cost)))[0] || null;
+                power: valueOfPiece(piece) * 0.72 + (Number(piece.attack) || 0) * 0.26 +
+                    (Number(piece.health) || 1) * 0.12 + 1.4
+            }));
+            purchaseCatalogCache.set(state, catalog);
+        }
+        let best = null;
+        let bestEfficiency = -Infinity;
+        for (const candidate of catalog) {
+            if (candidate.piece.cost <= remainingCoins) continue;
+            const efficiency = candidate.power / Math.max(1, candidate.piece.cost);
+            if (efficiency > bestEfficiency) {
+                best = candidate;
+                bestEfficiency = efficiency;
+            }
+        }
+        return best;
     }
 
     function getEnemyThreats(team, row, col) {
@@ -222,10 +250,20 @@
     }
 
     function expectedDamage(threats) {
-        return threats
-            .map(unit => Math.max(0, Number(unit.attack) || 0))
-            .sort((a, b) => b - a)
-            .reduce((sum, damage, index) => sum + damage * (index === 0 ? 1 : index === 1 ? 0.45 : 0.18), 0);
+        let highest = 0;
+        let second = 0;
+        let total = 0;
+        for (const unit of threats) {
+            const damage = Math.max(0, Number(unit.attack) || 0);
+            total += damage;
+            if (damage > highest) {
+                second = highest;
+                highest = damage;
+            } else if (damage > second) {
+                second = damage;
+            }
+        }
+        return highest + second * 0.45 + Math.max(0, total - highest - second) * 0.18;
     }
 
     function barrierProtectionScore(square, state) {
@@ -373,9 +411,7 @@
 
         if (allies.length < enemies.length) score += 0.55 * profile.synergy;
         if (piece.attack > 0 && !allies.some(unit => Number(unit.attack) > 0)) score += 1.2 * profile.synergy;
-        if (piece.id === "barrier" && enemies.some(unit => ["pifer", "lumin", "fipler"].includes(unit.pieceId))) {
-            score += 0.8 * profile.synergy;
-        }
+        if (piece.id === "barrier") score -= 1.25 * profile.synergy;
         if (["pifer", "fipler", "lumin"].includes(piece.id) && enemies.some(unit => unit.health >= 5)) {
             score += 0.5 * profile.synergy;
         }
@@ -444,10 +480,21 @@
             }, 0);
 
             const enemiesForApproach = getTeamUnits(state, otherTeam(config.aiTeam));
-            if (enemiesForApproach.length && ["inn", "oert", "raes", "kilikal", "y", "alipadra"].includes(unit.pieceId)) {
-                const oldDistance = Math.min(...enemiesForApproach.map(enemy => Math.hypot(enemy.row - unit.row, enemy.col - unit.col)));
-                const newDistance = Math.min(...enemiesForApproach.map(enemy => Math.hypot(enemy.row - action.row, enemy.col - action.col)));
-                score += (oldDistance - newDistance) * 0.16 * profile.planning;
+            if (enemiesForApproach.length) {
+                const distanceToNearest = (row, col) => Math.min(...enemiesForApproach.map(enemy =>
+                    Math.hypot(enemy.row - row, enemy.col - col)
+                ));
+                const oldDistance = distanceToNearest(unit.row, unit.col);
+                const newDistance = distanceToNearest(action.row, action.col);
+                const ranged = ["pifer", "lumin", "fipler", "lagaxy"].includes(unit.pieceId);
+                const preferredRange = unit.pieceId === "lagaxy" ? 3.8 : unit.pieceId === "lumin" ? 5.2 :
+                    unit.pieceId === "pifer" ? 4.6 : unit.pieceId === "fipler" ? 3.2 : 2.8;
+                if (ranged) {
+                    score += (Math.abs(oldDistance - preferredRange) - Math.abs(newDistance - preferredRange)) *
+                        0.34 * profile.positioning;
+                } else {
+                    score += (oldDistance - newDistance) * 0.22 * profile.planning;
+                }
             }
 
             const centerDistance = Math.abs(action.col - 9.5) + Math.abs(action.row - 9.5);
@@ -510,17 +557,23 @@
         const coinBalance = Number(state.coins[config.aiTeam]) || 0;
         const remaining = Math.max(0, coinBalance - piece.cost);
         const scarcity = coinBalance <= 5 ? 1.25 : coinBalance <= 9 ? 0.9 : coinBalance <= 14 ? 0.55 : 0.25;
-        const spendingCost = piece.cost * (0.10 + profile.economy * 0.05 + profile.saving * 0.15 * scarcity);
+        const spendingCost = piece.cost * (0.10 + profile.economy * 0.07 + profile.saving * 0.28 * scarcity);
         let savingPenalty = 0;
 
         const futurePurchase = getBestFuturePurchase(state, remaining);
         if (futurePurchase && profile.saving > 0.1) {
             const gap = futurePurchase.piece.cost - remaining;
             const income = 1 + getMinerCount(state);
-            if (gap > 0 && gap <= Math.max(2, income * 2)) {
+            if (gap > 0 && gap <= Math.max(3, income * 3)) {
                 const currentPower = valueOfPiece(piece) * 0.72 + attack * 0.28 + health * 0.1;
                 const targetPower = futurePurchase.power;
-                savingPenalty += Math.max(0, targetPower - currentPower) * profile.saving * (0.35 + (2 * income - gap) * 0.12);
+                const purchaseEfficiencyGap = Math.max(0,
+                    futurePurchase.power / Math.max(1, futurePurchase.piece.cost) -
+                    currentPower / Math.max(1, piece.cost)
+                );
+                const closeness = Math.max(0.2, 1.15 - gap / Math.max(1, income * 3));
+                savingPenalty += Math.max(0, targetPower - currentPower) * profile.saving *
+                    (0.48 + closeness * 0.72 + purchaseEfficiencyGap * 0.55);
             }
         }
 
@@ -532,9 +585,10 @@
             .filter(cost => cost > 0 && cost > remaining && cost <= coinBalance + 2);
         if (abilityCosts.length) savingPenalty += profile.saving * 0.75;
 
-        const placement = scoreSquare(square, piece, state, setup) * (0.45 + profile.positioning * 0.35);
+        const placement = scoreSquare(square, piece, state, setup) * (0.45 + profile.positioning * 0.48);
         const actionNeed = getTeamUnits(state, config.aiTeam).length < 3 ? 0.9 : 0;
-        return base + roleBonus + placement + actionNeed - spendingCost - savingPenalty + randomFactor();
+        const barrierPenalty = piece.id === "barrier" ? profile.barrierPenalty : 0;
+        return base + roleBonus + placement + actionNeed - spendingCost - savingPenalty - barrierPenalty + randomFactor();
     }
 
     function bestSummonCandidate(state, setup = false) {
@@ -553,9 +607,14 @@
         const candidateOptions = mobileOptions.length ? mobileOptions : options;
 
         const candidates = [];
+        const alreadyHasBarrier = state.units.some(unit => unit.team === config.aiTeam && unit.pieceId === "barrier");
         for (const piece of candidateOptions) {
+            if (piece.id === "barrier" && alreadyHasBarrier) continue;
             let best = null;
             for (const square of squares) {
+                // A Barrier is a situational support unit, not a default coin sink.
+                // Only deploy one when its exact square blocks a real attack lane.
+                if (piece.id === "barrier" && barrierProtectionScore(square, state) < 0.75) continue;
                 const score = setup ? scoreSetupPiece(piece, state) + scoreSquare(square, piece, state, true) * 0.55
                     : scoreSummon(piece, square, state, false);
                 if (!best || score > best.score) best = { piece, square, score };
@@ -592,23 +651,37 @@
 
     function chooseAction(state) {
         const profile = currentProfile();
-
-        // Turn priority is deliberately simple and deterministic:
-        // 1) If the AI can afford and place a unit, summon it.
-        // 2) If it cannot summon, it MUST move/attack with an existing unit.
-        // 3) Only when neither is possible may it spend an action on a tactical ability.
         const summon = bestSummonCandidate(state, false);
-        if (summon) return { kind: "summon", action: summon, value: summon.score };
-
         const legalMoves = api().getLegalActions(config.aiTeam);
+        let move = null;
+
         if (legalMoves.length) {
             const moveCandidates = legalMoves.map(action => ({
                 kind: "move",
                 action,
                 value: scoreMove(action, state)
             }));
-            return choose(moveCandidates, candidate => candidate.value);
+            move = choose(moveCandidates, candidate => candidate.value);
         }
+
+        // Movement is a real strategic choice even when summoning is affordable.
+        // Stronger levels value useful repositioning more and pay a larger
+        // opportunity cost before spending coins on another unit.
+        const alliedUnitCount = getTeamUnits(state, config.aiTeam).length;
+        const boardSaturationTax = Math.max(0, alliedUnitCount - 2) * profile.saving * 0.45;
+        const repeatedSummonTax = Number(state.actions?.summonCount) > 0 ? profile.saving * 1.2 : 0;
+        const moveValue = move
+            ? move.value * (1 + profile.positioning * 0.48) + profile.moveBias
+            : -Infinity;
+        const summonValue = summon
+            ? summon.score * (1 - profile.saving * 0.24) - profile.summonActionTax -
+                boardSaturationTax - repeatedSummonTax
+            : -Infinity;
+
+        if (summon && summonValue > moveValue) {
+            return { kind: "summon", action: summon, value: summonValue };
+        }
+        if (move) return { ...move, value: moveValue };
 
         if (profile.abilities > 0) {
             const tactical = api().getTacticalOptions(config.aiTeam)
@@ -617,6 +690,8 @@
             if (tactical.length) return choose(tactical, candidate => candidate.value);
         }
 
+        // With no legal move, an affordable purchase remains a valid fallback.
+        if (summon) return { kind: "summon", action: summon, value: summonValue };
         return null;
     }
 
