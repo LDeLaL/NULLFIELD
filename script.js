@@ -2118,6 +2118,19 @@
                 unitImageById.set(unit.id, image);
             }
             if (image.parentElement !== square) square.appendChild(image);
+
+            // Blackout shades are created when the anomaly starts. Units
+            // summoned afterwards are appended later and would otherwise
+            // render above that shade. Keep the shade last among normal
+            // square children so every existing/new piece is dimmed equally;
+            // higher-z-index move/attack markers remain visible above it.
+            if (isBlackoutActive()) {
+                const blackoutShade = square.querySelector(":scope > .nf-blackout-shade");
+                if (blackoutShade && blackoutShade.nextSibling !== null) {
+                    square.appendChild(blackoutShade);
+                }
+            }
+
             unitSquareById.set(unit.id, square);
 
             square.classList.add("occupied");
