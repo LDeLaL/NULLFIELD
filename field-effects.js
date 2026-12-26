@@ -11,8 +11,8 @@
     const BOARD_SQUARE_SELECTOR = ".board-square, .test-space-square";
     const GLITCH_VARIANTS = ["nf-glitch-corrupt", "nf-glitch-fracture", "nf-glitch-overload"];
     const GLITCH_TRIGGER_CHANCE = 0.92;
-    const GLITCH_PATTERN_CHANCE = 0.68;
-    const GLITCH_DOUBLE_CHANCE = 0.18;
+    const GLITCH_PATTERN_CHANCE = 0.65;
+    const GLITCH_DOUBLE_CHANCE = 0.17;
     const GLITCH_MASS_GROUP_CHANCE = 0.20;
     const GLITCH_INTERVAL_MIN = 950;
     const GLITCH_INTERVAL_MAX = 1350;
@@ -517,7 +517,7 @@
                         : criticalMode ? randomBetween(330, 460)
                         : lowMode ? randomBetween(420, 560)
                         : randomBetween(520, 720),
-                    strength: diagonal ? randomBetween(0.22, 0.31) : randomBetween(0.34, 0.46),
+                    strength: diagonal ? randomBetween(0.20, 0.29) : randomBetween(0.32, 0.44),
                     cutX: randomBetween(8, 88),
                     cutY: randomBetween(10, 90),
                     readyAt: now
@@ -717,7 +717,7 @@
                 const root = document.documentElement;
                 const critical = root.classList.contains("nf-critical-performance");
                 const low = critical || root.classList.contains("nf-low-performance");
-                const patternChance = critical ? 0.76 : low ? 0.72 : GLITCH_PATTERN_CHANCE;
+                const patternChance = critical ? 0.74 : low ? 0.69 : GLITCH_PATTERN_CHANCE;
                 const massGroupChance = critical ? 0 : low ? 0.04 : GLITCH_MASS_GROUP_CHANCE;
                 const doubleChance = critical ? 0.02 : low ? 0.05 : GLITCH_DOUBLE_CHANCE;
                 const intervalMin = critical ? 3000 : low ? 1800 : GLITCH_INTERVAL_MIN;
