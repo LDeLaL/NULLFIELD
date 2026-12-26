@@ -318,7 +318,7 @@ body[data-board-theme="white"] .board-square.dark-square { background: linear-gr
     z-index: 3;
     top: 0;
     bottom: 0;
-    left: -24%;
+    left: 0;
     width: 18%;
     content: "";
     background: linear-gradient(90deg, transparent, rgba(255, 228, 250, .98), rgba(255, 50, 111, .9), transparent);
@@ -329,7 +329,7 @@ body[data-board-theme="white"] .board-square.dark-square { background: linear-gr
 }
 
 .map-barrier-segment.is-vertical .map-barrier-field::after {
-    top: -24%;
+    top: 0;
     right: 0;
     bottom: auto;
     left: 0;
@@ -521,12 +521,12 @@ body[data-board-theme="white"] .board-square.dark-square { background: linear-gr
 }
 
 @keyframes map-barrier-scan {
-    from { left: -24%; }
-    to { left: 108%; }
+    from { transform: translateX(-133%); }
+    to { transform: translateX(600%); }
 }
 @keyframes map-barrier-scan-vertical {
-    from { top: -24%; }
-    to { top: 108%; }
+    from { transform: translateY(-133%); }
+    to { transform: translateY(600%); }
 }
 
 @keyframes map-barrier-code-corrupt {
