@@ -1,0 +1,138 @@
+/* ================================================================
+   NULLFIELD — BLACKOUT FIELD ANOMALY
+   ================================================================ */
+
+.nf-blackout-overlay {
+    position: absolute;
+    z-index: 10000;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    pointer-events: none;
+    opacity: 0;
+    background:
+        radial-gradient(ellipse 40% 34% at 50% 50%,
+            rgba(0, 0, 0, .72) 0%,
+            rgba(0, 0, 0, .86) 48%,
+            rgba(0, 0, 0, .97) 82%,
+            rgba(0, 0, 0, .998) 100%);
+    transition: opacity 1.35s cubic-bezier(.2, .7, .2, 1);
+    contain: paint;
+}
+.nf-blackout-overlay.is-active { opacity: 1; }
+
+.nf-blackout-title {
+    position: relative;
+    z-index: 1;
+    display: block;
+    width: min(78vw, 1120px);
+    max-height: 35vh;
+    height: auto;
+    object-fit: contain;
+    opacity: .83;
+    filter: drop-shadow(0 0 24px rgba(235, 233, 255, .12));
+    transform: scale(1.025);
+    transition: transform 1.8s cubic-bezier(.16, .7, .2, 1), opacity 1.4s ease;
+    user-select: none;
+    -webkit-user-drag: none;
+}
+.nf-blackout-overlay.is-active .nf-blackout-title {
+    opacity: .88;
+    transform: scale(1);
+}
+
+.nf-blackout-scanlines {
+    position: absolute;
+    z-index: 2;
+    inset: 0;
+    opacity: .10;
+    background: repeating-linear-gradient(
+        to bottom,
+        transparent 0 3px,
+        rgba(255, 255, 255, .20) 4px,
+        transparent 5px
+    );
+    mix-blend-mode: screen;
+}
+
+/* A barely perceptible signal instability; the screen never jumps far enough
+   to interfere with selecting a square. */
+#game-container.nf-blackout-active {
+    animation: nf-blackout-jitter 2.35s steps(1, end) infinite;
+}
+@keyframes nf-blackout-jitter {
+    0%, 17%, 100% { transform: translate3d(0, 0, 0); }
+    18% { transform: translate3d(-1px, .5px, 0); }
+    19% { transform: translate3d(.7px, -1px, 0); }
+    20% { transform: translate3d(0, 0, 0); }
+    56% { transform: translate3d(.6px, .3px, 0); }
+    57% { transform: translate3d(-.7px, -.4px, 0); }
+    58% { transform: translate3d(0, 0, 0); }
+}
+
+/* The regular field light/glitch layer is paused while the Blackout pulse
+   replaces it with brief, isolated black tile flashes. */
+body.nf-blackout-active .nf-ambient-field,
+body.nf-blackout-active .board-square > .nf-tile-fx,
+body.nf-blackout-active .board-square.nf-ambient-square::before,
+body.nf-blackout-active .board-square.nf-ambient-square::after {
+    visibility: hidden !important;
+    animation-play-state: paused !important;
+}
+body.nf-blackout-active #game-aurora-layer,
+body.nf-blackout-active #board-viewport::before,
+body.nf-blackout-active #board-viewport::after {
+    animation-play-state: paused !important;
+}
+
+.board-square.nf-blackout-tile-flash {
+    z-index: 4 !important;
+    background: #000 !important;
+    filter: brightness(.012) saturate(0) !important;
+    transition: none !important;
+}
+.board-square.nf-blackout-tile-flash > * {
+    opacity: .015 !important;
+}
+
+.nf-blackout-cheat-button {
+    position: fixed;
+    z-index: 10030;
+    right: 14px;
+    bottom: 14px;
+    min-width: 72px;
+    min-height: 27px;
+    padding: 5px 9px;
+    border: 1px solid rgba(208, 190, 255, .62);
+    border-radius: 5px;
+    color: rgba(246, 237, 255, .96);
+    background: rgba(12, 8, 19, .92);
+    box-shadow: 0 0 16px rgba(143, 91, 224, .16), inset 0 0 10px rgba(143, 91, 224, .08);
+    backdrop-filter: blur(8px);
+    font: 800 8px/1.1 "Segoe UI", sans-serif;
+    letter-spacing: 1.15px;
+    cursor: pointer;
+    opacity: .88;
+    transition: color .18s ease, border-color .18s ease, background .18s ease, opacity .18s ease, box-shadow .18s ease;
+}
+.nf-blackout-cheat-button:hover {
+    opacity: 1;
+    border-color: rgba(239, 225, 255, .94);
+    color: #fff;
+    box-shadow: 0 0 18px rgba(161, 111, 255, .28), inset 0 0 11px rgba(167, 125, 255, .13);
+}
+.nf-blackout-cheat-button.is-active {
+    color: #fff;
+    border-color: rgba(255, 255, 255, .78);
+    background: rgba(31, 22, 43, .95);
+    box-shadow: 0 0 17px rgba(224, 218, 255, .20), inset 0 0 10px rgba(230, 224, 255, .12);
+}
+.nf-blackout-cheat-button[hidden] { display: none !important; }
+
+@media (prefers-reduced-motion: reduce) {
+    #game-container.nf-blackout-active { animation: none; }
+    .nf-blackout-overlay,
+    .nf-blackout-title { transition-duration: .35s; }
+}
