@@ -710,7 +710,7 @@
     }
 
     function simulatedPathBlocked(origin, target, state) {
-        if (state.cheatEnabled) return false;
+        // Cheat mode changes resources and action limits, not the physical field.
         if (state.openingBarrierActive && (origin.row < 10) !== (target.row < 10)) return true;
         return Boolean(window.NULLFIELD_MAP_BARRIER?.getBlockingEdge?.(origin, target));
     }
