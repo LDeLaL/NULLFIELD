@@ -202,7 +202,7 @@
     }
 
     function getMinerCount(state, team = config.aiTeam) {
-        return getTeamUnits(state, team).filter(unit => unit.pieceId === "cminer").length;
+        return getTeamUnits(state, team).reduce((count, unit) => count + (unit.pieceId === "cminer" ? 1 : 0), 0);
     }
 
     function estimateRemainingTurns(state) {
@@ -598,8 +598,8 @@
 
         // A stationary C. Miner cannot take a move action. During initial
         // deployment, buy an affordable mobile unit first whenever possible.
-        const hasMovableAlly = state.units.some(unit =>
-            unit.team === config.aiTeam && Number(unit.movement) > 0
+        const hasMovableAlly = getTeamUnits(state, config.aiTeam).some(unit =>
+            unit.pieceId !== "cminer" && Number(unit.movement) > 0
         );
         const mobileOptions = setup && !hasMovableAlly
             ? options.filter(piece => Number(piece.movement) > 0)
