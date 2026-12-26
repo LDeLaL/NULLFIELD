@@ -314,16 +314,15 @@
 
             offsets.forEach(([rowOffset, colOffset]) => {
                 const diagonal = rowOffset !== 0 && colOffset !== 0;
-                if (diagonal && Math.random() > 0.58) return;
-
+                // Echo all eight adjacent cells. Diagonals stay softer than edge neighbors.
                 const neighbor = cache.byPosition.get(`${row + rowOffset},${col + colOffset}`);
                 if (!neighbor || mainSquares.has(neighbor)) return;
 
                 const next = {
                     square: neighbor,
-                    delay: delay + randomBetween(0.075, 0.19),
-                    duration: reducedMotion ? randomBetween(560, 720) : randomBetween(680, 980),
-                    strength: diagonal ? randomBetween(0.045, 0.07) : randomBetween(0.075, 0.11)
+                    delay: delay + randomBetween(0.055, 0.145),
+                    duration: reducedMotion ? randomBetween(620, 760) : randomBetween(720, 1020),
+                    strength: diagonal ? randomBetween(0.13, 0.18) : randomBetween(0.24, 0.31)
                 };
                 const previous = echoEvents.get(neighbor);
                 if (!previous || next.strength > previous.strength) echoEvents.set(neighbor, next);
