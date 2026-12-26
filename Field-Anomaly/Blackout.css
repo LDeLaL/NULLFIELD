@@ -22,6 +22,34 @@
 }
 .nf-blackout-overlay.is-active { opacity: 1; }
 
+/* Soft full-screen vignette: dims the side panels and top controls slightly,
+   while preserving enough contrast to read the UI. Pointer events pass through. */
+.nf-blackout-ui-vignette {
+    position: absolute;
+    z-index: 30;
+    inset: 0;
+    opacity: 0;
+    pointer-events: none;
+    background: radial-gradient(ellipse 68% 72% at 50% 46%,
+        rgba(0, 0, 0, .045) 0%,
+        rgba(0, 0, 0, .105) 58%,
+        rgba(0, 0, 0, .235) 100%);
+    transition: opacity 1.25s cubic-bezier(.2, .7, .2, 1);
+    contain: paint;
+}
+.nf-blackout-ui-vignette.is-active { opacity: 1; }
+
+/* Blackout desaturates map walls only. Their own relocation timers, scan
+   animations, glitch fragments, and geometry are left completely untouched. */
+.map-barrier-layer,
+.opening-barrier {
+    transition: filter .42s ease;
+}
+body.nf-blackout-active .map-barrier-layer,
+body.nf-blackout-active .opening-barrier {
+    filter: grayscale(1) saturate(0);
+}
+
 .nf-blackout-title {
     position: fixed;
     z-index: 10060;
@@ -241,6 +269,9 @@ body.nf-blackout-active #board-viewport::after {
 @media (prefers-reduced-motion: reduce) {
     #game-container.nf-blackout-active { animation: none; }
     .nf-blackout-overlay,
-    .nf-blackout-title { transition-duration: .35s; }
+    .nf-blackout-ui-vignette,
+    .nf-blackout-title,
+    .map-barrier-layer,
+    .opening-barrier { transition-duration: .35s; }
     .nf-field-anomaly-menu { animation: none; }
 }
