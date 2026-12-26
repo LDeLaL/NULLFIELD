@@ -14,6 +14,11 @@
     const FIPLER_DIAGONALS = [
         [-1, -1], [-1, 1], [1, -1], [1, 1]
     ];
+    const BLACKOUT_ADJACENT_DIRECTIONS = [
+        [-1, -1], [-1, 0], [-1, 1],
+        [0, -1],            [0, 1],
+        [1, -1],  [1, 0],   [1, 1]
+    ];
     const ZOOM_MAX = 4;
 
     const gameState = {
@@ -127,7 +132,37 @@
 
     // ---------- Basic helpers ----------
     const isValidTeam = team => team === "WHITE" || team === "BLACK";
+    const isBlackoutActive = () => Boolean(window.NULLFIELD_BLACKOUT?.isActive?.());
     const enemyOf = team => team === "WHITE" ? "BLACK" : "WHITE";
+
+    function syncBlackoutUnitStats(unit, active) {
+        if (!unit) return;
+        const originalKeys = {
+            attack: "__nfBlackoutOriginalAttack",
+            movement: "__nfBlackoutOriginalMovement",
+            range: "__nfBlackoutOriginalRange"
+        };
+        if (active) {
+            Object.entries(originalKeys).forEach(([stat, key]) => {
+                if (Object.prototype.hasOwnProperty.call(unit, key)) return;
+                Object.defineProperty(unit, key, {
+                    configurable: true,
+                    enumerable: false,
+                    writable: true,
+                    value: Number(unit[stat]) || 0
+                });
+            });
+            unit.attack = 1;
+            unit.movement = 1;
+            unit.range = 1;
+        } else {
+            Object.entries(originalKeys).forEach(([stat, key]) => {
+                if (!Object.prototype.hasOwnProperty.call(unit, key)) return;
+                unit[stat] = unit[key];
+                delete unit[key];
+            });
+        }
+    }
     const getPieceById = pieceId => pieceById.get(pieceId) || null;
     const getUnitAt = (row, col) => {
         if (!inBounds(row, col)) return null;
@@ -649,6 +684,20 @@
         const hasAbility = hasTacticalAbility(entity);
         const isProjectQ = entity?.pieceId === "projectq";
         const actions = elements.infoAbilityButton.closest(".unit-info-actions");
+        if (isBlackoutActive()) {
+            elements.infoAbilityButton.hidden = !hasAbility || isProjectQ;
+            elements.projectQAbilityButtons.hidden = !isProjectQ;
+            actions.hidden = !hasAbility;
+            elements.infoAbilityButton.disabled = true;
+            elements.infoProjectQQuButton.disabled = true;
+            elements.infoProjectQXuButton.disabled = true;
+            elements.infoAbilityButton.textContent = "BLACKOUT · DISABLED";
+            elements.infoProjectQQuButton.textContent = "QU · DISABLED";
+            elements.infoProjectQXuButton.textContent = "XU · DISABLED";
+            elements.tacticalPopupButton.disabled = true;
+            elements.tacticalPopupSecondaryButton.disabled = true;
+            return;
+        }
         elements.infoAbilityButton.hidden = !hasAbility || isProjectQ;
         elements.projectQAbilityButtons.hidden = !isProjectQ;
         actions.hidden = !hasAbility;
@@ -681,9 +730,9 @@
         elements.infoTeam.dataset.team = entity.team || "NEUTRAL";
         elements.infoCoordinate.textContent = entity.coordinate || "";
         elements.infoHealth.textContent = entity.health ?? "—";
-        elements.infoAttack.textContent = entity.attack ?? "—";
-        elements.infoMovement.textContent = entity.movement ?? "—";
-        elements.infoRange.textContent = entity.range ?? "—";
+        elements.infoAttack.textContent = isBlackoutActive() ? 1 : (entity.attack ?? "—");
+        elements.infoMovement.textContent = isBlackoutActive() ? 1 : (entity.movement ?? "—");
+        elements.infoRange.textContent = isBlackoutActive() ? 1 : (entity.range ?? "—");
         elements.infoCost.textContent = entity.cost ?? "—";
         elements.infoDescription.textContent = entity.description || "No description available.";
 
@@ -729,6 +778,10 @@
     }
 
     function activateHardcore(unitId) {
+        if (isBlackoutActive()) {
+            setBoardHint("BLACKOUT is active. Tactical abilities are temporarily unavailable.");
+            return false;
+        }
         const unit = gameState.units.find(candidate => candidate.id === unitId);
         if (!unit || unit.pieceId !== "raes" || unit.hardcoreArmed) return false;
 
@@ -766,6 +819,10 @@
     }
 
     function activateKillust(unitId) {
+        if (isBlackoutActive()) {
+            setBoardHint("BLACKOUT is active. Tactical abilities are temporarily unavailable.");
+            return false;
+        }
         const unit = gameState.units.find(candidate => candidate.id === unitId);
         if (!unit || unit.pieceId !== "kilikal" || unit.killustActive) return false;
 
@@ -804,6 +861,10 @@
     }
 
     function activateSolvern(unitId) {
+        if (isBlackoutActive()) {
+            setBoardHint("BLACKOUT is active. Tactical abilities are temporarily unavailable.");
+            return false;
+        }
         const unit = gameState.units.find(candidate => candidate.id === unitId);
         if (!unit || unit.pieceId !== "lumin") return false;
 
@@ -917,6 +978,10 @@
     }
 
     function activateLagaxyTeleport(unitId) {
+        if (isBlackoutActive()) {
+            setBoardHint("BLACKOUT is active. Tactical abilities are temporarily unavailable.");
+            return false;
+        }
         const unit = gameState.units.find(candidate => candidate.id === unitId);
         if (!unit || unit.pieceId !== "lagaxy") return false;
 
@@ -972,7 +1037,7 @@
     }
 
     function performLagaxyTeleport(unit, row, col) {
-        if (!unit || unit.pieceId !== "lagaxy" ||
+        if (isBlackoutActive() || !unit || unit.pieceId !== "lagaxy" ||
             getPendingUnitId("pendingLagaxyTeleportUnitId", unit.team) !== unit.id) return false;
         if (gameState.phase !== "PLAY" || unit.team !== gameState.currentTurn) return false;
         if (!containsPosition(getLagaxyTeleportTargets(unit), row, col)) {
@@ -1087,6 +1152,10 @@
     }
 
     function activateFiplerHyperShot(unitId) {
+        if (isBlackoutActive()) {
+            setBoardHint("BLACKOUT is active. Tactical abilities are temporarily unavailable.");
+            return false;
+        }
         const unit = gameState.units.find(candidate => candidate.id === unitId);
         if (!unit || unit.pieceId !== "fipler") return false;
 
@@ -1349,7 +1418,7 @@
     }
 
     function performFiplerHyperShot(unit, row, col) {
-        if (!unit || unit.pieceId !== "fipler" ||
+        if (isBlackoutActive() || !unit || unit.pieceId !== "fipler" ||
             getPendingUnitId("pendingFiplerShotUnitId", unit.team) !== unit.id) return false;
         if (gameState.phase !== "PLAY" || unit.team !== gameState.currentTurn) return false;
 
@@ -1427,6 +1496,10 @@
     }
 
     function activateProjectQQu(unitId) {
+        if (isBlackoutActive()) {
+            setBoardHint("BLACKOUT is active. Tactical abilities are temporarily unavailable.");
+            return false;
+        }
         const unit = gameState.units.find(candidate => candidate.id === unitId);
         if (!unit || unit.pieceId !== "projectq") return false;
 
@@ -1479,7 +1552,7 @@
     }
 
     function performProjectQQu(unit, row, col) {
-        if (!unit || unit.pieceId !== "projectq" ||
+        if (isBlackoutActive() || !unit || unit.pieceId !== "projectq" ||
             getPendingUnitId("pendingProjectQQuUnitId", unit.team) !== unit.id) return false;
         if (gameState.phase !== "PLAY" || unit.team !== gameState.currentTurn) return false;
         if (!containsPosition(getProjectQQuTargets(unit), row, col)) {
@@ -1523,6 +1596,10 @@
     }
 
     function activateProjectQXu(unitId) {
+        if (isBlackoutActive()) {
+            setBoardHint("BLACKOUT is active. Tactical abilities are temporarily unavailable.");
+            return false;
+        }
         const unit = gameState.units.find(candidate => candidate.id === unitId);
         if (!unit || unit.pieceId !== "projectq") return false;
 
@@ -1575,7 +1652,7 @@
     }
 
     function performProjectQXu(unit, row, col) {
-        if (!unit || unit.pieceId !== "projectq" ||
+        if (isBlackoutActive() || !unit || unit.pieceId !== "projectq" ||
             getPendingUnitId("pendingProjectQXuUnitId", unit.team) !== unit.id) return false;
         if (gameState.phase !== "PLAY" || unit.team !== gameState.currentTurn) return false;
         if (!containsPosition(getProjectQXuTargets(unit), row, col)) {
@@ -1624,6 +1701,10 @@
     }
 
     function activateChromeMACEnfuse(unitId) {
+        if (isBlackoutActive()) {
+            setBoardHint("BLACKOUT is active. Tactical abilities are temporarily unavailable.");
+            return false;
+        }
         const unit = gameState.units.find(candidate => candidate.id === unitId);
         if (!unit || unit.pieceId !== "chromemac") return false;
 
@@ -1727,6 +1808,10 @@
     }
 
     function activateTacticalAbility(unitId) {
+        if (isBlackoutActive()) {
+            setBoardHint("BLACKOUT is active. Tactical abilities are temporarily unavailable.");
+            return false;
+        }
         const unit = gameState.units.find(candidate => candidate.id === unitId);
         if (!unit || isComputerTurn(gameState.currentTurn)) return false;
         if (unit.pieceId === "kilikal") return activateKillust(unitId);
@@ -1792,7 +1877,7 @@
     }
 
     function showTacticalPopup(unit, square) {
-        if (!hasTacticalAbility(unit) || !elements.tacticalPopup) {
+        if (isBlackoutActive() || !hasTacticalAbility(unit) || !elements.tacticalPopup) {
             hideTacticalPopup();
             return;
         }
@@ -2796,6 +2881,11 @@
     }
 
     function getPieceTargets(unit, targetType, includeBarrierBlockedTargets = false) {
+        if (isBlackoutActive()) {
+            return BLACKOUT_ADJACENT_DIRECTIONS
+                .map(([dr, dc]) => ({ row: unit.row + dr, col: unit.col + dc }))
+                .filter(pos => inBounds(pos.row, pos.col) && isSameOpeningBarrierSide(unit, pos));
+        }
         const piece = getPieceById(unit.pieceId);
         const method = targetType === "attack" ? piece?.getAttackTargets : piece?.getMoveTargets;
         let targets;
@@ -2850,7 +2940,7 @@
     }
 
     function getHardcorePreviewTargets(unit, legalTargets) {
-        if (!unit || unit.pieceId !== "raes" || !unit.hardcoreArmed) return [];
+        if (isBlackoutActive() || !unit || unit.pieceId !== "raes" || !unit.hardcoreArmed) return [];
 
         const offsets = [
             [-1, -1], [-1, 0], [-1, 1],
@@ -3568,6 +3658,7 @@
             image: piece.images?.[pending.team] || "",
             movementOffsets: piece.movementOffsets || []
         };
+        if (isBlackoutActive()) syncBlackoutUnitStats(unit, true);
         gameState.units.push(unit);
         invalidateUnitPositionIndex();
 
@@ -3632,7 +3723,7 @@
     }
 
     function resolveHardcoreOnLanding(unit) {
-        if (!unit?.hardcoreArmed) return null;
+        if (isBlackoutActive() || !unit?.hardcoreArmed) return null;
 
         // The charge is consumed by the next successful landing, even if no enemy is nearby.
         unit.hardcoreArmed = false;
@@ -3739,7 +3830,7 @@
     ];
 
     function resolveChromeMACLandingAttack(unit, fromCoordinate) {
-        if (!unit || unit.pieceId !== "chromemac") return null;
+        if (isBlackoutActive() || !unit || unit.pieceId !== "chromemac") return null;
 
         const affected = [];
         const captured = [];
@@ -3827,10 +3918,10 @@
             unit.col = col;
             unit.coordinate = getCoordinate(row, col);
             invalidateUnitPositionIndex();
-            const chromeMACAttack = unit.pieceId === "chromemac"
+            const chromeMACAttack = !isBlackoutActive() && unit.pieceId === "chromemac"
                 ? resolveChromeMACLandingAttack(unit, from)
                 : null;
-            const hardcoreResult = resolveHardcoreOnLanding(unit);
+            const hardcoreResult = isBlackoutActive() ? null : resolveHardcoreOnLanding(unit);
             renderUnits({
                 type: "move",
                 unitId: unit.id,
@@ -3870,7 +3961,7 @@
 
         if (target && target.team !== unit.team && containsPosition(legal.attacks, row, col)) {
             if (!useAction("move", unit.team)) return false;
-            const damage = Math.max(0, Number(unit.attack) || 0);
+            const damage = isBlackoutActive() ? 1 : Math.max(0, Number(unit.attack) || 0);
             const attackerFrom = unit.coordinate;
             const attackerFromRow = unit.row;
             const attackerFromCol = unit.col;
@@ -3955,7 +4046,7 @@
                     unit.col = col;
                     unit.coordinate = getCoordinate(row, col);
                     invalidateUnitPositionIndex();
-                    const hardcoreResult = resolveHardcoreOnLanding(unit);
+                    const hardcoreResult = isBlackoutActive() ? null : resolveHardcoreOnLanding(unit);
                     renderUnits({
                         type: "move",
                         unitId: unit.id,
@@ -4210,6 +4301,7 @@
         }
         gameState.cheatEnabled = !gameState.cheatEnabled;
         window.NULLFIELD_MAP_BARRIER?.setEnabled?.(!gameState.cheatEnabled);
+        window.dispatchEvent(new CustomEvent("nullfield:cheatchange", { detail: { enabled: gameState.cheatEnabled } }));
         if (gameState.cheatEnabled) {
             // Turning on CHEAT permanently opens the center for this match.
             // This avoids trapping sandbox-placed units if CHEAT is later turned off.
@@ -4277,6 +4369,15 @@
     function getAIThreatenedEnemies(unitId, row, col) {
         const unit = gameState.units.find(candidate => candidate.id === unitId);
         if (!unit) return [];
+        if (isBlackoutActive()) {
+            const origin = { ...unit, row, col };
+            return BLACKOUT_ADJACENT_DIRECTIONS
+                .map(([dr, dc]) => ({ row: row + dr, col: col + dc }))
+                .filter(pos => inBounds(pos.row, pos.col) && isSameOpeningBarrierSide(origin, pos))
+                .map(pos => getUnitAt(pos.row, pos.col))
+                .filter(target => target && target.team !== unit.team)
+                .map(target => ({ ...target }));
+        }
         const piece = getPieceById(unit.pieceId);
         const movedUnit = { ...unit, row, col };
         const targets = typeof piece?.getAttackTargets === "function"
@@ -4333,7 +4434,7 @@
     }
 
     function getAITacticalOptions(team) {
-        if (team !== gameState.currentTurn || gameState.phase !== "PLAY" || !canUseAction("move", team)) return [];
+        if (isBlackoutActive() || team !== gameState.currentTurn || gameState.phase !== "PLAY" || !canUseAction("move", team)) return [];
         const enemies = gameState.units.filter(unit => unit.team !== team);
         const options = [];
         const availableCoins = gameState.cheatEnabled ? Infinity : gameState.coins[team];
@@ -4452,7 +4553,7 @@
     }
 
     function performAITacticalOption(option) {
-        if (!option || !Number.isSafeInteger(option.unitId) || gameState.phase !== "PLAY") return false;
+        if (isBlackoutActive() || !option || !Number.isSafeInteger(option.unitId) || gameState.phase !== "PLAY") return false;
         const unit = gameState.units.find(candidate => candidate.id === option.unitId && candidate.team === gameState.currentTurn);
         if (!unit) return false;
         let activated = false;
@@ -4476,7 +4577,7 @@
     }
 
     function resolveAIPendingAbility(team) {
-        if (team !== gameState.currentTurn || gameState.phase !== "PLAY") return false;
+        if (isBlackoutActive() || team !== gameState.currentTurn || gameState.phase !== "PLAY") return false;
         const findPending = (key, pieceId) => gameState.units.find(unit => unit.team === team && unit.pieceId === pieceId && unit.id === getPendingUnitId(key, team));
         const tacticalTargetValue = (target, damage = 0) => {
             const health = Math.max(1, Number(target.health) || 1);
@@ -4564,6 +4665,23 @@
                 draftState: window.NULLFIELD_DRAFT?.getState?.() || null,
                 aiMatch: window.NULLFIELD_AI?.getSaveState?.() || null
             };
+        },
+        getSaveState() {
+            const snapshot = window.NULLFIELD.getState();
+            snapshot.units = gameState.units.map(unit => {
+                const savedUnit = { ...unit };
+                if (Object.prototype.hasOwnProperty.call(unit, "__nfBlackoutOriginalAttack")) {
+                    savedUnit.attack = unit.__nfBlackoutOriginalAttack;
+                }
+                if (Object.prototype.hasOwnProperty.call(unit, "__nfBlackoutOriginalMovement")) {
+                    savedUnit.movement = unit.__nfBlackoutOriginalMovement;
+                }
+                if (Object.prototype.hasOwnProperty.call(unit, "__nfBlackoutOriginalRange")) {
+                    savedUnit.range = unit.__nfBlackoutOriginalRange;
+                }
+                return savedUnit;
+            });
+            return snapshot;
         },
         loadState(saved) {
             if (!saved || typeof saved !== "object" ||
@@ -4749,6 +4867,22 @@
         performTacticalOption: performAITacticalOption,
         resolvePendingAIAbility: resolveAIPendingAbility
     };
+
+    window.addEventListener("nullfield:blackoutchange", event => {
+        const active = Boolean(event.detail?.active);
+        gameState.units.forEach(unit => syncBlackoutUnitStats(unit, active));
+        if (active) {
+            clearAllPendingTacticalActions();
+            hideTacticalPopup();
+            setBoardHint(`FIELD ANOMALY · BLACKOUT — movement and attack are limited to adjacent squares. All attacks deal 1 damage. ${event.detail?.durationTurns ?? 2} turns remaining at activation.`);
+        } else {
+            setBoardHint("BLACKOUT dissipated. Original movement, attack values, tactical abilities, and field effects are restored.");
+        }
+        const selected = getSelectedUnit();
+        if (selected) showUnitInfo(selected);
+        updateBoardHighlights();
+        updateTurnUI();
+    });
 
     // ---------- Initialize ----------
     function initializeGame() {
