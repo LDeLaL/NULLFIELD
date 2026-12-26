@@ -296,12 +296,21 @@
                     RESTART
                 </button>
 
-                <button id="cheat-toggle-button"
-                        type="button"
-                        title="Toggle cheat mode"
-                        aria-pressed="false">
-                    CHEAT
-                </button>
+                <div id="cheat-button-row" aria-label="Cheat controls">
+                    <button id="cheat-toggle-button"
+                            type="button"
+                            title="Toggle cheat mode"
+                            aria-pressed="false">
+                        CHEAT
+                    </button>
+                    <button id="cheat-remove-barriers-button"
+                            type="button"
+                            title="Remove the opening seal and all map barriers"
+                            aria-label="Remove all barriers"
+                            hidden>
+                        CLEAR WALLS
+                    </button>
+                </div>
 
                 <div id="cheat-controls" hidden>
 
