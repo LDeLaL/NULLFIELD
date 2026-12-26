@@ -22,22 +22,41 @@
 }
 .nf-blackout-overlay.is-active { opacity: 1; }
 
-/* Soft full-screen vignette: dims the side panels and top controls slightly,
-   while preserving enough contrast to read the UI. Pointer events pass through. */
+/* Full-screen vignette layered above the whole interface. The existing
+   chessboard vignette (.nf-blackout-overlay) remains untouched underneath.
+   Controls stay clickable because this layer never captures pointer events. */
 .nf-blackout-ui-vignette {
-    position: absolute;
-    z-index: 30;
+    position: fixed;
+    z-index: 10055;
     inset: 0;
     opacity: 0;
     pointer-events: none;
-    background: radial-gradient(ellipse 68% 72% at 50% 46%,
-        rgba(0, 0, 0, .045) 0%,
-        rgba(0, 0, 0, .105) 58%,
-        rgba(0, 0, 0, .235) 100%);
-    transition: opacity 1.25s cubic-bezier(.2, .7, .2, 1);
+    background:
+        radial-gradient(ellipse 58% 56% at 50% 48%,
+            rgba(0, 0, 0, .16) 0%,
+            rgba(0, 0, 0, .25) 42%,
+            rgba(0, 0, 0, .48) 72%,
+            rgba(0, 0, 0, .78) 100%),
+        linear-gradient(rgba(0, 0, 0, .12), rgba(0, 0, 0, .12));
+    transition:
+        opacity .9s cubic-bezier(.2, .7, .2, 1),
+        background 1.05s cubic-bezier(.2, .7, .2, 1);
     contain: paint;
+    will-change: opacity, background;
 }
 .nf-blackout-ui-vignette.is-active { opacity: 1; }
+
+/* The arrival/title interval intentionally feels much darker. When the
+   five-second title message fades, this eases back to the base vignette. */
+.nf-blackout-ui-vignette.is-active.has-title {
+    background:
+        radial-gradient(ellipse 54% 52% at 50% 46%,
+            rgba(0, 0, 0, .32) 0%,
+            rgba(0, 0, 0, .43) 40%,
+            rgba(0, 0, 0, .67) 72%,
+            rgba(0, 0, 0, .90) 100%),
+        linear-gradient(rgba(0, 0, 0, .19), rgba(0, 0, 0, .19));
+}
 
 /* Blackout desaturates map walls only. Their own relocation timers, scan
    animations, glitch fragments, and geometry are left completely untouched. */
@@ -62,18 +81,21 @@ body.nf-blackout-active .opening-barrier {
     height: auto;
     object-fit: contain;
     opacity: 0;
-    transform: translate3d(-50%, -125%, 0) scale(.96);
-    filter: drop-shadow(0 0 24px rgba(235, 233, 255, .20));
+    transform: translate3d(-50%, -138%, 0) scale(.94);
+    filter: blur(5px) drop-shadow(0 0 16px rgba(235, 233, 255, .10));
     transition:
-        opacity .68s ease,
-        transform .92s cubic-bezier(.16, .7, .2, 1);
+        opacity .92s cubic-bezier(.22, .61, .36, 1),
+        transform 1.18s cubic-bezier(.16, .78, .24, 1),
+        filter .95s cubic-bezier(.22, .61, .36, 1);
     pointer-events: none;
     user-select: none;
     -webkit-user-drag: none;
+    will-change: opacity, transform, filter;
 }
 .nf-blackout-title.is-visible {
-    opacity: .97;
+    opacity: .98;
     transform: translate3d(-50%, 0, 0) scale(1);
+    filter: blur(0) drop-shadow(0 0 26px rgba(235, 233, 255, .24));
 }
 
 .nf-blackout-scanlines {
