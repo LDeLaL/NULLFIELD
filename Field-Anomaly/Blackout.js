@@ -69,13 +69,14 @@
             gameContainer.appendChild(overlay);
         }
 
-        // A separate, low-opacity screen vignette sits above the game UI.
-        // It is pointer-transparent, so every control remains clickable.
+        // Full-viewport vignette is attached to BODY, not the game container,
+        // so it darkens the board, side panels, top bar, and surrounding UI.
+        // It stays pointer-transparent and below the Blackout title graphic.
         if (!uiVignette?.isConnected) {
             uiVignette = document.createElement("div");
             uiVignette.className = "nf-blackout-ui-vignette";
             uiVignette.setAttribute("aria-hidden", "true");
-            gameContainer.appendChild(uiVignette);
+            document.body.appendChild(uiVignette);
         }
 
         // Keep the wordmark in its own top layer so it remains crisp above
@@ -100,6 +101,9 @@
             titleTimer = null;
         }
         titleImage?.classList.remove("is-visible");
+        // Return to the normal (still dark) full-screen vignette after the
+        // announcement disappears. The stronger level is only for the title.
+        uiVignette?.classList.remove("has-title");
     }
 
     function showTitleMessage() {
@@ -107,9 +111,12 @@
         hideTitleMessage();
         window.requestAnimationFrame(() => {
             if (!active || !titleImage?.isConnected) return;
+            // Deepen the full-screen vignette while the title is on screen.
+            uiVignette?.classList.add("has-title");
             titleImage.classList.add("is-visible");
             titleTimer = window.setTimeout(() => {
                 titleImage?.classList.remove("is-visible");
+                uiVignette?.classList.remove("has-title");
                 titleTimer = null;
             }, 5000);
         });
