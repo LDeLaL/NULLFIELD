@@ -67,8 +67,8 @@ button:focus-visible { outline: 2px solid var(--purple-light); outline-offset: 2
     animation: chess-backdrop-sweep 19s ease-in-out infinite;
 }
 @keyframes chess-backdrop-breathe {
-    from { opacity: .62; filter: brightness(.92); }
-    to { opacity: 1; filter: brightness(1.08); }
+    from { opacity: .62; }
+    to { opacity: 1; }
 }
 @keyframes chess-backdrop-sweep {
     0%, 15% { transform: translateX(-55%); opacity: 0; }
@@ -964,17 +964,17 @@ button:focus-visible { outline: 2px solid var(--purple-light); outline-offset: 2
     animation: opening-barrier-collapse .9s cubic-bezier(.2, .8, .25, 1) forwards;
 }
 @keyframes opening-barrier-hum {
-    from { filter: brightness(.9); opacity: .94; }
-    to { filter: brightness(1.2); opacity: 1; }
+    from { opacity: .94; }
+    to { opacity: 1; }
 }
 @keyframes opening-barrier-scan {
     from { transform: translateX(0); }
     to { transform: translateX(590%); }
 }
 @keyframes opening-barrier-collapse {
-    0% { opacity: 1; transform: translateY(-50%) scaleY(1); filter: brightness(1.5); }
-    35% { opacity: .95; transform: translateY(-50%) scaleY(1.8); filter: brightness(2.2); }
-    100% { opacity: 0; transform: translateY(-50%) scaleY(.05); filter: brightness(2.8); }
+    0% { opacity: 1; transform: translateY(-50%) scaleY(1); }
+    35% { opacity: .95; transform: translateY(-50%) scaleY(1.8); }
+    100% { opacity: 0; transform: translateY(-50%) scaleY(.05); }
 }
 
 
