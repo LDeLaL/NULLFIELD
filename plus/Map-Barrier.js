@@ -459,6 +459,8 @@
         return {
             version: 3,
             barriers: cloneState(),
+            // Distinguish a deliberately cleared field from barriers not yet spawned.
+            cleared: hasSpawned && barriers.length === 0,
             // Retain the old field for compatibility with older save readers.
             // Each barrier's own turnsUntilMove is authoritative in v3.
             turnsUntilMove: getNearestMoveCounter()
@@ -618,9 +620,10 @@
 
     function loadState(saved, options = {}) {
         const { enabled: shouldEnable = true, spawnIfMissing = false } = options;
+        const explicitlyCleared = !Array.isArray(saved) && saved?.cleared === true;
         const valid = validateSavedBarriers(saved);
-        barriers = valid || (spawnIfMissing ? generateLayout() : []);
-        hasSpawned = barriers.length === BARRIER_COUNT;
+        barriers = valid || (explicitlyCleared ? [] : (spawnIfMissing ? generateLayout() : []));
+        hasSpawned = explicitlyCleared || barriers.length === BARRIER_COUNT;
         if (hasSpawned) {
             barriers = barriers.map(barrier => ({
                 ...barrier,
@@ -653,12 +656,41 @@
         return enabled;
     }
 
+    // Permanently clear every map barrier for the current match. Keeping
+    // hasSpawned=true prevents later draft refreshes from silently recreating them.
+    function clearAll() {
+        barriers = [];
+        edgeBarrierIndex = new Map();
+        hasSpawned = true;
+        moveCycle += 1;
+        if (renderTimer !== null) {
+            window.clearTimeout(renderTimer);
+            renderTimer = null;
+        }
+        for (const timer of impactTimers.values()) window.clearTimeout(timer);
+        impactTimers.clear();
+        removeLayer();
+        window.dispatchEvent(new CustomEvent("nullfield:mapbarrierchanged", {
+            detail: {
+                cycle: null,
+                moveCycle,
+                reason: "manual-clear-all",
+                turnsUntilMove: null,
+                barriers: [],
+                count: 0,
+                movedBarrierIds: []
+            }
+        }));
+        return true;
+    }
+
     const api = {
         getState: serializeState,
         loadState,
         reset,
         render,
         regenerate,
+        clearAll,
         setEnabled,
         blocksPath,
         getBlockingEdge,
