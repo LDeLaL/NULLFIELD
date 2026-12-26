@@ -85,6 +85,7 @@
 
     function decorateSquare(square) {
         if (!square) return;
+        ensureLayer(square, "nf-tile-neighbor-event");
         ensureLayer(square, "nf-tile-event");
         square.classList.add("nf-ambient-square");
         // Remove legacy wave/glint classes and their timing variables.
@@ -168,7 +169,44 @@
         return squares.filter(Boolean);
     }
 
-    function triggerBurst(events) {
+    function triggerBurst(events, cache) {
+        const mainSquares = new Set(events.map(event => event.square));
+        const neighborEvents = new Map();
+
+        // Give the eight immediately surrounding cells a much softer echo of the main glow.
+        // A map prevents overlapping bursts from stacking duplicate neighbor animations.
+        if (cache?.byPosition) {
+            events.forEach(({ square, delay, duration }) => {
+                const row = Number(square.dataset.row);
+                const col = Number(square.dataset.col);
+                if (!Number.isInteger(row) || !Number.isInteger(col)) return;
+
+                for (let rowOffset = -1; rowOffset <= 1; rowOffset += 1) {
+                    for (let colOffset = -1; colOffset <= 1; colOffset += 1) {
+                        if (rowOffset === 0 && colOffset === 0) continue;
+                        const neighbor = cache.byPosition.get(`${row + rowOffset},${col + colOffset}`);
+                        if (!neighbor || mainSquares.has(neighbor)) continue;
+
+                                        const diagonal = rowOffset !== 0 && colOffset !== 0;
+                        const next = {
+                            square: neighbor,
+                            delay: delay + randomBetween(0.045, 0.19),
+                            duration: duration * randomBetween(0.62, 0.78),
+                            strength: diagonal ? 0.075 : 0.12
+                        };
+                        const previous = neighborEvents.get(neighbor);
+                        if (!previous) {
+                            neighborEvents.set(neighbor, next);
+                        } else {
+                            previous.delay = Math.min(previous.delay, next.delay);
+                            previous.duration = Math.max(previous.duration, next.duration);
+                            previous.strength = Math.max(previous.strength, next.strength);
+                        }
+                    }
+                }
+            });
+        }
+
         const prepared = events.map(({ square, delay, duration }) => {
             const token = String((Number(square.dataset.nfRandomFlashToken) || 0) + 1);
             square.dataset.nfRandomFlashToken = token;
@@ -178,7 +216,17 @@
             return { square, delay, duration, token };
         });
 
-        // Restart the selected tiles together without forcing a layout read for each one.
+        const preparedNeighbors = Array.from(neighborEvents.values()).map(({ square, delay, duration, strength }) => {
+            const token = String((Number(square.dataset.nfNeighborFlashToken) || 0) + 1);
+            square.dataset.nfNeighborFlashToken = token;
+            square.style.setProperty("--nf-neighbor-delay", `${delay.toFixed(3)}s`);
+            square.style.setProperty("--nf-neighbor-duration", `${duration.toFixed(0)}ms`);
+            square.style.setProperty("--nf-neighbor-strength", String(strength));
+            square.classList.remove("nf-neighbor-flash");
+            return { square, delay, duration, token };
+        });
+
+        // Restart selected tiles and their softer neighbors together without layout reads.
         window.requestAnimationFrame(() => {
             prepared.forEach(({ square, delay, duration, token }) => {
                 if (!square.isConnected || square.dataset.nfRandomFlashToken !== token) return;
@@ -188,6 +236,18 @@
                     square.classList.remove("nf-random-flash");
                     square.style.removeProperty("--nf-event-delay");
                     square.style.removeProperty("--nf-flash-duration");
+                }, delay * 1000 + duration + 120);
+            });
+
+            preparedNeighbors.forEach(({ square, delay, duration, token }) => {
+                if (!square.isConnected || square.dataset.nfNeighborFlashToken !== token) return;
+                square.classList.add("nf-neighbor-flash");
+                window.setTimeout(() => {
+                    if (square.dataset.nfNeighborFlashToken !== token) return;
+                    square.classList.remove("nf-neighbor-flash");
+                    square.style.removeProperty("--nf-neighbor-delay");
+                    square.style.removeProperty("--nf-neighbor-duration");
+                    square.style.removeProperty("--nf-neighbor-strength");
                 }, delay * 1000 + duration + 120);
             });
         });
@@ -210,7 +270,7 @@
             square,
             // Each cell gets its own independently randomized delay and duration.
             delay: randomBetween(0.04, patterned ? 0.9 : 0.65) + index * Math.random() * 0.11,
-            duration: reducedMotion ? randomBetween(1900, 2500) : randomBetween(2600, 3600)
+            duration: reducedMotion ? randomBetween(1850, 2450) : randomBetween(2350, 3250)
         }));
     }
 
@@ -244,13 +304,13 @@
             if (!state.wasVisible) {
                 // Show a few random cells quickly, then spread the rest over time.
                 state.nextAt.clear();
-                const earlyCells = new Set(pickUnique(squares, Math.min(10, squares.length)));
+                const earlyCells = new Set(pickUnique(squares, Math.min(14, squares.length)));
                 squares.forEach(square => {
                     state.nextAt.set(square, now + (earlyCells.has(square)
-                        ? randomBetween(250, 1900)
-                        : randomBetween(20000, 78000)));
+                        ? randomBetween(220, 1600)
+                        : randomBetween(17500, 68000)));
                 });
-                state.nextPatternAt = now + randomBetween(9000, 15000);
+                state.nextPatternAt = now + randomBetween(8500, 14000);
                 state.wasVisible = true;
             }
 
@@ -259,7 +319,7 @@
                 if (!currentSquares.has(square)) state.nextAt.delete(square);
             });
             squares.forEach(square => {
-                if (!state.nextAt.has(square)) state.nextAt.set(square, now + randomBetween(700, 4500));
+                if (!state.nextAt.has(square)) state.nextAt.set(square, now + randomBetween(650, 3600));
             });
 
             const dueSquares = [];
@@ -274,19 +334,19 @@
             });
 
             // A resumed tab can have many overdue cells; stagger extras to avoid a flash wall.
-            const firingSquares = pickUnique(dueSquares, Math.min(6, dueSquares.length));
+            const firingSquares = pickUnique(dueSquares, Math.min(7, dueSquares.length));
             const firingSet = new Set(firingSquares);
             const eventsBySquare = new Map();
             dueSquares.forEach(square => {
                 if (firingSet.has(square)) {
                     eventsBySquare.set(square, {
                         square,
-                        delay: randomBetween(0.04, 0.65),
-                        duration: reducedMotion ? randomBetween(1900, 2500) : randomBetween(2600, 3600)
+                        delay: randomBetween(0.035, 0.52),
+                        duration: reducedMotion ? randomBetween(1850, 2450) : randomBetween(2350, 3250)
                     });
-                    state.nextAt.set(square, now + randomBetween(16000, 56000));
+                    state.nextAt.set(square, now + randomBetween(14000, 50000));
                 } else {
-                    const retryAt = now + randomBetween(1400, 5200);
+                    const retryAt = now + randomBetween(1100, 3900);
                     state.nextAt.set(square, retryAt);
                     nextAt = Math.min(nextAt, retryAt);
                 }
@@ -295,11 +355,11 @@
             if (state.nextPatternAt <= now) {
                 const patternEvents = randomTileBurst(cache, true);
                 patternEvents.forEach(event => eventsBySquare.set(event.square, event));
-                state.nextPatternAt = now + randomBetween(9000, 24000);
+                state.nextPatternAt = now + randomBetween(8500, 21000);
                 nextAt = Math.min(nextAt, state.nextPatternAt);
             }
 
-            if (eventsBySquare.size) triggerBurst(Array.from(eventsBySquare.values()));
+            if (eventsBySquare.size) triggerBurst(Array.from(eventsBySquare.values()), cache);
             state.timer = window.setTimeout(loop, Math.max(90, nextAt - performance.now()));
         };
 
