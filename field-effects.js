@@ -10,7 +10,11 @@
     const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches || false;
     const BOARD_SQUARE_SELECTOR = ".board-square, .test-space-square";
     const GLITCH_VARIANTS = ["nf-glitch-corrupt", "nf-glitch-fracture", "nf-glitch-overload"];
-    const GLITCH_TRIGGER_CHANCE = 0.90;
+    const GLITCH_TRIGGER_CHANCE = 0.88;
+    const GLITCH_PATTERN_CHANCE = 0.15;
+    const GLITCH_DOUBLE_CHANCE = 0.09;
+    const GLITCH_INTERVAL_MIN = 650;
+    const GLITCH_INTERVAL_MAX = 980;
     const boards = [
         document.getElementById("chessboard"),
         document.getElementById("test-space-board")
@@ -19,6 +23,10 @@
     const activeObservers = new WeakSet();
     const activeAnimationListeners = new WeakSet();
     const squareCache = new WeakMap();
+    const activeMainGlitchDeadlines = new WeakMap();
+    const activeEchoGlitchDeadlines = new WeakMap();
+    const activeRandomLightDeadlines = new WeakMap();
+    const activeNeighborLightDeadlines = new WeakMap();
 
     // Keep the existing V4 aurora composition unchanged.
     function buildAmbientField(host, name) {
@@ -116,7 +124,26 @@
             rowCount = Math.max(rowCount, row + 1);
             colCount = Math.max(colCount, col + 1);
         });
-        const cache = { squares, byPosition, rowCount, colCount };
+        // Resolve each square's eight neighbors once. Glitch events can then reuse
+        // these references without rebuilding coordinate strings or scanning the board.
+        const neighborOffsets = [
+            [-1, -1, true], [-1, 0, false], [-1, 1, true],
+            [0, -1, false],                  [0, 1, false],
+            [1, -1, true],  [1, 0, false],  [1, 1, true]
+        ];
+        const neighborsBySquare = new Map();
+        squares.forEach(square => {
+            const row = Number(square.dataset.row);
+            const col = Number(square.dataset.col);
+            if (!Number.isInteger(row) || !Number.isInteger(col)) return;
+            const neighbors = [];
+            neighborOffsets.forEach(([dr, dc, diagonal]) => {
+                const neighbor = byPosition.get(`${row + dr},${col + dc}`);
+                if (neighbor) neighbors.push({ square: neighbor, diagonal });
+            });
+            neighborsBySquare.set(square, neighbors);
+        });
+        const cache = { squares, byPosition, neighborsBySquare, rowCount, colCount };
         squareCache.set(board, cache);
         return cache;
     }
@@ -214,40 +241,27 @@
     function triggerBurst(events, cache) {
         const mainSquares = new Set(events.map(event => event.square));
         const neighborEvents = new Map();
-        const offsets = [
-            [-1, -1], [-1, 0], [-1, 1],
-            [0, -1],           [0, 1],
-            [1, -1],  [1, 0],  [1, 1]
-        ];
 
-        // Restore the first version's soft eight-cell echo without adding DOM nodes.
-        if (cache?.byPosition) {
-            events.forEach(({ square, delay, duration }) => {
-                const row = Number(square.dataset.row);
-                const col = Number(square.dataset.col);
-                if (!Number.isInteger(row) || !Number.isInteger(col)) return;
-
-                offsets.forEach(([rowOffset, colOffset]) => {
-                    const neighbor = cache.byPosition.get(`${row + rowOffset},${col + colOffset}`);
-                    if (!neighbor || mainSquares.has(neighbor)) return;
-                    const diagonal = rowOffset !== 0 && colOffset !== 0;
-                    const next = {
-                        square: neighbor,
-                        delay: delay + randomBetween(0.045, 0.19),
-                        duration: duration * randomBetween(0.62, 0.78),
-                        strength: diagonal ? 0.075 : 0.12
-                    };
-                    const previous = neighborEvents.get(neighbor);
-                    if (!previous) {
-                        neighborEvents.set(neighbor, next);
-                    } else {
-                        previous.delay = Math.min(previous.delay, next.delay);
-                        previous.duration = Math.max(previous.duration, next.duration);
-                        previous.strength = Math.max(previous.strength, next.strength);
-                    }
-                });
+        // Use the board's cached adjacency lists instead of recalculating coordinates.
+        events.forEach(({ square, delay, duration }) => {
+            const neighbors = cache.neighborsBySquare.get(square) || [];
+            neighbors.forEach(({ square: neighbor, diagonal }) => {
+                if (mainSquares.has(neighbor)) return;
+                const next = {
+                    square: neighbor,
+                    delay: delay + randomBetween(0.045, 0.19),
+                    duration: duration * randomBetween(0.62, 0.78),
+                    strength: diagonal ? 0.075 : 0.12
+                };
+                const previous = neighborEvents.get(neighbor);
+                if (!previous) neighborEvents.set(neighbor, next);
+                else {
+                    previous.delay = Math.min(previous.delay, next.delay);
+                    previous.duration = Math.max(previous.duration, next.duration);
+                    previous.strength = Math.max(previous.strength, next.strength);
+                }
             });
-        }
+        });
 
         const prepared = events.map(({ square, delay, duration }) => {
             const token = String((Number(square.dataset.nfRandomFlashToken) || 0) + 1);
@@ -268,28 +282,18 @@
             return { square, delay, duration, token };
         });
 
+        // Animationend cleanup is delegated once per board; no per-cell timers.
         window.requestAnimationFrame(() => {
+            const now = performance.now();
             prepared.forEach(({ square, delay, duration, token }) => {
                 if (!square.isConnected || square.dataset.nfRandomFlashToken !== token) return;
                 square.classList.add("nf-random-flash");
-                window.setTimeout(() => {
-                    if (square.dataset.nfRandomFlashToken !== token) return;
-                    square.classList.remove("nf-random-flash");
-                    square.style.removeProperty("--nf-event-delay");
-                    square.style.removeProperty("--nf-flash-duration");
-                }, delay * 1000 + duration + 120);
+                activeRandomLightDeadlines.set(square, now + delay * 1000 + duration + 80);
             });
-
             preparedNeighbors.forEach(({ square, delay, duration, token }) => {
                 if (!square.isConnected || square.dataset.nfNeighborFlashToken !== token) return;
                 square.classList.add("nf-neighbor-flash");
-                window.setTimeout(() => {
-                    if (square.dataset.nfNeighborFlashToken !== token) return;
-                    square.classList.remove("nf-neighbor-flash");
-                    square.style.removeProperty("--nf-neighbor-delay");
-                    square.style.removeProperty("--nf-neighbor-duration");
-                    square.style.removeProperty("--nf-neighbor-strength");
-                }, delay * 1000 + duration + 120);
+                activeNeighborLightDeadlines.set(square, now + delay * 1000 + duration + 80);
             });
         });
     }
@@ -299,30 +303,22 @@
 
         const mainSquares = new Set(events.map(event => event.square));
         const echoEvents = new Map();
-        const offsets = [
-            [-1, -1], [-1, 0], [-1, 1],
-            [0, -1],           [0, 1],
-            [1, -1],  [1, 0],  [1, 1]
-        ];
 
-        // A few surrounding cells receive a much softer red-violet signal echo.
-        // Diagonal echoes are less frequent and weaker to keep the board readable.
+        // Every main error creates a real, independent micro-glitch on its adjacent
+        // cells: short signal tears, pixel bars and a softer red/violet static pulse.
+        // Neighbor references are pre-cached per board to keep this event inexpensive.
         events.forEach(({ square, delay }) => {
-            const row = Number(square.dataset.row);
-            const col = Number(square.dataset.col);
-            if (!Number.isInteger(row) || !Number.isInteger(col)) return;
-
-            offsets.forEach(([rowOffset, colOffset]) => {
-                const diagonal = rowOffset !== 0 && colOffset !== 0;
-                // Echo all eight adjacent cells. Diagonals stay softer than edge neighbors.
-                const neighbor = cache.byPosition.get(`${row + rowOffset},${col + colOffset}`);
-                if (!neighbor || mainSquares.has(neighbor)) return;
+            const neighbors = cache.neighborsBySquare.get(square) || [];
+            neighbors.forEach(({ square: neighbor, diagonal }) => {
+                if (mainSquares.has(neighbor)) return;
 
                 const next = {
                     square: neighbor,
-                    delay: delay + randomBetween(0.055, 0.145),
-                    duration: reducedMotion ? randomBetween(620, 760) : randomBetween(720, 1020),
-                    strength: diagonal ? randomBetween(0.13, 0.18) : randomBetween(0.24, 0.31)
+                    delay: delay + randomBetween(0.055, 0.15),
+                    duration: reducedMotion ? randomBetween(560, 700) : randomBetween(650, 880),
+                    strength: diagonal ? randomBetween(0.25, 0.34) : randomBetween(0.38, 0.52),
+                    cutX: randomBetween(13, 76),
+                    cutY: randomBetween(18, 82)
                 };
                 const previous = echoEvents.get(neighbor);
                 if (!previous || next.strength > previous.strength) echoEvents.set(neighbor, next);
@@ -335,32 +331,41 @@
             square.dataset.nfGlitchToken = token;
             square.style.setProperty("--nf-glitch-delay", `${delay.toFixed(3)}s`);
             square.style.setProperty("--nf-glitch-duration", `${duration.toFixed(0)}ms`);
-            square.style.setProperty("--nf-glitch-shift-x", `${randomBetween(-0.7, 0.7).toFixed(2)}px`);
-            square.style.setProperty("--nf-glitch-shift-y", `${randomBetween(-0.45, 0.45).toFixed(2)}px`);
-            square.classList.remove("nf-glitch-burst", ...GLITCH_VARIANTS);
-            return { square, token, variant };
+            square.style.setProperty("--nf-glitch-shift-x", `${randomBetween(-0.55, 0.55).toFixed(2)}px`);
+            square.style.setProperty("--nf-glitch-shift-y", `${randomBetween(-0.35, 0.35).toFixed(2)}px`);
+            // A main tile must never be dimmed by an older neighbor echo.
+            square.classList.remove("nf-glitch-echo", "nf-glitch-burst", ...GLITCH_VARIANTS);
+            ["--nf-glitch-echo-delay", "--nf-glitch-echo-duration", "--nf-glitch-echo-strength", "--nf-glitch-echo-cut-x", "--nf-glitch-echo-cut-y"]
+                .forEach(property => square.style.removeProperty(property));
+            return { square, token, variant, delay, duration };
         });
 
-        const preparedEchoes = Array.from(echoEvents.values()).map(({ square, delay, duration, strength }) => {
+        const preparedEchoes = Array.from(echoEvents.values()).map(({ square, delay, duration, strength, cutX, cutY }) => {
             const token = String((Number(square.dataset.nfGlitchEchoToken) || 0) + 1);
             square.dataset.nfGlitchEchoToken = token;
             square.style.setProperty("--nf-glitch-echo-delay", `${delay.toFixed(3)}s`);
             square.style.setProperty("--nf-glitch-echo-duration", `${duration.toFixed(0)}ms`);
             square.style.setProperty("--nf-glitch-echo-strength", strength.toFixed(3));
+            square.style.setProperty("--nf-glitch-echo-cut-x", `${cutX.toFixed(1)}%`);
+            square.style.setProperty("--nf-glitch-echo-cut-y", `${cutY.toFixed(1)}%`);
             square.classList.remove("nf-glitch-echo");
-            return { square, token };
+            return { square, token, delay, duration };
         });
 
-        // One frame batches all class changes. CSS animationend handles cleanup,
-        // avoiding a timeout for every glowing/error tile.
+        // Batch all class/style work into one frame. Only the active squares animate.
         window.requestAnimationFrame(() => {
-            prepared.forEach(({ square, token, variant }) => {
+            const now = performance.now();
+            prepared.forEach(({ square, token, variant, delay, duration }) => {
                 if (!square.isConnected || square.dataset.nfGlitchToken !== token) return;
                 square.classList.add("nf-glitch-burst", variant);
+                activeMainGlitchDeadlines.set(square, now + delay * 1000 + duration + 80);
             });
-            preparedEchoes.forEach(({ square, token }) => {
+            preparedEchoes.forEach(({ square, token, delay, duration }) => {
                 if (!square.isConnected || square.dataset.nfGlitchEchoToken !== token) return;
+                // If another event promoted this tile to a main error, keep the main art.
+                if (square.classList.contains("nf-glitch-burst")) return;
                 square.classList.add("nf-glitch-echo");
+                activeEchoGlitchDeadlines.set(square, now + delay * 1000 + duration + 80);
             });
         });
     }
@@ -375,13 +380,33 @@
             const square = layer.parentElement;
             if (!square) return;
 
-            if (event.animationName === "nf-barrier-tile-on") {
+            if (event.animationName === "nf-random-square-flash") {
+                const deadline = activeRandomLightDeadlines.get(square) || 0;
+                if (performance.now() + 24 < deadline) return;
+                activeRandomLightDeadlines.delete(square);
+                square.classList.remove("nf-random-flash");
+                square.style.removeProperty("--nf-event-delay");
+                square.style.removeProperty("--nf-flash-duration");
+            } else if (event.animationName === "nf-neighbor-square-glow") {
+                const deadline = activeNeighborLightDeadlines.get(square) || 0;
+                if (performance.now() + 24 < deadline) return;
+                activeNeighborLightDeadlines.delete(square);
+                square.classList.remove("nf-neighbor-flash");
+                ["--nf-neighbor-delay", "--nf-neighbor-duration", "--nf-neighbor-strength"]
+                    .forEach(property => square.style.removeProperty(property));
+            } else if (event.animationName === "nf-barrier-tile-on") {
+                const deadline = activeMainGlitchDeadlines.get(square) || 0;
+                if (performance.now() + 24 < deadline) return;
+                activeMainGlitchDeadlines.delete(square);
                 square.classList.remove("nf-glitch-burst", ...GLITCH_VARIANTS);
                 ["--nf-glitch-delay", "--nf-glitch-duration", "--nf-glitch-shift-x", "--nf-glitch-shift-y"]
                     .forEach(property => square.style.removeProperty(property));
-            } else if (event.animationName === "nf-glitch-echo-fade") {
+            } else if (event.animationName === "nf-glitch-echo-fragments") {
+                const deadline = activeEchoGlitchDeadlines.get(square) || 0;
+                if (performance.now() + 24 < deadline) return;
+                activeEchoGlitchDeadlines.delete(square);
                 square.classList.remove("nf-glitch-echo");
-                ["--nf-glitch-echo-delay", "--nf-glitch-echo-duration", "--nf-glitch-echo-strength"]
+                ["--nf-glitch-echo-delay", "--nf-glitch-echo-duration", "--nf-glitch-echo-strength", "--nf-glitch-echo-cut-x", "--nf-glitch-echo-cut-y"]
                     .forEach(property => square.style.removeProperty(property));
             }
         });
@@ -435,7 +460,7 @@
                         : randomBetween(17500, 68000)));
                 });
                 state.nextPatternAt = now + randomBetween(8500, 14000);
-                state.nextGlitchAt = now + randomBetween(420, 760);
+                state.nextGlitchAt = now + randomBetween(520, 850);
                 state.wasVisible = true;
                 updateNextLightAt(state, now);
             }
@@ -476,20 +501,36 @@
             // Keep the optimized shuffled-cell glitch scheduler independent of tile lighting.
             if (now >= state.nextGlitchAt) {
                 if (Math.random() < GLITCH_TRIGGER_CHANCE) {
-                    const count = Math.random() < 0.018 ? 2 : 1;
                     const events = [];
-                    for (let index = 0; index < count; index += 1) {
-                        const square = takeNextSquare(state, "glitch", squares);
-                        if (!square) continue;
-                        events.push({
-                            square,
-                            delay: reducedMotion ? randomBetween(0.04, 0.10) : randomBetween(0.045, 0.16),
-                            duration: reducedMotion ? randomBetween(560, 720) : randomBetween(760, 1120)
+                    const roll = Math.random();
+                    if (roll < GLITCH_PATTERN_CHANCE) {
+                        // Rare organized ripple: a short row, column or diagonal crack.
+                        // Small staggered delays make it feel intentional, not mechanical.
+                        const patternSquares = randomPattern(cache).slice(0, 4);
+                        const patternStep = randomBetween(0.055, 0.085);
+                        patternSquares.forEach((square, index) => {
+                            if (!square) return;
+                            events.push({
+                                square,
+                                delay: 0.025 + index * patternStep + randomBetween(0, 0.025),
+                                duration: reducedMotion ? randomBetween(560, 680) : randomBetween(760, 980)
+                            });
                         });
+                    } else {
+                        const count = roll < GLITCH_PATTERN_CHANCE + GLITCH_DOUBLE_CHANCE ? 2 : 1;
+                        for (let index = 0; index < count; index += 1) {
+                            const square = takeNextSquare(state, "glitch", squares);
+                            if (!square) continue;
+                            events.push({
+                                square,
+                                delay: randomBetween(0.025, 0.14),
+                                duration: reducedMotion ? randomBetween(560, 680) : randomBetween(760, 1020)
+                            });
+                        }
                     }
                     if (events.length) triggerGlitchBurst(events, cache);
                 }
-                state.nextGlitchAt = now + randomBetween(300, 470);
+                state.nextGlitchAt = now + randomBetween(GLITCH_INTERVAL_MIN, GLITCH_INTERVAL_MAX);
             }
 
             const wait = Math.min(state.nextLightAt, state.nextGlitchAt) - performance.now();
