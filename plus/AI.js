@@ -369,7 +369,8 @@
 
         if (enemies.length && !isMiner) {
             const nearestEnemy = Math.min(...enemies.map(unit => Math.hypot(unit.row - square.row, unit.col - square.col)));
-            const preferredRange = ["pifer", "lumin", "fipler", "lagaxy"].includes(piece?.id) ? 5 : 3;
+            const blackout = Boolean(window.NULLFIELD_BLACKOUT?.isActive?.());
+        const preferredRange = blackout ? 1 : (["pifer", "lumin", "fipler", "lagaxy"].includes(piece?.id) ? 5 : 3);
             score += Math.max(0, preferredRange + 2 - nearestEnemy) * 0.13 * profile.positioning;
         }
 
@@ -486,8 +487,9 @@
                 ));
                 const oldDistance = distanceToNearest(unit.row, unit.col);
                 const newDistance = distanceToNearest(action.row, action.col);
-                const ranged = ["pifer", "lumin", "fipler", "lagaxy"].includes(unit.pieceId);
-                const preferredRange = unit.pieceId === "lagaxy" ? 3.8 : unit.pieceId === "lumin" ? 5.2 :
+                const blackout = Boolean(window.NULLFIELD_BLACKOUT?.isActive?.());
+                const ranged = !blackout && ["pifer", "lumin", "fipler", "lagaxy"].includes(unit.pieceId);
+                const preferredRange = blackout ? 1 : unit.pieceId === "lagaxy" ? 3.8 : unit.pieceId === "lumin" ? 5.2 :
                     unit.pieceId === "pifer" ? 4.6 : unit.pieceId === "fipler" ? 3.2 : 2.8;
                 if (ranged) {
                     score += (Math.abs(oldDistance - preferredRange) - Math.abs(newDistance - preferredRange)) *
@@ -502,7 +504,8 @@
 
             // ChromeMAC deals splash damage on landing; an armed Raes detonates
             // around its landing square. Account for both before selecting a move.
-            if (unit.pieceId === "chromemac" || (unit.pieceId === "raes" && unit.hardcoreArmed)) {
+            if (!window.NULLFIELD_BLACKOUT?.isActive?.() &&
+                (unit.pieceId === "chromemac" || (unit.pieceId === "raes" && unit.hardcoreArmed))) {
                 const splashDamage = unit.pieceId === "chromemac" ? 2 : 1;
                 const splashTargets = state.units.filter(enemy => enemy.team !== config.aiTeam &&
                     Math.max(Math.abs(enemy.row - action.row), Math.abs(enemy.col - action.col)) <= 1
