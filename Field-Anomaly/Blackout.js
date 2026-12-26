@@ -31,6 +31,8 @@
     let tileSquares = [];
     const flashingSquares = new Map();
     let overlay = null;
+    let titleImage = null;
+    let titleTimer = null;
     let cheatButton = null;
 
     const randomInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
@@ -53,16 +55,40 @@
 
         const scanlines = document.createElement("span");
         scanlines.className = "nf-blackout-scanlines";
-        const title = document.createElement("img");
-        title.className = "nf-blackout-title";
-        title.src = "sub-images/Blackout.png";
-        title.alt = "";
-        title.loading = "lazy";
-        title.decoding = "async";
-        title.draggable = false;
-        overlay.append(scanlines, title);
+        titleImage = document.createElement("img");
+        titleImage.className = "nf-blackout-title";
+        titleImage.src = "sub-images/Blackout.png";
+        titleImage.alt = "";
+        titleImage.loading = "lazy";
+        titleImage.decoding = "async";
+        titleImage.draggable = false;
+        titleImage.setAttribute("aria-hidden", "true");
+        overlay.append(scanlines, titleImage);
         gameContainer.appendChild(overlay);
         return overlay;
+    }
+
+    // Show the Blackout wordmark as a brief top-of-screen notification.
+    // The darkness remains active after the wordmark fades away.
+    function hideTitleMessage() {
+        if (titleTimer !== null) {
+            window.clearTimeout(titleTimer);
+            titleTimer = null;
+        }
+        titleImage?.classList.remove("is-visible");
+    }
+
+    function showTitleMessage() {
+        if (!titleImage) return;
+        hideTitleMessage();
+        window.requestAnimationFrame(() => {
+            if (!active || !titleImage?.isConnected) return;
+            titleImage.classList.add("is-visible");
+            titleTimer = window.setTimeout(() => {
+                titleImage?.classList.remove("is-visible");
+                titleTimer = null;
+            }, 5000);
+        });
     }
 
     function createCheatButton() {
@@ -162,6 +188,7 @@
         source = origin;
         remainingTurns = randomInt(CONFIG.minDurationTurns, CONFIG.maxDurationTurns);
         createOverlay().classList.add("is-active");
+        showTitleMessage();
         document.body.classList.add("nf-blackout-active");
         gameContainer.classList.add("nf-blackout-active");
         window.NULLFIELD_FIELD_EFFECTS?.setBlackoutActive?.(true);
@@ -179,6 +206,7 @@
         document.body.classList.remove("nf-blackout-active");
         gameContainer.classList.remove("nf-blackout-active");
         overlay?.classList.remove("is-active");
+        hideTitleMessage();
         removeTileFlashes();
         window.NULLFIELD_FIELD_EFFECTS?.setBlackoutActive?.(false);
         notifyStateChange(false, 0, reason);
@@ -196,6 +224,7 @@
         document.body.classList.remove("nf-blackout-active");
         gameContainer.classList.remove("nf-blackout-active");
         overlay?.classList.remove("is-active");
+        hideTitleMessage();
         removeTileFlashes();
         window.NULLFIELD_FIELD_EFFECTS?.setBlackoutActive?.(false);
         refreshCheatButton();
