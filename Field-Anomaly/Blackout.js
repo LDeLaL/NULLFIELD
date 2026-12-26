@@ -1,6 +1,6 @@
 /* ================================================================
    NULLFIELD — FIELD ANOMALY: BLACKOUT
-   Turn-based anomaly controller + lightweight screen and tile effects.
+   Turn-based anomaly controller + layered vignette and tile pulses.
    ================================================================ */
 (() => {
     "use strict";
@@ -10,17 +10,21 @@
         minDurationTurns: 2,
         maxDurationTurns: 10,
         cooldownTurns: 10,
-        tilePulseMinMs: 105,
-        tilePulseMaxMs: 205,
-        tileFlashMinMs: 45,
-        tileFlashMaxMs: 135,
-        normalFlashCount: [2, 7],
-        lowFlashCount: [2, 4],
-        criticalFlashCount: [1, 3]
+        // Almost twice the previous pulse rate, with staggered fades for a
+        // less mechanical, more organic blackout flicker.
+        tilePulseMinMs: 52,
+        tilePulseMaxMs: 105,
+        tileFlashMinMs: 75,
+        tileFlashMaxMs: 160,
+        normalFlashCount: [3, 9],
+        lowFlashCount: [2, 6],
+        criticalFlashCount: [1, 4]
     });
 
     const gameContainer = document.getElementById("game-container");
     const board = document.getElementById("chessboard");
+    const topBarTools = document.getElementById("top-bar-tools");
+    const cheatToggleButton = document.getElementById("cheat-toggle-button");
     if (!gameContainer || !board) return;
 
     let active = false;
@@ -30,10 +34,14 @@
     let tileTimer = null;
     let tileSquares = [];
     const flashingSquares = new Map();
+    const shadedSquares = new Set();
     let overlay = null;
     let titleImage = null;
     let titleTimer = null;
-    let cheatButton = null;
+    let fieldAnomalyControl = null;
+    let fieldAnomalyToggle = null;
+    let fieldAnomalyMenu = null;
+    let blackoutOption = null;
 
     const randomInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
     const randomBetween = (min, max) => min + Math.random() * (max - min);
@@ -55,21 +63,26 @@
 
         const scanlines = document.createElement("span");
         scanlines.className = "nf-blackout-scanlines";
-        titleImage = document.createElement("img");
-        titleImage.className = "nf-blackout-title";
-        titleImage.src = "sub-images/Blackout.png";
-        titleImage.alt = "";
-        titleImage.loading = "lazy";
-        titleImage.decoding = "async";
-        titleImage.draggable = false;
-        titleImage.setAttribute("aria-hidden", "true");
-        overlay.append(scanlines, titleImage);
+        scanlines.setAttribute("aria-hidden", "true");
+        overlay.appendChild(scanlines);
         gameContainer.appendChild(overlay);
+
+        // Keep the wordmark in its own top layer. The vignette itself sits
+        // behind the board and UI so legal-square markers remain readable.
+        if (!titleImage?.isConnected) {
+            titleImage = document.createElement("img");
+            titleImage.className = "nf-blackout-title";
+            titleImage.src = "sub-images/Blackout.png";
+            titleImage.alt = "";
+            titleImage.loading = "eager";
+            titleImage.decoding = "async";
+            titleImage.draggable = false;
+            titleImage.setAttribute("aria-hidden", "true");
+            document.body.appendChild(titleImage);
+        }
         return overlay;
     }
 
-    // Show the Blackout wordmark as a brief top-of-screen notification.
-    // The darkness remains active after the wordmark fades away.
     function hideTitleMessage() {
         if (titleTimer !== null) {
             window.clearTimeout(titleTimer);
@@ -91,35 +104,77 @@
         });
     }
 
-    function createCheatButton() {
-        if (cheatButton?.isConnected) return cheatButton;
-        cheatButton = document.createElement("button");
-        cheatButton.type = "button";
-        cheatButton.className = "nf-blackout-cheat-button";
-        cheatButton.textContent = "BLACKOUT";
-        cheatButton.title = "Force Blackout. Press again to end it.";
-        cheatButton.setAttribute("aria-label", "Force Blackout");
-        cheatButton.addEventListener("click", () => {
-            const state = getState();
-            if (!state?.cheatEnabled || state.phase !== "PLAY") return;
-            if (active) stopBlackout("cheat-toggle", true);
-            else startBlackout("cheat", true);
-        });
-        document.body.appendChild(cheatButton);
-        return cheatButton;
+    function closeFieldAnomalyMenu() {
+        if (!fieldAnomalyMenu || !fieldAnomalyToggle) return;
+        fieldAnomalyMenu.hidden = true;
+        fieldAnomalyToggle.setAttribute("aria-expanded", "false");
     }
 
-    function refreshCheatButton() {
-        createCheatButton();
+    function createFieldAnomalyControl() {
+        if (fieldAnomalyControl?.isConnected) return fieldAnomalyControl;
+        if (!topBarTools) return null;
+
+        fieldAnomalyControl = document.createElement("div");
+        fieldAnomalyControl.className = "nf-field-anomaly-control";
+        fieldAnomalyControl.hidden = true;
+
+        fieldAnomalyToggle = document.createElement("button");
+        fieldAnomalyToggle.type = "button";
+        fieldAnomalyToggle.className = "nf-field-anomaly-trigger";
+        fieldAnomalyToggle.innerHTML = '<span>FIELD ANOMALY</span><span class="nf-field-anomaly-chevron" aria-hidden="true">⌄</span>';
+        fieldAnomalyToggle.setAttribute("aria-haspopup", "true");
+        fieldAnomalyToggle.setAttribute("aria-expanded", "false");
+        fieldAnomalyToggle.addEventListener("click", event => {
+            event.stopPropagation();
+            const willOpen = fieldAnomalyMenu?.hidden !== false;
+            fieldAnomalyMenu.hidden = !willOpen;
+            fieldAnomalyToggle.setAttribute("aria-expanded", String(willOpen));
+        });
+
+        fieldAnomalyMenu = document.createElement("div");
+        fieldAnomalyMenu.className = "nf-field-anomaly-menu";
+        fieldAnomalyMenu.hidden = true;
+        fieldAnomalyMenu.setAttribute("role", "menu");
+        fieldAnomalyMenu.setAttribute("aria-label", "Field Anomaly selection");
+
+        blackoutOption = document.createElement("button");
+        blackoutOption.type = "button";
+        blackoutOption.className = "nf-field-anomaly-option";
+        blackoutOption.setAttribute("role", "menuitem");
+        blackoutOption.innerHTML = '<span class="nf-field-anomaly-option-mark" aria-hidden="true">◈</span><span class="nf-field-anomaly-option-copy"><strong>BLACKOUT</strong><small>Darken the field and restrict movement</small></span><span class="nf-field-anomaly-option-state" aria-hidden="true">↗</span>';
+        blackoutOption.addEventListener("click", () => {
+            if (active) stopBlackout("cheat-toggle", true);
+            else startBlackout("cheat", true);
+            closeFieldAnomalyMenu();
+        });
+
+        fieldAnomalyMenu.appendChild(blackoutOption);
+        fieldAnomalyControl.append(fieldAnomalyToggle, fieldAnomalyMenu);
+        if (cheatToggleButton?.parentElement === topBarTools) {
+            cheatToggleButton.insertAdjacentElement("afterend", fieldAnomalyControl);
+        } else {
+            topBarTools.appendChild(fieldAnomalyControl);
+        }
+        return fieldAnomalyControl;
+    }
+
+    function refreshFieldAnomalyControl() {
+        createFieldAnomalyControl();
+        if (!fieldAnomalyControl) return;
         const cheatEnabled = Boolean(getState()?.cheatEnabled);
-        cheatButton.hidden = !cheatEnabled;
-        cheatButton.classList.toggle("is-active", active);
-        cheatButton.textContent = active ? "END BLACKOUT" : "BLACKOUT";
-        cheatButton.setAttribute("aria-pressed", String(active));
-        cheatButton.setAttribute("aria-label", active ? "End Blackout" : "Force Blackout");
-        cheatButton.title = active
-            ? "End Blackout immediately. The 10-turn anomaly cooldown will begin."
-            : "Force Blackout for a random 2–10 turns. Press again to end it.";
+        fieldAnomalyControl.hidden = !cheatEnabled;
+        if (!cheatEnabled) closeFieldAnomalyMenu();
+        if (blackoutOption) {
+            blackoutOption.classList.toggle("is-active", active);
+            blackoutOption.querySelector("strong").textContent = active ? "END BLACKOUT" : "BLACKOUT";
+            blackoutOption.querySelector("small").textContent = active
+                ? `${remainingTurns} TURN${remainingTurns === 1 ? "" : "S"} REMAINING · SELECT TO END`
+                : "Darken the field and restrict movement";
+            blackoutOption.querySelector(".nf-field-anomaly-option-state").textContent = active ? "■" : "↗";
+            blackoutOption.setAttribute("aria-label", active ? "End Blackout" : "Start Blackout");
+            blackoutOption.disabled = !active && getState()?.phase !== "PLAY";
+        }
+        fieldAnomalyToggle?.classList.toggle("is-active", active);
     }
 
     function notifyStateChange(isActive, durationTurns = 0, reason = "") {
@@ -128,14 +183,44 @@
         }));
     }
 
+    function createBoardShade(square) {
+        let shade = square.querySelector(":scope > .nf-blackout-shade");
+        if (shade) return shade;
+        shade = document.createElement("span");
+        shade.className = "nf-blackout-shade";
+        shade.setAttribute("aria-hidden", "true");
+        const row = Number(square.dataset.row);
+        const col = Number(square.dataset.col);
+        const center = 9.5;
+        const normalizedRadius = Math.min(1, Math.hypot(row - center, col - center) / Math.hypot(center, center));
+        // Keep the centre playable while making the outer field nearly black.
+        const shadeAlpha = 0.34 + Math.pow(normalizedRadius, 1.62) * 0.59;
+        shade.style.setProperty("--nf-blackout-shade-alpha", shadeAlpha.toFixed(3));
+        square.appendChild(shade);
+        shadedSquares.add(square);
+        return shade;
+    }
+
+    function removeBoardShades() {
+        shadedSquares.forEach(square => {
+            square.querySelector(":scope > .nf-blackout-shade")?.remove();
+            square.classList.remove("nf-blackout-tile-flash");
+        });
+        shadedSquares.clear();
+    }
+
     function removeTileFlashes() {
         if (tileTimer !== null) {
             window.clearTimeout(tileTimer);
             tileTimer = null;
         }
-        flashingSquares.forEach((_expiresAt, square) => square.classList.remove("nf-blackout-tile-flash"));
+        flashingSquares.forEach((_expiresAt, square) => {
+            square.classList.remove("nf-blackout-tile-flash");
+            square.querySelector(":scope > .nf-blackout-shade")?.classList.remove("is-flashing");
+        });
         flashingSquares.clear();
         tileSquares = [];
+        removeBoardShades();
     }
 
     function tileFlashLoop() {
@@ -144,6 +229,11 @@
         flashingSquares.forEach((expiresAt, square) => {
             if (!square.isConnected || expiresAt <= now) {
                 square.classList.remove("nf-blackout-tile-flash");
+                const shade = square.querySelector(":scope > .nf-blackout-shade");
+                if (shade) {
+                    shade.style.transitionDuration = `${randomInt(125, 205)}ms`;
+                    shade.classList.remove("is-flashing");
+                }
                 flashingSquares.delete(square);
             }
         });
@@ -152,7 +242,7 @@
         const critical = root.classList.contains("nf-critical-performance");
         const low = critical || root.classList.contains("nf-low-performance");
         const countRange = critical ? CONFIG.criticalFlashCount : low ? CONFIG.lowFlashCount : CONFIG.normalFlashCount;
-        const eventChance = critical ? 0.62 : low ? 0.72 : 0.86;
+        const eventChance = critical ? 0.74 : low ? 0.82 : 0.92;
 
         if (tileSquares.length && Math.random() < eventChance) {
             const count = Math.min(randomInt(countRange[0], countRange[1]), tileSquares.length);
@@ -163,20 +253,23 @@
                 attempts += 1;
             }
             selected.forEach(square => {
+                const shade = createBoardShade(square);
                 square.classList.add("nf-blackout-tile-flash");
+                shade.style.transitionDuration = `${randomInt(75, 135)}ms`;
+                shade.classList.add("is-flashing");
                 flashingSquares.set(square, now + randomBetween(CONFIG.tileFlashMinMs, CONFIG.tileFlashMaxMs));
             });
         }
 
-        tileTimer = window.setTimeout(tileFlashLoop, randomInt(
-            critical ? 175 : CONFIG.tilePulseMinMs,
-            critical ? 260 : low ? 230 : CONFIG.tilePulseMaxMs
-        ));
+        const minDelay = critical ? 112 : low ? 78 : CONFIG.tilePulseMinMs;
+        const maxDelay = critical ? 185 : low ? 142 : CONFIG.tilePulseMaxMs;
+        tileTimer = window.setTimeout(tileFlashLoop, randomInt(minDelay, maxDelay));
     }
 
     function startTileFlashes() {
         removeTileFlashes();
         tileSquares = Array.from(board.querySelectorAll(".board-square"));
+        tileSquares.forEach(createBoardShade);
         if (tileSquares.length) tileFlashLoop();
     }
 
@@ -194,7 +287,7 @@
         window.NULLFIELD_FIELD_EFFECTS?.setBlackoutActive?.(true);
         startTileFlashes();
         notifyStateChange(true, remainingTurns, "started");
-        refreshCheatButton();
+        refreshFieldAnomalyControl();
         return true;
     }
 
@@ -211,7 +304,7 @@
         window.NULLFIELD_FIELD_EFFECTS?.setBlackoutActive?.(false);
         notifyStateChange(false, 0, reason);
         source = null;
-        refreshCheatButton();
+        refreshFieldAnomalyControl();
         return true;
     }
 
@@ -227,7 +320,7 @@
         hideTitleMessage();
         removeTileFlashes();
         window.NULLFIELD_FIELD_EFFECTS?.setBlackoutActive?.(false);
-        refreshCheatButton();
+        refreshFieldAnomalyControl();
         if (shouldRoll) {
             window.setTimeout(() => {
                 if (matchIsRunning()) checkForRandomBlackout();
@@ -246,26 +339,34 @@
         if (active) {
             remainingTurns -= 1;
             if (remainingTurns <= 0) stopBlackout("duration", true);
+            else refreshFieldAnomalyControl();
             return;
         }
         if (cooldownTurns > 0) {
             cooldownTurns -= 1;
-            refreshCheatButton();
+            refreshFieldAnomalyControl();
             // The turn-change that reduces the counter to zero is the first
             // eligible roll: exactly ten complete turns were protected.
             if (cooldownTurns > 0 || manual) return;
         }
-        // Manual team selection in CHEAT counts toward active duration/cooldown,
-        // but never triggers a random roll by itself.
+        // Manual team selection in CHEAT counts toward cooldown, but never
+        // triggers a random anomaly roll by itself.
         if (!manual) checkForRandomBlackout();
     }
 
     createOverlay();
-    createCheatButton();
-    refreshCheatButton();
+    createFieldAnomalyControl();
+    refreshFieldAnomalyControl();
+
+    document.addEventListener("click", event => {
+        if (fieldAnomalyControl && !fieldAnomalyControl.contains(event.target)) closeFieldAnomalyMenu();
+    });
+    document.addEventListener("keydown", event => {
+        if (event.key === "Escape") closeFieldAnomalyMenu();
+    });
 
     window.addEventListener("nullfield:turnchange", handleTurnChange);
-    window.addEventListener("nullfield:cheatchange", refreshCheatButton);
+    window.addEventListener("nullfield:cheatchange", refreshFieldAnomalyControl);
     window.addEventListener("nullfield:gameover", () => {
         if (active) stopBlackout("game-over", false);
     });
