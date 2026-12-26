@@ -300,7 +300,6 @@ body[data-board-theme="white"] .board-square.dark-square { background: linear-gr
         transparent 6px 11px,
         rgba(255, 49, 102, .9) 11px 12px,
         transparent 12px 17px);
-    animation: map-barrier-data-shift 1.7s steps(7, end) infinite;
 }
 
 .map-barrier-segment.is-vertical .map-barrier-field::before {
@@ -318,25 +317,43 @@ body[data-board-theme="white"] .board-square.dark-square { background: linear-gr
     z-index: 3;
     top: 0;
     bottom: 0;
-    left: -24%;
+    left: 0;
     width: 18%;
+    transform: translate3d(-135%, 0, 0);
     content: "";
     background: linear-gradient(90deg, transparent, rgba(255, 228, 250, .98), rgba(255, 50, 111, .9), transparent);
-    filter: blur(1px);
-    opacity: .9;
-    animation: map-barrier-scan 2.8s linear infinite;
-    animation-delay: var(--barrier-phase, 0s);
+    opacity: .42;
+    animation: none;
 }
 
 .map-barrier-segment.is-vertical .map-barrier-field::after {
-    top: -24%;
+    top: 0;
     right: 0;
     bottom: auto;
     left: 0;
     width: auto;
     height: 18%;
+    transform: translate3d(0, -135%, 0);
     background: linear-gradient(180deg, transparent, rgba(255, 228, 250, .98), rgba(255, 50, 111, .9), transparent);
+}
+/* Keep one animated accent on only two out of every three segments.
+   Every segment retains its static red-violet rails, code and pixel fragments. */
+.map-barrier-segment:nth-of-type(3n + 1) .map-barrier-field::after {
+    animation: map-barrier-scan 3.15s linear infinite;
+    animation-delay: var(--barrier-phase, 0s);
+    opacity: .88;
+}
+.map-barrier-segment.is-vertical:nth-of-type(3n + 1) .map-barrier-field::after {
     animation-name: map-barrier-scan-vertical;
+}
+.map-barrier-segment:nth-of-type(3n + 1) .map-barrier-code,
+.map-barrier-segment:nth-of-type(3n) .map-barrier-code {
+    animation: none;
+    opacity: .88;
+}
+.map-barrier-segment:nth-of-type(3n + 2) .map-barrier-code {
+    animation: map-barrier-code-corrupt 4.4s steps(1, end) infinite;
+    animation-delay: var(--barrier-phase, 0s);
 }
 
 .map-barrier-coreline {
@@ -372,7 +389,7 @@ body[data-board-theme="white"] .board-square.dark-square { background: linear-gr
     white-space: nowrap;
     text-shadow: -1px 0 rgba(255, 32, 93, .95), 1px 0 rgba(171, 101, 255, .95), 0 0 4px #fff;
     opacity: .88;
-    animation: map-barrier-code-corrupt 3.25s steps(1, end) infinite;
+    animation: none;
     animation-delay: var(--barrier-phase, 0s);
 }
 
@@ -391,16 +408,14 @@ body[data-board-theme="white"] .board-square.dark-square { background: linear-gr
     height: 1px;
     background: #fff0fb;
     box-shadow: 0 0 3px rgba(255, 55, 112, .95);
-    opacity: 0;
-    animation: map-barrier-pixel-jump 3.25s steps(1, end) infinite;
-    animation-delay: var(--barrier-phase, 0s);
+    opacity: .68;
 }
 .map-barrier-fragment:nth-of-type(3) { top: 15%; left: 12%; width: 17%; background: #ff4b78; }
-.map-barrier-fragment:nth-of-type(4) { top: 72%; left: 28%; width: 13%; background: #e6a8ff; animation-delay: calc(var(--barrier-phase, 0s) - .13s); }
-.map-barrier-fragment:nth-of-type(5) { top: 24%; left: 59%; width: 21%; background: #fff; animation-delay: calc(var(--barrier-phase, 0s) - .27s); }
-.map-barrier-fragment:nth-of-type(6) { top: 78%; left: 73%; width: 12%; background: #ff315f; animation-delay: calc(var(--barrier-phase, 0s) - .39s); }
-.map-barrier-fragment:nth-of-type(7) { top: 43%; left: 43%; width: 18%; height: 2px; background: #b96cff; animation-delay: calc(var(--barrier-phase, 0s) - .51s); }
-.map-barrier-fragment:nth-of-type(8) { top: 58%; left: 7%; width: 10%; background: #fff; animation-delay: calc(var(--barrier-phase, 0s) - .63s); }
+.map-barrier-fragment:nth-of-type(4) { top: 72%; left: 28%; width: 13%; background: #e6a8ff; }
+.map-barrier-fragment:nth-of-type(5) { top: 24%; left: 59%; width: 21%; background: #fff; }
+.map-barrier-fragment:nth-of-type(6) { top: 78%; left: 73%; width: 12%; background: #ff315f; }
+.map-barrier-fragment:nth-of-type(7) { top: 43%; left: 43%; width: 18%; height: 2px; background: #b96cff; }
+.map-barrier-fragment:nth-of-type(8) { top: 58%; left: 7%; width: 10%; background: #fff; }
 
 .map-barrier-segment.is-vertical .map-barrier-fragment {
     width: 1px;
@@ -480,7 +495,7 @@ body[data-board-theme="white"] .board-square.dark-square { background: linear-gr
 }
 .map-barrier-path.is-impacted .map-barrier-terminal,
 .map-barrier-path.is-impacted .map-barrier-corner {
-    filter: brightness(1.8) saturate(1.5);
+    opacity: .86;
 }
 
 
@@ -506,36 +521,36 @@ body[data-board-theme="white"] .board-square.dark-square { background: linear-gr
 }
 
 @keyframes map-barrier-materialize {
-    0% { opacity: 0; filter: brightness(3) saturate(1.8); }
-    45% { opacity: 1; filter: brightness(2.1); }
+    0% { opacity: 0; }
+    45% { opacity: 1; }
     72% { opacity: .72; }
-    100% { opacity: 1; filter: brightness(1); }
+    100% { opacity: 1; }
 }
 
 @keyframes map-barrier-data-shift {
-    0%, 54%, 100% { opacity: .52; background-position: 0 0; }
-    56% { opacity: 1; background-position: 4px 0; }
-    58% { opacity: .28; background-position: -3px 0; }
-    60% { opacity: .92; background-position: 7px 0; }
-    62% { opacity: .58; background-position: 0 0; }
+    0%, 54%, 100% { opacity: .52; transform: translate3d(0, 0, 0); }
+    56% { opacity: 1; transform: translate3d(3px, 0, 0); }
+    58% { opacity: .28; transform: translate3d(-2px, 0, 0); }
+    60% { opacity: .92; transform: translate3d(4px, 0, 0); }
+    62% { opacity: .58; transform: translate3d(0, 0, 0); }
 }
 
 @keyframes map-barrier-scan {
-    from { left: -24%; }
-    to { left: 108%; }
+    from { transform: translate3d(-135%, 0, 0); }
+    to { transform: translate3d(700%, 0, 0); }
 }
 @keyframes map-barrier-scan-vertical {
-    from { top: -24%; }
-    to { top: 108%; }
+    from { transform: translate3d(0, -135%, 0); }
+    to { transform: translate3d(0, 700%, 0); }
 }
 
 @keyframes map-barrier-code-corrupt {
-    0%, 55%, 100% { opacity: .82; translate: 0 0; clip-path: inset(0); filter: none; }
-    56% { opacity: 1; translate: -2px 1px; clip-path: inset(0 0 40% 0); filter: hue-rotate(38deg); }
-    57% { opacity: .3; translate: 2px -1px; clip-path: inset(42% 0 8% 0); }
-    58% { opacity: 1; translate: -1px 0; clip-path: inset(12% 0 55% 0); text-shadow: -2px 0 #ff174f, 2px 0 #ad55ff; }
-    60% { opacity: .48; translate: 1px 1px; clip-path: inset(65% 0 0 0); }
-    62% { opacity: .86; translate: 0 0; clip-path: inset(0); }
+    0%, 55%, 100% { opacity: .82; transform: translate3d(0, 0, 0); }
+    56% { opacity: 1; transform: translate3d(-2px, 1px, 0); }
+    57% { opacity: .3; transform: translate3d(2px, -1px, 0); }
+    58% { opacity: 1; transform: translate3d(-1px, 0, 0); }
+    60% { opacity: .48; transform: translate3d(1px, 1px, 0); }
+    62% { opacity: .86; transform: translate3d(0, 0, 0); }
 }
 
 @keyframes map-barrier-pixel-jump {
@@ -548,9 +563,9 @@ body[data-board-theme="white"] .board-square.dark-square { background: linear-gr
 }
 
 @keyframes map-barrier-hit {
-    0%, 30%, 65% { filter: brightness(2.8) saturate(1.8); }
-    31%, 64% { filter: brightness(.65) saturate(2); }
-    100% { filter: brightness(1); }
+    0%, 30%, 65% { opacity: 1; }
+    31%, 64% { opacity: .62; }
+    100% { opacity: 1; }
 }
 
 @media (prefers-reduced-motion: reduce) {
