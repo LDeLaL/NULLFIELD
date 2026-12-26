@@ -36,6 +36,7 @@
     const flashingSquares = new Map();
     const shadedSquares = new Set();
     let overlay = null;
+    let uiVignette = null;
     let titleImage = null;
     let titleTimer = null;
     let fieldAnomalyControl = null;
@@ -56,19 +57,29 @@
     }
 
     function createOverlay() {
-        if (overlay?.isConnected) return overlay;
-        overlay = document.createElement("div");
-        overlay.className = "nf-blackout-overlay";
-        overlay.setAttribute("aria-hidden", "true");
+        if (!overlay?.isConnected) {
+            overlay = document.createElement("div");
+            overlay.className = "nf-blackout-overlay";
+            overlay.setAttribute("aria-hidden", "true");
 
-        const scanlines = document.createElement("span");
-        scanlines.className = "nf-blackout-scanlines";
-        scanlines.setAttribute("aria-hidden", "true");
-        overlay.appendChild(scanlines);
-        gameContainer.appendChild(overlay);
+            const scanlines = document.createElement("span");
+            scanlines.className = "nf-blackout-scanlines";
+            scanlines.setAttribute("aria-hidden", "true");
+            overlay.appendChild(scanlines);
+            gameContainer.appendChild(overlay);
+        }
 
-        // Keep the wordmark in its own top layer. The vignette itself sits
-        // behind the board and UI so legal-square markers remain readable.
+        // A separate, low-opacity screen vignette sits above the game UI.
+        // It is pointer-transparent, so every control remains clickable.
+        if (!uiVignette?.isConnected) {
+            uiVignette = document.createElement("div");
+            uiVignette.className = "nf-blackout-ui-vignette";
+            uiVignette.setAttribute("aria-hidden", "true");
+            gameContainer.appendChild(uiVignette);
+        }
+
+        // Keep the wordmark in its own top layer so it remains crisp above
+        // both the board darkness and the subtle UI-wide vignette.
         if (!titleImage?.isConnected) {
             titleImage = document.createElement("img");
             titleImage.className = "nf-blackout-title";
@@ -281,6 +292,7 @@
         source = origin;
         remainingTurns = randomInt(CONFIG.minDurationTurns, CONFIG.maxDurationTurns);
         createOverlay().classList.add("is-active");
+        uiVignette?.classList.add("is-active");
         showTitleMessage();
         document.body.classList.add("nf-blackout-active");
         gameContainer.classList.add("nf-blackout-active");
@@ -299,6 +311,7 @@
         document.body.classList.remove("nf-blackout-active");
         gameContainer.classList.remove("nf-blackout-active");
         overlay?.classList.remove("is-active");
+        uiVignette?.classList.remove("is-active");
         hideTitleMessage();
         removeTileFlashes();
         window.NULLFIELD_FIELD_EFFECTS?.setBlackoutActive?.(false);
@@ -317,6 +330,7 @@
         document.body.classList.remove("nf-blackout-active");
         gameContainer.classList.remove("nf-blackout-active");
         overlay?.classList.remove("is-active");
+        uiVignette?.classList.remove("is-active");
         hideTitleMessage();
         removeTileFlashes();
         window.NULLFIELD_FIELD_EFFECTS?.setBlackoutActive?.(false);
