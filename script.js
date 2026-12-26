@@ -134,6 +134,11 @@
     // ---------- Basic helpers ----------
     const isValidTeam = team => team === "WHITE" || team === "BLACK";
     const isBlackoutActive = () => Boolean(window.NULLFIELD_BLACKOUT?.isActive?.());
+    const doesFogAttackHit = (attacker, target, damage = 0, attackName = "ATTACK") => {
+        const fog = window.NULLFIELD_FOG;
+        if (!fog?.isActive?.()) return true;
+        return fog.rollAttack(attacker, target, damage, attackName) !== false;
+    };
     const enemyOf = team => team === "WHITE" ? "BLACK" : "WHITE";
 
     function syncBlackoutUnitStats(unit, active) {
@@ -902,6 +907,8 @@
 
         const captured = [];
         const survivingHitIds = [];
+        const successfulTargets = [];
+        let fogMissCount = 0;
         const impactSquares = [];
 
         // Capture the clear firing lanes before any Barrier is removed by this
@@ -921,8 +928,13 @@
 
         for (const target of targets) {
             const targetSquare = getBoardSquare(target.row, target.col);
+            if (!doesFogAttackHit(unit, target, 2, "SOLVERN")) {
+                fogMissCount += 1;
+                continue;
+            }
             impactSquares.push({ row: target.row, col: target.col, isBarrier: target.pieceId === "barrier" });
             target.health -= 2;
+            successfulTargets.push({ ...target });
 
             if (target.health <= 0) {
                 animateCapturedPiece(targetSquare);
@@ -952,9 +964,9 @@
             const square = getBoardSquare(pos.row, pos.col);
             if (!pos.isBarrier) animateDamageImpact(square, 2);
         }
-        const affectedCount = targets.length;
+        const affectedCount = successfulTargets.length;
         const destroyedCount = captured.length;
-        const message = `SOLVERN dealt 2 damage to ${affectedCount} unit${affectedCount === 1 ? "" : "s"} on row ${BOARD_SIZE - unit.row}. ${destroyedCount} unit${destroyedCount === 1 ? " was" : "s were"} removed${enemyCaptures ? `; +${enemyCaptures} coin${enemyCaptures === 1 ? "" : "s"} for enemy capture${enemyCaptures === 1 ? "" : "s"}` : ""}.`;
+        const message = `${affectedCount ? `SOLVERN dealt 2 damage to ${affectedCount} unit${affectedCount === 1 ? "" : "s"} on row ${BOARD_SIZE - unit.row}. ${destroyedCount} unit${destroyedCount === 1 ? " was" : "s were"} removed${enemyCaptures ? `; +${enemyCaptures} coin${enemyCaptures === 1 ? "" : "s"} for enemy capture${enemyCaptures === 1 ? "" : "s"}` : ""}.` : "SOLVERN failed to hit any target."}${fogMissCount ? ` Fog deflected ${fogMissCount} attack${fogMissCount === 1 ? "" : "s"}.` : ""}`;
 
         window.dispatchEvent(new CustomEvent("nullfield:abilityactivated", {
             detail: {
@@ -963,7 +975,8 @@
                 coinCost: 8,
                 damage: 2,
                 actionCost: 1,
-                affected: targets.map(target => ({ ...target })),
+                affected: successfulTargets,
+                missedCount: fogMissCount,
                 captured,
                 enemyCaptureReward: enemyCaptures
             }
@@ -1067,6 +1080,7 @@
         const affected = [];
         const captured = [];
         const hitUnitIds = [];
+        let fogMissCount = 0;
         const impactSquares = [];
 
         for (const [dr, dc] of adjacentOffsets) {
@@ -1078,6 +1092,10 @@
 
             const targetSquare = getBoardSquare(targetRow, targetCol);
             const before = { ...target };
+            if (!doesFogAttackHit(unit, target, 6, "LAGAXY TELEPORT BLAST")) {
+                fogMissCount += 1;
+                continue;
+            }
             target.health = Math.max(0, (Number(target.health) || 0) - 6);
             const destroyed = target.health <= 0;
             impactSquares.push({ row: targetRow, col: targetCol, destroyed, isBarrier: target.pieceId === "barrier" });
@@ -1130,8 +1148,10 @@
         showUnitInfo(unit);
         updateTacticalPopupContent(unit);
         const message = affected.length
-            ? `The blast dealt 6 damage to ${affected.length} unit${affected.length === 1 ? "" : "s"}${captured.length ? ` and removed ${captured.length}` : ""}${enemyCaptures ? `; +${enemyCaptures} coin${enemyCaptures === 1 ? "" : "s"} for enemy capture` : ""}.`
-            : "No units were in the eight surrounding squares, so the blast hit nothing.";
+            ? `The blast dealt 6 damage to ${affected.length} unit${affected.length === 1 ? "" : "s"}${captured.length ? ` and removed ${captured.length}` : ""}${enemyCaptures ? `; +${enemyCaptures} coin${enemyCaptures === 1 ? "" : "s"} for enemy capture` : ""}.${fogMissCount ? ` Fog deflected ${fogMissCount} attack${fogMissCount === 1 ? "" : "s"}.` : ""}`
+            : fogMissCount
+                ? `Fog deflected all ${fogMissCount} attacks in the blast.`
+                : "No units were in the eight surrounding squares, so the blast hit nothing.";
         setBoardHint(`${unit.team} Lagaxy teleported from ${fromCoordinate} to ${unit.coordinate}. ${message} The 12-coin cost and action were already paid when the ability was armed.`);
 
         window.dispatchEvent(new CustomEvent("nullfield:abilityactivated", {
@@ -1143,6 +1163,7 @@
                 damage: 6,
                 landing: { row, col, coordinate: unit.coordinate },
                 affected,
+                missedCount: fogMissCount,
                 captured,
                 enemyCaptureReward: enemyCaptures
             }
@@ -1442,11 +1463,16 @@
         const captured = [];
         const survivingHitIds = [];
         const affected = [];
+        let fogMissCount = 0;
         animateFiplerHyperShotRay(unit, ray);
 
         for (const target of targets) {
             const before = { ...target };
             const targetSquare = getBoardSquare(target.row, target.col);
+            if (!doesFogAttackHit(unit, target, 4, "FIPLER HYPER SHOT")) {
+                fogMissCount += 1;
+                continue;
+            }
             target.health -= 4;
             const destroyed = target.health <= 0;
             affected.push({ target: before, damage: 4, healthAfter: Math.max(0, target.health), destroyed });
@@ -1481,6 +1507,7 @@
                 damage: 4,
                 direction: { row: dr, col: dc },
                 affected: affected.map(item => ({ ...item.target, healthAfter: item.healthAfter, destroyed: item.destroyed })),
+                missedCount: fogMissCount,
                 captured: captured.map(target => ({ ...target })),
                 enemyCaptureReward: captured.length
             }
@@ -1488,7 +1515,12 @@
 
         const destroyedCount = captured.length;
         const rayName = dr < 0 ? (dc < 0 ? "northwest" : "northeast") : (dc < 0 ? "southwest" : "southeast");
-        setBoardHint(`${unit.team} Fipler fired HYPER SHOT ${rayName}. ${targets.length} enemy unit${targets.length === 1 ? "" : "s"} took 4 damage; ${destroyedCount} captured${destroyedCount ? `, +${destroyedCount} coin${destroyedCount === 1 ? "" : "s"}` : ""}.`);
+        const shotMessage = affected.length
+            ? `${affected.length} enemy unit${affected.length === 1 ? "" : "s"} took 4 damage; ${destroyedCount} captured${destroyedCount ? `, +${destroyedCount} coin${destroyedCount === 1 ? "" : "s"}` : ""}.`
+            : fogMissCount
+                ? `every target was missed in Fog (${fogMissCount} miss${fogMissCount === 1 ? "" : "es"}).`
+                : "there were no valid targets.";
+        setBoardHint(`${unit.team} Fipler fired HYPER SHOT ${rayName}. ${shotMessage}${fogMissCount && affected.length ? ` Fog deflected ${fogMissCount} attack${fogMissCount === 1 ? "" : "s"}.` : ""}`);
 
         if (checkGameOver()) return true;
         showUnitInfo(unit);
@@ -1570,6 +1602,15 @@
         const sourceSquare = getBoardSquare(unit.row, unit.col);
         const targetSquare = getBoardSquare(row, col);
         const targetSnapshot = { ...target };
+        if (!doesFogAttackHit(unit, target, 0, "PROJECT. Q QU")) {
+            clearPendingUnitId("pendingProjectQQuUnitId", unit.team, unit.id);
+            gameState.selectedUnitId = unit.id;
+            renderUnits();
+            showUnitInfo(unit);
+            updateTacticalPopupContent(unit);
+            setBoardHint(`${unit.team} Project. Q used QU, but Fog scattered the strike. ${target.name} was not removed.`);
+            return true;
+        }
         animateProjectQQu(sourceSquare, targetSquare);
         gameState.units = gameState.units.filter(candidate => candidate.id !== target.id);
         invalidateUnitPositionIndex();
@@ -1741,10 +1782,15 @@
         const affected = [];
         const captured = [];
         const hitUnitIds = [];
+        let fogMissCount = 0;
         for (let index = 0; index < targets.length; index += 1) {
             const target = targets[index];
             const before = { ...target };
             const targetSquare = getBoardSquare(target.row, target.col);
+            if (!doesFogAttackHit(unit, target, 4, "CHROMEMAC ENFUSE")) {
+                fogMissCount += 1;
+                continue;
+            }
             createPieceScreenBeam(sourceSquare, targetSquare, "chromemac-enfuse-beam", 390 + index * 12, index * 22);
             const impact = addTimedSquareEffect(targetSquare, "chromemac-enfuse-impact", 760 + index * 25);
             if (impact) impact.style.setProperty("--chromemac-effect-delay", `${index * 25}ms`);
@@ -1793,6 +1839,7 @@
                 damage: 4,
                 radius: 3,
                 affected,
+                missedCount: fogMissCount,
                 captured,
                 enemyCaptureReward
             }
@@ -1802,7 +1849,11 @@
 
         showUnitInfo(unit);
         updateTacticalPopupContent(unit);
-        const message = `ENFUSE dealt 4 damage to ${affected.length} enemy unit${affected.length === 1 ? "" : "s"} within a three-square radius. ${captured.length} unit${captured.length === 1 ? " was" : "s were"} removed${enemyCaptureReward ? `; +${enemyCaptureReward} coin${enemyCaptureReward === 1 ? "" : "s"} for enemy capture${enemyCaptureReward === 1 ? "" : "s"}` : ""}.`;
+        const message = affected.length
+            ? `ENFUSE dealt 4 damage to ${affected.length} enemy unit${affected.length === 1 ? "" : "s"} within a three-square radius. ${captured.length} unit${captured.length === 1 ? " was" : "s were"} removed${enemyCaptureReward ? `; +${enemyCaptureReward} coin${enemyCaptureReward === 1 ? "" : "s"} for enemy capture${enemyCaptureReward === 1 ? "" : "s"}` : ""}.${fogMissCount ? ` Fog deflected ${fogMissCount} attack${fogMissCount === 1 ? "" : "s"}.` : ""}`
+            : fogMissCount
+                ? `ENFUSE found targets within its radius, but every strike was deflected by Fog (${fogMissCount} miss${fogMissCount === 1 ? "" : "es"}).`
+                : "ENFUSE activated, but no enemy units were within its three-square radius.";
         setBoardHint(`${unit.team} ChromeMAC activated ENFUSE. ${message}`);
         finishTurnIfReady();
         return true;
@@ -3758,6 +3809,7 @@
         ];
         const hitUnitIds = [];
         const affected = [];
+        let fogMissCount = 0;
         let coinReward = 0;
 
         const landingSquare = getBoardSquare(unit.row, unit.col);
@@ -3776,6 +3828,10 @@
             if (!target) continue;
 
             const before = { ...target };
+            if (!doesFogAttackHit(unit, target, 1, "RAES HARDCORE")) {
+                fogMissCount += 1;
+                continue;
+            }
             target.health = Math.max(0, (Number(target.health) || 0) - 1);
             const destroyed = target.health <= 0;
 
@@ -3802,13 +3858,16 @@
 
         const names = affected.map(item => `${item.target.name} (${item.target.coordinate})`);
         const message = affected.length
-            ? `HARDCORE dealt 1 damage to ${names.join(" and ")}${coinReward ? `; +${coinReward} coin${coinReward === 1 ? "" : "s"} for capture${coinReward === 1 ? "" : "s"}` : ""}.`
-            : "HARDCORE triggered, but no enemy units were in the 8 adjacent squares.";
+            ? `HARDCORE dealt 1 damage to ${names.join(" and ")}${coinReward ? `; +${coinReward} coin${coinReward === 1 ? "" : "s"} for capture${coinReward === 1 ? "" : "s"}` : ""}.${fogMissCount ? ` Fog deflected ${fogMissCount} attack${fogMissCount === 1 ? "" : "s"}.` : ""}`
+            : fogMissCount
+                ? `HARDCORE's attacks were all deflected by Fog (${fogMissCount} miss${fogMissCount === 1 ? "" : "es"}).`
+                : "HARDCORE triggered, but no enemy units were in the 8 adjacent squares.";
 
         window.dispatchEvent(new CustomEvent("nullfield:hardcore", {
             detail: {
                 unit: { ...unit },
                 affected,
+                missedCount: fogMissCount,
                 coinReward,
                 landing: { row: unit.row, col: unit.col, coordinate: unit.coordinate }
             }
@@ -3859,6 +3918,7 @@
         const affected = [];
         const captured = [];
         const hitUnitIds = [];
+        let fogMissCount = 0;
         const damage = 2;
         const landingSquare = getBoardSquare(unit.row, unit.col);
 
@@ -3873,6 +3933,10 @@
 
             const before = { ...target };
             const targetSquare = getBoardSquare(row, col);
+            if (!doesFogAttackHit(unit, target, damage, "CHROMEMAC LANDING STRIKE")) {
+                fogMissCount += 1;
+                continue;
+            }
             createPieceScreenBeam(landingSquare, targetSquare, "chromemac-strike-beam", 270 + affected.length * 24);
             target.health = Math.max(0, (Number(target.health) || 0) - damage);
             const destroyed = target.health <= 0;
@@ -3910,10 +3974,12 @@
         }
 
         const message = affected.length
-            ? `Its landing strike dealt 2 damage to ${affected.length} enemy unit${affected.length === 1 ? "" : "s"}${captured.length ? ` and captured ${captured.length}` : ""}${captured.length ? `; +${captured.length} coin${captured.length === 1 ? "" : "s"}` : ""}.`
-            : "No enemy units were in the eight squares surrounding its landing tile.";
+            ? `Its landing strike dealt 2 damage to ${affected.length} enemy unit${affected.length === 1 ? "" : "s"}${captured.length ? ` and captured ${captured.length}` : ""}${captured.length ? `; +${captured.length} coin${captured.length === 1 ? "" : "s"}` : ""}.${fogMissCount ? ` Fog deflected ${fogMissCount} attack${fogMissCount === 1 ? "" : "s"}.` : ""}`
+            : fogMissCount
+                ? `Fog deflected all ${fogMissCount} attacks around its landing tile.`
+                : "No enemy units were in the eight squares surrounding its landing tile.";
 
-        return { affected, captured, hitUnitIds, message };
+        return { affected, captured, hitUnitIds, message, missedCount: fogMissCount };
     }
 
     function performMoveOrAttack(unit, row, col) {
@@ -3992,6 +4058,20 @@
             const attackerSquare = getBoardSquare(attackerFromRow, attackerFromCol);
             const attackerFromRect = attackerSquare?.getBoundingClientRect();
             const targetSquare = getBoardSquare(row, col);
+            if (!doesFogAttackHit(unit, target, damage, `${unit.name} ATTACK`)) {
+                setBoardHint(`${unit.team} ${unit.name} attacked ${target.team} ${target.name}, but the strike dispersed in Fog. No damage was dealt.`);
+                window.dispatchEvent(new CustomEvent("nullfield:unitattackmissed", {
+                    detail: {
+                        attacker: { ...unit },
+                        target: { ...target },
+                        attackName: `${unit.name} ATTACK`,
+                        damage,
+                        reason: "fog"
+                    }
+                }));
+                if (!checkGameOver()) finishTurnIfReady();
+                return true;
+            }
             if (unit.pieceId === "projectq") {
                 animateProjectQAttack(attackerSquare, targetSquare);
             } else if (unit.pieceId === "alipadra") {
@@ -4919,6 +4999,14 @@
         performTacticalOption: performAITacticalOption,
         resolvePendingAIAbility: resolveAIPendingAbility
     };
+
+    window.addEventListener("nullfield:fogchange", event => {
+        if (event.detail?.active) {
+            setBoardHint(`FIELD ANOMALY · FOG — every attack has a 25% chance to hit. Missed attacks deal no damage. ${event.detail?.durationTurns ?? 8} turns remaining at activation.`);
+        } else {
+            setBoardHint("FOG dissipated. Attack accuracy has returned to normal.");
+        }
+    });
 
     window.addEventListener("nullfield:blackoutchange", event => {
         const active = Boolean(event.detail?.active);
