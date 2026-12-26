@@ -13,34 +13,37 @@
     pointer-events: none;
     opacity: 0;
     background:
-        radial-gradient(ellipse 40% 34% at 50% 50%,
-            rgba(0, 0, 0, .72) 0%,
-            rgba(0, 0, 0, .86) 48%,
-            rgba(0, 0, 0, .97) 82%,
-            rgba(0, 0, 0, .998) 100%);
+        radial-gradient(ellipse 48% 42% at 50% 50%,
+            rgba(0, 0, 0, .22) 0%,
+            rgba(0, 0, 0, .38) 48%,
+            rgba(0, 0, 0, .68) 82%,
+            rgba(0, 0, 0, .84) 100%);
     transition: opacity 1.35s cubic-bezier(.2, .7, .2, 1);
     contain: paint;
 }
 .nf-blackout-overlay.is-active { opacity: 1; }
 
 .nf-blackout-title {
-    position: relative;
-    z-index: 1;
+    position: absolute;
+    z-index: 3;
+    top: clamp(18px, 5vh, 46px);
+    left: 50%;
     display: block;
-    width: min(78vw, 1120px);
-    max-height: 35vh;
+    width: clamp(190px, 34vw, 510px);
+    max-height: 13vh;
     height: auto;
     object-fit: contain;
-    opacity: .83;
-    filter: drop-shadow(0 0 24px rgba(235, 233, 255, .12));
-    transform: scale(1.025);
-    transition: transform 1.8s cubic-bezier(.16, .7, .2, 1), opacity 1.4s ease;
+    opacity: 0;
+    transform: translate3d(-50%, -9px, 0) scale(.985);
+    filter: drop-shadow(0 0 20px rgba(235, 233, 255, .16));
+    transition: opacity .48s ease, transform .58s cubic-bezier(.16, .7, .2, 1);
+    pointer-events: none;
     user-select: none;
     -webkit-user-drag: none;
 }
-.nf-blackout-overlay.is-active .nf-blackout-title {
-    opacity: .88;
-    transform: scale(1);
+.nf-blackout-title.is-visible {
+    opacity: .94;
+    transform: translate3d(-50%, 0, 0) scale(1);
 }
 
 .nf-blackout-scanlines {
@@ -100,8 +103,8 @@ body.nf-blackout-active #board-viewport::after {
 .nf-blackout-cheat-button {
     position: fixed;
     z-index: 10030;
+    top: 14px;
     right: 14px;
-    bottom: 14px;
     min-width: 72px;
     min-height: 27px;
     padding: 5px 9px;
