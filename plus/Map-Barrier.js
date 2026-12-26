@@ -9,7 +9,7 @@
     const BOARD_SIZE = 20;
     const BARRIER_COUNT = 8;
     const MIN_LENGTH = 2;
-    const MAX_LENGTH = 8;
+    const MAX_LENGTH = 9;
     const MAX_TURNS = 4;
 
     let barriers = [];
@@ -19,6 +19,7 @@
     let renderTimer = null;
     let moveCycle = 0;
     const impactTimers = new Map();
+    let edgeBarrierIndex = new Map();
 
     const randomInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
     const randomChoice = items => items[randomInt(0, items.length - 1)];
@@ -45,46 +46,52 @@
             : [[x, segment.start + segment.length], [x, segment.start]];
     }
 
-    function expandEdges(barrier) {
-        const edges = [];
-        for (const segment of barrier.segments || []) {
-            for (let offset = 0; offset < segment.length; offset += 1) {
-                edges.push({
-                    orientation: segment.orientation,
-                    boundary: segment.boundary,
-                    start: segment.start + offset,
-                    length: 1
-                });
+    const edgeKey = (orientation, boundary, start) => `${orientation}:${boundary}:${start}`;
+    const vertexKey = (pointOrX, y) => Array.isArray(pointOrX)
+        ? `${pointOrX[0]},${pointOrX[1]}`
+        : `${pointOrX},${y}`;
+
+    // Build once whenever barrier geometry changes. Movement/attack rays can
+    // then check a crossed edge in O(1), instead of scanning all eight paths.
+    function rebuildEdgeBarrierIndex() {
+        const nextIndex = new Map();
+        for (const barrier of barriers) {
+            for (const segment of barrier.segments || []) {
+                for (let offset = 0; offset < segment.length; offset += 1) {
+                    nextIndex.set(edgeKey(segment.orientation, segment.boundary, segment.start + offset), barrier);
+                }
             }
         }
-        return edges;
+        edgeBarrierIndex = nextIndex;
     }
 
     function geometryKey(barrier) {
-        return expandEdges(barrier)
-            .map(edge => `${edge.orientation}:${edge.boundary}:${edge.start}`)
-            .sort()
-            .join("|");
-    }
-
-    function edgeUnitEndpoints(edge) {
-        if (edge.orientation === "horizontal") {
-            const y = edge.boundary + 1;
-            return [[edge.start, y], [edge.start + 1, y]];
+        const edges = [];
+        for (const segment of barrier.segments || []) {
+            for (let offset = 0; offset < segment.length; offset += 1) {
+                edges.push(edgeKey(segment.orientation, segment.boundary, segment.start + offset));
+            }
         }
-        const x = edge.boundary + 1;
-        return [[x, edge.start], [x, edge.start + 1]];
+        return edges.sort().join("|");
     }
 
-    const vertexKey = point => `${point[0]},${point[1]}`;
+    function addSegmentVertices(segment, vertexSet, shouldCheck = false) {
+        const boundaryLine = segment.boundary + 1;
+        for (let offset = 0; offset <= segment.length; offset += 1) {
+            const x = segment.orientation === "horizontal" ? segment.start + offset : boundaryLine;
+            const y = segment.orientation === "horizontal" ? boundaryLine : segment.start + offset;
+            const key = vertexKey(x, y);
+            if (shouldCheck && vertexSet.has(key)) return true;
+            if (!shouldCheck) vertexSet.add(key);
+        }
+        return false;
+    }
 
     function pathTouchesBarrier(candidate, existing) {
         const occupiedVertices = new Set();
-        for (const edge of expandEdges(existing)) {
-            for (const point of edgeUnitEndpoints(edge)) occupiedVertices.add(vertexKey(point));
-        }
-        for (const edge of expandEdges(candidate)) {
-            if (edgeUnitEndpoints(edge).some(point => occupiedVertices.has(vertexKey(point)))) return true;
+        for (const segment of existing.segments || []) addSegmentVertices(segment, occupiedVertices);
+        for (const segment of candidate.segments || []) {
+            if (addSegmentVertices(segment, occupiedVertices, true)) return true;
         }
         return false;
     }
@@ -368,13 +375,7 @@
     }
 
     function getEdgeBarrier(orientation, boundary, start) {
-        for (const barrier of barriers) {
-            if (barrier.segments.some(segment =>
-                segment.orientation === orientation && segment.boundary === boundary &&
-                start >= segment.start && start < segment.start + segment.length
-            )) return barrier;
-        }
-        return null;
+        return edgeBarrierIndex.get(edgeKey(orientation, boundary, start)) || null;
     }
 
     // Traverse every square edge crossed by the straight movement ray.
@@ -470,6 +471,7 @@
             turnsUntilMove: randomInt(1, 4)
         }));
         hasSpawned = barriers.length === BARRIER_COUNT;
+        rebuildEdgeBarrierIndex();
         moveCycle += 1;
         if (renderTimer !== null) {
             window.clearTimeout(renderTimer);
@@ -524,6 +526,7 @@
             ...candidate,
             turnsUntilMove: randomInt(1, 4)
         };
+        rebuildEdgeBarrierIndex();
         return true;
     }
 
@@ -588,6 +591,8 @@
                 if (segments.length && segments[segments.length - 1].orientation === segment.orientation) return null;
                 segments.push(segment);
             }
+            const totalLength = segments.reduce((sum, segment) => sum + segment.length, 0);
+            if (totalLength > MAX_LENGTH) return null;
 
             const savedCounter = Number(source.turnsUntilMove);
             const candidate = {
@@ -624,6 +629,7 @@
                     : randomInt(1, 4)
             }));
         }
+        rebuildEdgeBarrierIndex();
         enabled = Boolean(shouldEnable);
         render();
         return serializeState();
@@ -631,6 +637,7 @@
 
     function reset() {
         barriers = [];
+        edgeBarrierIndex = new Map();
         hasSpawned = false;
         moveCycle = 0;
         if (renderTimer !== null) {
