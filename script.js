@@ -83,9 +83,14 @@
     };
 
     const pieceRegistry = window.NULLFIELD_PIECES || {};
+    const registeredPieces = Object.values(pieceRegistry);
+    const pieceById = new Map(registeredPieces.map(piece => [piece.id, piece]));
     const isComputerTurn = team => Boolean(window.NULLFIELD_AI?.isAITurn?.(team));
     const boardSquares = [];
     const boardSquareByPosition = new Map();
+    // Reuse piece image nodes between renders instead of rebuilding the whole board.
+    const unitImageById = new Map();
+    const unitSquareById = new Map();
     let unitPositionIndex = null;
 
     const squareIndex = (row, col) => row * BOARD_SIZE + col;
@@ -118,14 +123,12 @@
     let suppressNextClick = false;
     let infoUnitId = null;
     let tacticalPopupUnitId = null;
+    let summonListRenderKey = null;
 
     // ---------- Basic helpers ----------
     const isValidTeam = team => team === "WHITE" || team === "BLACK";
     const enemyOf = team => team === "WHITE" ? "BLACK" : "WHITE";
-    const getPieceById = pieceId => Object.values(pieceRegistry).find(piece => piece.id === pieceId) || null;
-    const isOpeningSealLockedPiece = piece => Boolean(
-        piece?.id === "cminer" && gameState.openingBarrierActive && !gameState.cheatEnabled
-    );
+    const getPieceById = pieceId => pieceById.get(pieceId) || null;
     const getUnitAt = (row, col) => {
         if (!inBounds(row, col)) return null;
         if (!unitPositionIndex) {
@@ -139,6 +142,19 @@
     const getSelectedUnit = () => gameState.units.find(unit => unit.id === gameState.selectedUnitId) || null;
     const getCoordinate = (row, col) => `${String.fromCharCode(65 + col)}${BOARD_SIZE - row}`;
     const inBounds = (row, col) => row >= 0 && row < BOARD_SIZE && col >= 0 && col < BOARD_SIZE;
+
+    // C. Miner is a stationary economy unit. A team must already own at least
+    // one unit with movement capability before it can be summoned.
+    function hasMovableAlly(team) {
+        return isValidTeam(team) && gameState.units.some(unit =>
+            unit.team === team && unit.pieceId !== "cminer" && Number(unit.movement) > 0
+        );
+    }
+
+    function canSummonCMiner(team) {
+        // The movement prerequisite is a game rule, so it also applies in CHEAT mode.
+        return hasMovableAlly(team);
+    }
 
     // The opening seal blocks the center boundary until BLACK's first fourth-turn
     // draft refresh. After that, Map-Barrier.js checks the randomly placed edge walls.
@@ -1921,7 +1937,7 @@
 
         updateBoardHighlights();
         updateTurnUI();
-        setBoardHint("THE OPENING SEAL HAS COLLAPSED. Eight red-violet GLITCH BARRIERS now appear between squares; they block movement and attacks across their edges. Each barrier independently relocates after its own random 1-4 completed turns. C. Miner is now unlocked.");
+        setBoardHint("THE OPENING SEAL HAS COLLAPSED. Eight red-violet GLITCH BARRIERS now appear between squares; they block movement and attacks across their edges. Each barrier independently relocates after its own random 1-4 completed turns. C. Miner can be summoned while you own at least one movable unit.");
         window.dispatchEvent(new CustomEvent("nullfield:openingbarrierremoved", {
             detail: { reason: "first-five-piece-refresh", cycle: window.NULLFIELD_DRAFT?.getState?.().cycle ?? 2 }
         }));
@@ -1946,9 +1962,11 @@
 
     // ---------- Board creation and rendering ----------
     function createBoard() {
-        elements.board.innerHTML = "";
+        elements.board.replaceChildren();
         boardSquares.length = 0;
         boardSquareByPosition.clear();
+        unitImageById.clear();
+        unitSquareById.clear();
         elements.board.dataset.size = `${BOARD_SIZE}x${BOARD_SIZE}`;
         elements.board.setAttribute("aria-label", `${BOARD_SIZE} by ${BOARD_SIZE} game board`);
 
@@ -1980,22 +1998,47 @@
     }
 
     function renderUnits(animation = null) {
-        elements.board.querySelectorAll(".board-piece-image").forEach(image => image.remove());
-        boardSquares.forEach(square => {
-            square.classList.remove("occupied", "selected-unit", "hardcore-armed", "killust-armed", "lagaxy-teleport-target", "projectq-qu-target", "projectq-xu-target");
-            square.setAttribute("aria-label", `${square.dataset.coordinate}, empty square`);
-        });
+        const activeIds = new Set(gameState.units.map(unit => unit.id));
+        const clearUnitSquare = (square, forceEmpty = false) => {
+            if (!square) return;
+            square.classList.remove("occupied", "selected-unit", "hardcore-armed", "killust-armed");
+            if (forceEmpty || !square.querySelector(".board-piece-image")) {
+                square.setAttribute("aria-label", `${square.dataset.coordinate}, empty square`);
+            }
+        };
+
+        // Remove only captured units; keep every surviving image node alive.
+        for (const [unitId, image] of unitImageById) {
+            if (activeIds.has(unitId)) continue;
+            image.remove();
+            clearUnitSquare(unitSquareById.get(unitId));
+            unitImageById.delete(unitId);
+            unitSquareById.delete(unitId);
+        }
+
+        const hitUnitIds = new Set(animation?.hitUnitIds || []);
+        const chromeMACHitUnitIds = new Set(animation?.chromeMACHitUnitIds || []);
 
         for (const unit of gameState.units) {
             const square = getBoardSquare(unit.row, unit.col);
             if (!square) continue;
-            const image = imageElement(unit.image, `${unit.team} ${unit.name}`, "board-piece-image");
-            square.appendChild(image);
+
+            const previousSquare = unitSquareById.get(unit.id);
+            if (previousSquare && previousSquare !== square) clearUnitSquare(previousSquare, true);
+
+            let image = unitImageById.get(unit.id);
+            if (!image) {
+                image = imageElement(unit.image, `${unit.team} ${unit.name}`, "board-piece-image");
+                unitImageById.set(unit.id, image);
+            }
+            if (image.parentElement !== square) square.appendChild(image);
+            unitSquareById.set(unit.id, square);
+
             square.classList.add("occupied");
             square.setAttribute("aria-label", `${unit.coordinate}, ${unit.team} ${unit.name}`);
-            if (unit.id === gameState.selectedUnitId) square.classList.add("selected-unit");
-            if (unit.pieceId === "raes" && unit.hardcoreArmed) square.classList.add("hardcore-armed");
-            if (unit.pieceId === "kilikal" && unit.killustActive) square.classList.add("killust-armed");
+            square.classList.toggle("selected-unit", unit.id === gameState.selectedUnitId);
+            square.classList.toggle("hardcore-armed", unit.pieceId === "raes" && Boolean(unit.hardcoreArmed));
+            square.classList.toggle("killust-armed", unit.pieceId === "kilikal" && Boolean(unit.killustActive));
 
             if (animation?.unitId === unit.id) {
                 if (animation.type === "summon") {
@@ -2119,8 +2162,8 @@
                 }
             }
 
-            if (animation?.chromeMACHitUnitIds?.includes(unit.id)) animateChromeMACHit(image);
-            else if (animation?.hitUnitIds?.includes(unit.id)) animateUnitHit(image);
+            if (chromeMACHitUnitIds.has(unit.id)) animateChromeMACHit(image);
+            else if (hitUnitIds.has(unit.id)) animateUnitHit(image);
         }
         updateBoardHighlights();
         refreshUnitInfo();
@@ -2779,23 +2822,28 @@
         const attackSet = getPieceTargets(unit, "attack");
         const moves = [];
         const attacks = [];
+        const attackKeys = new Set(attackSet.map(pos => squareIndex(pos.row, pos.col)));
+        const attackTargetKeys = new Set();
 
         for (const pos of moveSet) {
             const occupant = getUnitAt(pos.row, pos.col);
             if (!occupant) {
                 moves.push(pos);
             } else if (occupant.team === enemyOf(unit.team) &&
-                attackSet.some(target => target.row === pos.row && target.col === pos.col)) {
+                attackKeys.has(squareIndex(pos.row, pos.col))) {
                 // A square in both ranges is represented by both classes and gets a split-color marker.
+                const key = squareIndex(pos.row, pos.col);
                 moves.push(pos);
                 attacks.push(pos);
+                attackTargetKeys.add(key);
             }
         }
         for (const pos of attackSet) {
             const occupant = getUnitAt(pos.row, pos.col);
-            if (occupant && occupant.team === enemyOf(unit.team) &&
-                !attacks.some(target => target.row === pos.row && target.col === pos.col)) {
+            const key = squareIndex(pos.row, pos.col);
+            if (occupant && occupant.team === enemyOf(unit.team) && !attackTargetKeys.has(key)) {
                 attacks.push(pos);
+                attackTargetKeys.add(key);
             }
         }
         return { moves, attacks };
@@ -3095,8 +3143,8 @@
 
     function hasAffordablePiece(team) {
         if (gameState.cheatEnabled) return true;
-        return Object.values(pieceRegistry).some(piece => {
-            if (isOpeningSealLockedPiece(piece)) return false;
+        return registeredPieces.some(piece => {
+            if (piece.id === "cminer" && !canSummonCMiner(team)) return false;
             const cost = Number(piece.cost);
             const allowed = piece.special || !window.NULLFIELD_DRAFT || window.NULLFIELD_DRAFT.isAllowed(team, piece.id);
             const normalPurchase = Number.isFinite(cost) && cost > 0 && gameState.coins[team] >= cost;
@@ -3166,7 +3214,7 @@
             gameState.actions.moveCount = 0;
             gameState.actions.passCount = 0;
             gameState.actions.totalCount = 0;
-            setBoardHint("Initial deployment complete. WHITE's first turn begins. The opening seal blocks crossing and attacks until BLACK completes four turns. It then collapses and eight red-violet GLITCH BARRIERS appear between squares. Each barrier may bend up to four times and independently relocates after its own random 1-4 completed turns. Each turn has 2 actions and grants 1 base coin at turn end; each owned C. Miner adds another coin.");
+            setBoardHint("Initial deployment complete. WHITE's first turn begins. The opening seal blocks crossing and attacks until BLACK completes four turns. It then collapses and eight red-violet GLITCH BARRIERS appear between squares. Each barrier may bend up to four times and independently relocates after its own random 1-4 completed turns. Each turn has 2 actions and grants 1 base coin at turn end; each owned C. Miner adds another coin. C. Miner requires at least one movable ally.");
         }
 
         updateBoardHighlights();
@@ -3185,16 +3233,22 @@
         // At the start of a match one side may not have summoned anything yet.
         // Do not award a premature win until BLACK has completed its first turn.
         if (gameState.phase !== "PLAY" || gameState.cheatEnabled || !gameState.openingRoundComplete) return false;
-        const whiteCount = gameState.units.filter(unit => unit.team === "WHITE").length;
-        const blackCount = gameState.units.filter(unit => unit.team === "BLACK").length;
-        if (whiteCount > 0 && blackCount > 0) return false;
+        // C. Miner is a stationary economy unit and cannot keep a team alive.
+        let whiteHasNonMiner = false;
+        let blackHasNonMiner = false;
+        for (const unit of gameState.units) {
+            if (unit.pieceId === "cminer") continue;
+            if (unit.team === "WHITE") whiteHasNonMiner = true;
+            else if (unit.team === "BLACK") blackHasNonMiner = true;
+            if (whiteHasNonMiner && blackHasNonMiner) return false;
+        }
 
-        const winner = whiteCount === 0 && blackCount === 0
+        const winner = !whiteHasNonMiner && !blackHasNonMiner
             ? null
-            : whiteCount === 0 ? "BLACK" : "WHITE";
+            : !whiteHasNonMiner ? "BLACK" : "WHITE";
         const loser = winner ? enemyOf(winner) : null;
         gameState.phase = "GAME_OVER";
-        gameState.gameOver = { winner, loser, reason: "all-units-captured" };
+        gameState.gameOver = { winner, loser, reason: "all-mobile-units-captured" };
         gameState.pendingSummon = null;
         clearAllPendingTacticalActions();
         gameState.selectedUnitId = null;
@@ -3204,8 +3258,8 @@
         updateTurnUI();
 
         const message = winner
-            ? `GAME OVER — ${winner} wins. All ${loser} units have been captured.`
-            : "GAME OVER — Draw. Both teams have no units remaining.";
+            ? `GAME OVER — ${winner} wins. All ${loser} mobile units have been captured. C. Miner cannot prevent defeat.`
+            : "GAME OVER — Draw. Neither team has a mobile unit remaining.";
         setBoardHint(message);
         window.dispatchEvent(new CustomEvent("nullfield:gameover", { detail: { ...gameState.gameOver } }));
         return true;
@@ -3298,7 +3352,25 @@
     }
 
     // ---------- Summoning ----------
-    function renderSummonLists() {
+    function renderSummonLists(force = false) {
+        const draftState = window.NULLFIELD_DRAFT?.getState?.() || null;
+        const key = [
+            gameState.phase,
+            gameState.currentTurn,
+            gameState.cheatEnabled ? 1 : 0,
+            gameState.actions.totalCount,
+            gameState.coins.WHITE,
+            gameState.coins.BLACK,
+            gameState.pendingSummon?.team || "",
+            gameState.pendingSummon?.pieceId || "",
+            hasMovableAlly("WHITE") ? 1 : 0,
+            hasMovableAlly("BLACK") ? 1 : 0,
+            draftState?.cycle || 0,
+            (draftState?.pools?.WHITE || []).join(","),
+            (draftState?.pools?.BLACK || []).join(",")
+        ].join("|");
+        if (!force && key === summonListRenderKey) return;
+        summonListRenderKey = key;
         renderSummonList("WHITE", elements.whitePieceList, false);
         renderSummonList("BLACK", elements.blackPieceList, false);
         renderSummonList("WHITE", elements.whiteSpecialPieceList, true);
@@ -3307,19 +3379,20 @@
 
     function renderSummonList(team, container, specialOnly = false) {
         if (!container) return;
-        container.innerHTML = "";
-        const allPieces = Object.values(pieceRegistry).filter(piece => Boolean(piece.special) === specialOnly);
+        const fragment = document.createDocumentFragment();
+        const allPieces = registeredPieces.filter(piece => Boolean(piece.special) === specialOnly);
         if (!allPieces.length) {
             const empty = document.createElement("div");
             empty.className = "empty-piece-list";
             empty.textContent = specialOnly ? "NO SPECIAL UNITS" : "NO UNITS REGISTERED";
-            container.appendChild(empty);
+            fragment.appendChild(empty);
+            container.replaceChildren(fragment);
             return;
         }
 
         const draftState = !specialOnly ? window.NULLFIELD_DRAFT?.getState?.() : null;
         const poolOrder = Array.isArray(draftState?.pools?.[team]) ? draftState.pools[team] : [];
-        const draftPieces = poolOrder.map(id => allPieces.find(piece => piece.id === id)).filter(Boolean);
+        const draftPieces = poolOrder.map(id => pieceById.get(id)).filter(piece => piece && Boolean(piece.special) === specialOnly);
         const draftIds = new Set(draftPieces.map(piece => piece.id));
         const otherPieces = allPieces.filter(piece => !draftIds.has(piece.id));
 
@@ -3327,18 +3400,20 @@
             const label = document.createElement("div");
             label.className = "summon-group-label";
             label.textContent = text;
-            container.appendChild(label);
+            fragment.appendChild(label);
         };
 
         const appendPiece = piece => {
             const active = gameState.pendingSummon?.pieceId === piece.id && gameState.pendingSummon?.team === team;
             const draftAllowed = gameState.cheatEnabled || piece.special || !window.NULLFIELD_DRAFT || window.NULLFIELD_DRAFT.isAllowed(team, piece.id);
-            const openingLocked = isOpeningSealLockedPiece(piece);
+            const minerUnavailable = piece.id === "cminer" && !canSummonCMiner(team);
             const affordable = gameState.cheatEnabled || gameState.coins[team] >= piece.cost;
             const unaffordable = draftAllowed && !affordable && !gameState.cheatEnabled;
-            const canSummon = team === gameState.currentTurn && canUseAction("summon", team) && affordable && draftAllowed && !openingLocked;
+            const canSummon = team === gameState.currentTurn && canUseAction("summon", team) &&
+                affordable && draftAllowed && !minerUnavailable;
+            const statusClass = !draftAllowed ? " draft-locked" : minerUnavailable
+                ? " draft-locked" : unaffordable ? " draft-unaffordable" : canSummon ? " draft-affordable" : "";
             const button = document.createElement("button");
-            const statusClass = openingLocked ? " draft-locked" : !draftAllowed ? " draft-locked" : unaffordable ? " draft-unaffordable" : canSummon ? " draft-affordable" : "";
             button.type = "button";
             button.className = `${specialOnly ? "summon-button special-summon-button" : "summon-button"}${active ? " selected" : ""}${statusClass}`;
             button.setAttribute("aria-disabled", String(!canSummon));
@@ -3346,7 +3421,7 @@
             button.dataset.pieceId = piece.id;
             button.dataset.team = team;
             button.setAttribute("aria-pressed", String(active));
-            if (openingLocked) button.title = "C. Miner unlocks when the opening seal collapses.";
+            if (minerUnavailable) button.title = "C. Miner requires at least one movable allied unit.";
             else if (!draftAllowed) button.title = "Not in this team's current five-unit draft.";
             else if (unaffordable) button.title = `Need ${Number(piece.cost) - gameState.coins[team]} more coin(s) to summon.`;
 
@@ -3364,8 +3439,8 @@
             action.className = "summon-action";
             action.textContent = active
                 ? "SELECTED"
-                : openingLocked
-                    ? "LOCKED UNTIL SEAL COLLAPSES"
+                : minerUnavailable
+                    ? "NEED A MOVABLE ALLY"
                     : !draftAllowed
                         ? "NOT IN DRAFT"
                         : unaffordable
@@ -3375,38 +3450,33 @@
             button.addEventListener("click", () => {
                 if (!isComputerTurn(gameState.currentTurn)) beginSummon(piece.id, team);
             });
-            container.appendChild(button);
+            fragment.appendChild(button);
         };
 
         if (gameState.cheatEnabled) {
             appendGroupLabel(specialOnly ? "CHEAT MODE · ALL SPECIAL UNITS UNLOCKED" : "CHEAT MODE · ALL UNITS UNLOCKED");
             allPieces.forEach(appendPiece);
-            return;
-        }
-
-        if (specialOnly || !poolOrder.length) {
+        } else if (specialOnly || !poolOrder.length) {
             allPieces.forEach(appendPiece);
-            return;
+        } else {
+            if (draftPieces.length) {
+                appendGroupLabel(`CURRENT DRAFT · ${draftPieces.length} UNITS`);
+                draftPieces.forEach(appendPiece);
+            }
+            if (otherPieces.length) {
+                appendGroupLabel("OTHER UNITS · NOT IN CURRENT DRAFT");
+                otherPieces.forEach(appendPiece);
+            }
+            if (!draftPieces.length && !otherPieces.length) allPieces.forEach(appendPiece);
         }
-
-        if (draftPieces.length) {
-            appendGroupLabel(`CURRENT DRAFT · ${draftPieces.length} UNITS`);
-            draftPieces.forEach(appendPiece);
-        }
-        if (otherPieces.length) {
-            appendGroupLabel("OTHER UNITS · NOT IN CURRENT DRAFT");
-            otherPieces.forEach(appendPiece);
-        }
-        if (!draftPieces.length && !otherPieces.length) {
-            allPieces.forEach(appendPiece);
-        }
+        container.replaceChildren(fragment);
     }
 
     function beginSummon(pieceId, team) {
         const piece = getPieceById(pieceId);
         if (!piece || !isValidTeam(team)) return;
-        if (isOpeningSealLockedPiece(piece)) {
-            setBoardHint("C. Miner unlocks after the opening seal collapses.");
+        if (piece.id === "cminer" && !canSummonCMiner(team)) {
+            setBoardHint(`${team} needs at least one movable allied unit before summoning C. Miner.`);
             return false;
         }
         if (!gameState.cheatEnabled && !piece.special && window.NULLFIELD_DRAFT && !window.NULLFIELD_DRAFT.isAllowed(team, pieceId)) {
@@ -3466,7 +3536,14 @@
             return false;
         }
         const piece = getPieceById(pending.pieceId);
-        if (!piece || isOpeningSealLockedPiece(piece) || (!gameState.cheatEnabled && !piece.special && window.NULLFIELD_DRAFT && !window.NULLFIELD_DRAFT.isAllowed(pending.team, piece.id))) return false;
+        if (!piece || (!gameState.cheatEnabled && !piece.special && window.NULLFIELD_DRAFT && !window.NULLFIELD_DRAFT.isAllowed(pending.team, piece.id))) return false;
+        if (piece.id === "cminer" && !canSummonCMiner(pending.team)) {
+            gameState.pendingSummon = null;
+            renderSummonLists();
+            updateBoardHighlights();
+            setBoardHint(`${pending.team} needs at least one movable allied unit before summoning C. Miner.`);
+            return false;
+        }
         if (!gameState.cheatEnabled && gameState.coins[pending.team] < piece.cost) return false;
         if (!spendCoins(pending.team, piece.cost)) return false;
         if (!useAction("summon", pending.team)) {
@@ -4215,7 +4292,8 @@
     function getAISummonOptions(team) {
         if (!isValidTeam(team) || team !== gameState.currentTurn || !canUseAction("summon", team)) return [];
         return getAIPieceCatalog(team).filter(piece =>
-            !isOpeningSealLockedPiece(piece) && (gameState.cheatEnabled || gameState.coins[team] >= piece.cost)
+            (piece.id !== "cminer" || canSummonCMiner(team)) &&
+            (gameState.cheatEnabled || gameState.coins[team] >= piece.cost)
         );
     }
 
@@ -4224,8 +4302,7 @@
     // immediately affordable summon list above.
     function getAIPieceCatalog(team) {
         if (!isValidTeam(team)) return [];
-        return Object.values(pieceRegistry)
-            .filter(piece => !isOpeningSealLockedPiece(piece))
+        return registeredPieces
             .filter(piece => piece.special || !window.NULLFIELD_DRAFT || window.NULLFIELD_DRAFT.isAllowed(team, piece.id))
             .map(piece => ({
                 id: piece.id,
@@ -4574,8 +4651,8 @@
             };
             const pendingSummonPiece = getPieceById(saved.pendingSummon?.pieceId);
             gameState.pendingSummon = saved.phase !== "GAME_OVER" && pendingSummonPiece &&
-                !isOpeningSealLockedPiece(pendingSummonPiece) &&
-                isValidTeam(saved.pendingSummon?.team) && saved.pendingSummon.team === saved.currentTurn
+                isValidTeam(saved.pendingSummon?.team) && saved.pendingSummon.team === saved.currentTurn &&
+                (pendingSummonPiece.id !== "cminer" || canSummonCMiner(saved.pendingSummon.team))
                 ? { pieceId: pendingSummonPiece.id, team: saved.pendingSummon.team }
                 : null;
             const restorePendingByTeam = (savedPending, pieceId) => {
