@@ -149,28 +149,101 @@
         return square;
     }
 
-    function triggerBurst(events, cache) {
-        const neighborEvents = new Map();
-        const offsets = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+    function pickUnique(squares, count) {
+        const picked = [];
+        const used = new Set();
+        const target = Math.min(count, squares.length);
+        while (picked.length < target) {
+            const index = randomInt(squares.length);
+            if (used.has(index)) continue;
+            used.add(index);
+            picked.push(squares[index]);
+        }
+        return picked;
+    }
 
-        // Four soft cardinal echoes preserve the connected light feel at a quarter
-        // of the old neighbor-animation count.
+    function randomPattern(cache) {
+        const { byPosition, rowCount, colCount } = cache;
+        if (rowCount < 2 || colCount < 2) return [];
+        const length = Math.min(3 + randomInt(3), rowCount, colCount);
+        const pattern = randomInt(4);
+        const squares = [];
+
+        if (pattern === 0) {
+            const row = randomInt(rowCount);
+            const startCol = randomInt(Math.max(1, colCount - length + 1));
+            for (let offset = 0; offset < length; offset += 1) squares.push(byPosition.get(`${row},${startCol + offset}`));
+        } else if (pattern === 1) {
+            const col = randomInt(colCount);
+            const startRow = randomInt(Math.max(1, rowCount - length + 1));
+            for (let offset = 0; offset < length; offset += 1) squares.push(byPosition.get(`${startRow + offset},${col}`));
+        } else {
+            const startRow = pattern === 2
+                ? randomInt(Math.max(1, rowCount - length + 1))
+                : length - 1 + randomInt(Math.max(1, rowCount - length + 1));
+            const startCol = randomInt(Math.max(1, colCount - length + 1));
+            for (let offset = 0; offset < length; offset += 1) {
+                const row = pattern === 2 ? startRow + offset : startRow - offset;
+                squares.push(byPosition.get(`${row},${startCol + offset}`));
+            }
+        }
+        return squares.filter(Boolean);
+    }
+
+    function randomTileBurst(cache, patterned = false) {
+        const { squares } = cache;
+        if (!squares.length) return [];
+        let selected;
+        if (patterned && Math.random() < 0.36) selected = randomPattern(cache);
+        else selected = pickUnique(squares, patterned ? 2 + randomInt(3) : 1);
+        if (!selected.length) selected = pickUnique(squares, 1);
+        return selected.map((square, index) => ({
+            square,
+            delay: randomBetween(0.04, patterned ? 0.9 : 0.65) + index * Math.random() * 0.11,
+            duration: reducedMotion ? randomBetween(1850, 2450) : randomBetween(2350, 3250)
+        }));
+    }
+
+    function updateNextLightAt(state, now) {
+        let next = state.nextPatternAt || Infinity;
+        state.nextAt.forEach(time => { if (time < next) next = time; });
+        state.nextLightAt = Number.isFinite(next) ? next : now + 1200;
+    }
+
+    function triggerBurst(events, cache) {
+        const mainSquares = new Set(events.map(event => event.square));
+        const neighborEvents = new Map();
+        const offsets = [
+            [-1, -1], [-1, 0], [-1, 1],
+            [0, -1],           [0, 1],
+            [1, -1],  [1, 0],  [1, 1]
+        ];
+
+        // Restore the first version's soft eight-cell echo without adding DOM nodes.
         if (cache?.byPosition) {
             events.forEach(({ square, delay, duration }) => {
                 const row = Number(square.dataset.row);
                 const col = Number(square.dataset.col);
                 if (!Number.isInteger(row) || !Number.isInteger(col)) return;
+
                 offsets.forEach(([rowOffset, colOffset]) => {
                     const neighbor = cache.byPosition.get(`${row + rowOffset},${col + colOffset}`);
-                    if (!neighbor || events.some(event => event.square === neighbor)) return;
+                    if (!neighbor || mainSquares.has(neighbor)) return;
+                    const diagonal = rowOffset !== 0 && colOffset !== 0;
                     const next = {
                         square: neighbor,
-                        delay: delay + randomBetween(0.035, 0.11),
-                        duration: duration * randomBetween(0.48, 0.62),
-                        strength: randomBetween(0.045, 0.075)
+                        delay: delay + randomBetween(0.045, 0.19),
+                        duration: duration * randomBetween(0.62, 0.78),
+                        strength: diagonal ? 0.075 : 0.12
                     };
                     const previous = neighborEvents.get(neighbor);
-                    if (!previous || next.strength > previous.strength) neighborEvents.set(neighbor, next);
+                    if (!previous) {
+                        neighborEvents.set(neighbor, next);
+                    } else {
+                        previous.delay = Math.min(previous.delay, next.delay);
+                        previous.duration = Math.max(previous.duration, next.duration);
+                        previous.strength = Math.max(previous.strength, next.strength);
+                    }
                 });
             });
         }
@@ -203,7 +276,7 @@
                     square.classList.remove("nf-random-flash");
                     square.style.removeProperty("--nf-event-delay");
                     square.style.removeProperty("--nf-flash-duration");
-                }, delay * 1000 + duration + 80);
+                }, delay * 1000 + duration + 120);
             });
 
             preparedNeighbors.forEach(({ square, delay, duration, token }) => {
@@ -215,7 +288,7 @@
                     square.style.removeProperty("--nf-neighbor-delay");
                     square.style.removeProperty("--nf-neighbor-duration");
                     square.style.removeProperty("--nf-neighbor-strength");
-                }, delay * 1000 + duration + 80);
+                }, delay * 1000 + duration + 120);
             });
         });
     }
@@ -254,11 +327,11 @@
         const state = {
             timer: null,
             cache: null,
-            lightBag: [],
-            lightIndex: 0,
+            nextAt: new Map(),
+            nextPatternAt: 0,
+            nextLightAt: 0,
             glitchBag: [],
             glitchIndex: 0,
-            nextLightAt: 0,
             nextGlitchAt: 0,
             wasVisible: false
         };
@@ -267,6 +340,7 @@
             if (!board.isConnected) return;
             if (!boardIsVisible(board)) {
                 state.wasVisible = false;
+                state.nextAt.clear();
                 state.timer = window.setTimeout(loop, 1400);
                 return;
             }
@@ -280,36 +354,60 @@
 
             if (state.cache !== cache) {
                 state.cache = cache;
-                state.lightBag = shuffleSquares(squares);
-                state.lightIndex = 0;
+                state.wasVisible = false;
                 state.glitchBag = shuffleSquares(squares);
                 state.glitchIndex = 0;
-                state.wasVisible = false;
             }
 
             const now = performance.now();
             if (!state.wasVisible) {
-                state.nextLightAt = now + randomBetween(180, 420);
+                state.nextAt.clear();
+                const earlyCells = new Set(pickUnique(squares, Math.min(14, squares.length)));
+                squares.forEach(square => {
+                    state.nextAt.set(square, now + (earlyCells.has(square)
+                        ? randomBetween(220, 1600)
+                        : randomBetween(17500, 68000)));
+                });
+                state.nextPatternAt = now + randomBetween(8500, 14000);
                 state.nextGlitchAt = now + randomBetween(420, 760);
                 state.wasVisible = true;
+                updateNextLightAt(state, now);
             }
 
+            // The expensive 400-square light scan runs only when a light event is due,
+            // not on every high-frequency glitch tick.
             if (now >= state.nextLightAt) {
-                const count = Math.random() < 0.06 ? 2 : 1;
-                const events = [];
-                for (let index = 0; index < count; index += 1) {
-                    const square = takeNextSquare(state, "light", squares);
-                    if (!square) continue;
-                    events.push({
-                        square,
-                        delay: randomBetween(0.015, 0.14),
-                        duration: reducedMotion ? randomBetween(900, 1120) : randomBetween(800, 1120)
-                    });
+                const dueSquares = [];
+                state.nextAt.forEach((time, square) => {
+                    if (time <= now) dueSquares.push(square);
+                });
+                const firingSquares = pickUnique(dueSquares, Math.min(7, dueSquares.length));
+                const firingSet = new Set(firingSquares);
+                const eventsBySquare = new Map();
+
+                dueSquares.forEach(square => {
+                    if (firingSet.has(square)) {
+                        eventsBySquare.set(square, {
+                            square,
+                            delay: randomBetween(0.035, 0.52),
+                            duration: reducedMotion ? randomBetween(1850, 2450) : randomBetween(2350, 3250)
+                        });
+                        state.nextAt.set(square, now + randomBetween(14000, 50000));
+                    } else {
+                        state.nextAt.set(square, now + randomBetween(1100, 3900));
+                    }
+                });
+
+                if (state.nextPatternAt <= now) {
+                    randomTileBurst(cache, true).forEach(event => eventsBySquare.set(event.square, event));
+                    state.nextPatternAt = now + randomBetween(8500, 21000);
                 }
-                if (events.length) triggerBurst(events, cache);
-                state.nextLightAt = now + randomBetween(340, 540);
+
+                if (eventsBySquare.size) triggerBurst(Array.from(eventsBySquare.values()), cache);
+                updateNextLightAt(state, now);
             }
 
+            // Keep the optimized shuffled-cell glitch scheduler independent of tile lighting.
             if (now >= state.nextGlitchAt) {
                 if (Math.random() < GLITCH_TRIGGER_CHANCE) {
                     const count = Math.random() < 0.035 ? 2 : 1;
@@ -329,7 +427,7 @@
             }
 
             const wait = Math.min(state.nextLightAt, state.nextGlitchAt) - performance.now();
-            state.timer = window.setTimeout(loop, Math.max(85, wait));
+            state.timer = window.setTimeout(loop, Math.max(75, wait));
         };
 
         state.timer = window.setTimeout(loop, 240 + Math.random() * 280);
