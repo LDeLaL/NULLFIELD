@@ -46,12 +46,10 @@
     position: absolute;
     display: block;
     pointer-events: none;
-    will-change: transform, opacity;
 }
 .game-aurora-cloud {
     border-radius: 50%;
-    filter: blur(clamp(22px, 3vw, 40px));
-    mix-blend-mode: screen;
+    filter: blur(12px);
 }
 .game-aurora-cloud-violet {
     width: min(72vw, 980px);
@@ -81,7 +79,7 @@
         rgba(195, 127, 234, .10) 53%,
         rgba(87, 109, 206, .025) 60%,
         transparent 67%);
-    filter: blur(20px);
+    filter: blur(6px);
     transform: rotate(-15deg) translate3d(-4%, 2%, 0);
     animation: game-aurora-ribbon-drift 28s ease-in-out infinite alternate;
 }
@@ -108,13 +106,12 @@
     position: absolute;
     display: block;
     pointer-events: none;
-    will-change: transform, opacity, background-position;
-    mix-blend-mode: screen;
+
 }
 .game-aurora-ribbon--second {
     inset: -42% -45%;
     opacity: .28;
-    filter: blur(25px);
+    filter: blur(7px);
     transform: rotate(13deg) translate3d(0, 0, 0);
     background:
         repeating-linear-gradient(104deg,
@@ -124,13 +121,13 @@
             rgba(211, 139, 255, .075) 16%,
             transparent 19% 27%),
         linear-gradient(180deg, transparent 20%, rgba(89, 111, 229, .08) 43%, rgba(177, 127, 244, .21) 55%, transparent 78%);
-    background-size: 140% 100%, 100% 100%;
+    background-size: 125% 100%, 100% 100%;
     animation: game-aurora-ribbon-second 31s ease-in-out infinite alternate;
 }
 .game-aurora-ribbon--third {
     inset: -55% -38%;
     opacity: .19;
-    filter: blur(34px);
+    filter: blur(8px);
     transform: rotate(-22deg);
     background: linear-gradient(180deg,
         transparent 35%,
@@ -143,11 +140,10 @@
 .game-aurora-glowline {
     top: -34%;
     bottom: -34%;
-    left: -62%;
+    left: 0;
     width: 42%;
     opacity: 0;
-    filter: blur(24px);
-    transform: skewX(-17deg);
+    transform: translate3d(-165%, 0, 0) skewX(-17deg);
     background: linear-gradient(90deg,
         transparent,
         rgba(113, 136, 255, .075) 28%,
@@ -158,18 +154,18 @@
 }
 
 @keyframes game-aurora-ribbon-second {
-    0% { transform: rotate(13deg) translate3d(-7%, -3%, 0) scaleY(.88); background-position: 0% 50%, 50% 50%; opacity: .17; }
-    50% { transform: rotate(8deg) translate3d(2%, 4%, 0) scaleY(1.08); background-position: 52% 50%, 50% 50%; opacity: .36; }
-    100% { transform: rotate(15deg) translate3d(9%, -2%, 0) scaleY(.94); background-position: 100% 50%, 50% 50%; opacity: .25; }
+    0% { transform: rotate(13deg) translate3d(-7%, -3%, 0) scaleY(.88); opacity: .17; }
+    50% { transform: rotate(8deg) translate3d(2%, 4%, 0) scaleY(1.08); opacity: .36; }
+    100% { transform: rotate(15deg) translate3d(9%, -2%, 0) scaleY(.94); opacity: .25; }
 }
 @keyframes game-aurora-ribbon-third {
     0% { transform: rotate(-22deg) translate3d(8%, 3%, 0) scaleY(.88); opacity: .10; }
     100% { transform: rotate(-15deg) translate3d(-9%, -5%, 0) scaleY(1.12); opacity: .25; }
 }
 @keyframes game-aurora-glowline {
-    0%, 14% { left: -62%; opacity: 0; }
-    34% { opacity: .8; }
-    67%, 100% { left: 132%; opacity: 0; }
+    0%, 14% { transform: translate3d(-165%, 0, 0) skewX(-17deg); opacity: 0; }
+    34% { opacity: .62; }
+    67%, 100% { transform: translate3d(360%, 0, 0) skewX(-17deg); opacity: 0; }
 }
 
 @keyframes game-aurora-drift-violet {
@@ -436,76 +432,12 @@
 }
 
 /* ================================================================
-   TILE LIGHTING — random single flashes, small clusters, and rare lines.
+   TILE EFFECTS — one real overlay per square.
+   The two pseudo-elements handle the soft light and barrier-style error.
    ================================================================ */
 .board-square,
 .test-space-square { isolation: isolate; }
-.nf-tile-neighbor-event,
-.nf-tile-event {
-    position: absolute;
-    display: block;
-    pointer-events: none;
-    border-radius: 0;
-}
-.nf-tile-neighbor-event {
-    z-index: 0;
-    inset: 0;
-}
-.nf-tile-neighbor-event::before {
-    position: absolute;
-    inset: 0;
-    content: "";
-    opacity: 0;
-    pointer-events: none;
-    background: radial-gradient(ellipse at 50% 50%, rgba(194, 157, 255, .24), rgba(130, 151, 255, .10) 58%, transparent 100%);
-    box-shadow: inset 0 0 14px rgba(188, 157, 255, .15);
-    mix-blend-mode: screen;
-}
-.nf-neighbor-flash .nf-tile-neighbor-event::before {
-    animation: nf-neighbor-square-glow var(--nf-neighbor-duration, 1900ms) ease-in-out both;
-    animation-delay: var(--nf-neighbor-delay, 0s);
-}
-@keyframes nf-neighbor-square-glow {
-    0%, 100% { opacity: 0; }
-    35% { opacity: var(--nf-neighbor-strength, .10); }
-    68% { opacity: calc(var(--nf-neighbor-strength, .10) * .72); }
-}
-.nf-tile-event {
-    z-index: 1;
-    inset: 0;
-    overflow: hidden;
-}
-.nf-tile-event::before {
-    position: absolute;
-    inset: 0;
-    content: "";
-    opacity: 0;
-    border-radius: 0;
-    pointer-events: none;
-    background: linear-gradient(135deg,
-        rgba(255, 251, 255, .68) 0%,
-        rgba(206, 173, 255, .57) 48%,
-        rgba(139, 164, 255, .43) 100%);
-    box-shadow: inset 0 0 17px rgba(255, 255, 255, .40);
-    mix-blend-mode: screen;
-}
-.nf-random-flash .nf-tile-event::before {
-    animation: nf-random-square-flash var(--nf-flash-duration, 2800ms) cubic-bezier(.38, 0, .22, 1) both;
-    animation-delay: var(--nf-event-delay, 0s);
-}
-@keyframes nf-random-square-flash {
-    0%, 100% { opacity: 0; }
-    18% { opacity: .25; }
-    43% { opacity: .57; }
-    64% { opacity: .38; }
-    82% { opacity: .17; }
-}
-
-/* ================================================================
-   DIGITAL TILE GLITCH — short randomized signal corruption.
-   Effects stay inside each square and below pieces / tactical markers.
-   ================================================================ */
-.nf-tile-glitch {
+.nf-tile-fx {
     position: absolute;
     z-index: 1;
     inset: 0;
@@ -515,144 +447,132 @@
     opacity: 0;
     pointer-events: none;
     contain: paint;
-    isolation: isolate;
-    mix-blend-mode: screen;
-    border-radius: 0;
+    border: 1px solid transparent;
+    background: transparent;
+    box-shadow: none;
 }
-.nf-tile-glitch::before,
-.nf-tile-glitch::after {
+.nf-tile-fx::before,
+.nf-tile-fx::after {
     position: absolute;
-    inset: -1px;
+    display: block;
+    inset: 0;
+    content: none;
+    pointer-events: none;
+}
+
+/* Neighbor echo and main square pulse share the same lightweight light plane. */
+.nf-tile-fx::after {
+    opacity: 0;
+    background: linear-gradient(135deg, rgba(178, 142, 255, .12), rgba(117, 100, 207, .055));
+}
+.nf-neighbor-flash .nf-tile-fx::after {
     content: "";
     display: block;
-    opacity: 0;
-    pointer-events: none;
-    transform: translate3d(0, 0, 0);
+    animation: nf-neighbor-square-glow var(--nf-neighbor-duration, 760ms) ease-out both;
+    animation-delay: var(--nf-neighbor-delay, 0s);
 }
-.nf-tile-glitch::before {
-    background:
-        linear-gradient(90deg,
-            transparent 0 4%, rgba(255, 61, 178, .98) 4% 20%, transparent 20% 31%,
-            rgba(114, 239, 255, .96) 31% 47%, transparent 47% 61%,
-            rgba(206, 156, 255, .9) 61% 78%, transparent 78% 100%),
-        repeating-linear-gradient(0deg,
-            transparent 0 3px, rgba(255, 244, 255, .28) 4px, transparent 5px 8px);
-    clip-path: inset(18% 0 61% 0);
+.nf-random-flash .nf-tile-fx::after {
+    content: "";
+    display: block;
+    background: linear-gradient(135deg,
+        rgba(255, 250, 255, .57) 0%,
+        rgba(199, 166, 255, .48) 49%,
+        rgba(146, 132, 229, .32) 100%);
+    box-shadow: inset 0 0 10px rgba(255, 255, 255, .22);
+    animation: nf-random-square-flash var(--nf-flash-duration, 1100ms) ease-out both;
+    animation-delay: var(--nf-event-delay, 0s);
 }
-.nf-tile-glitch::after {
-    background:
-        linear-gradient(180deg, transparent 0 16%, rgba(150, 119, 255, .38) 16% 27%, transparent 27% 45%,
-            rgba(236, 220, 255, .42) 45% 56%, transparent 56% 72%, rgba(92, 220, 255, .24) 72% 80%, transparent 80% 100%),
-        repeating-linear-gradient(0deg, rgba(238, 223, 255, .17) 0 1px, transparent 1px 4px);
-    clip-path: inset(42% 0 18% 0);
+@keyframes nf-neighbor-square-glow {
+    0%, 100% { opacity: 0; }
+    38% { opacity: var(--nf-neighbor-strength, .06); }
+    72% { opacity: calc(var(--nf-neighbor-strength, .06) * .48); }
 }
-.nf-glitch-burst .nf-tile-glitch {
+@keyframes nf-random-square-flash {
+    0%, 100% { opacity: 0; }
+    22% { opacity: .34; }
+    48% { opacity: .53; }
+    76% { opacity: .18; }
+}
+
+/* Barrier-inspired red/violet error tile: rails, coreline, pixel cuts and ERR strip. */
+.nf-glitch-burst .nf-tile-fx {
     visibility: visible;
-    opacity: 1;
-    background: linear-gradient(135deg, rgba(160, 111, 255, .16), rgba(78, 202, 255, .08) 52%, rgba(255, 70, 177, .12));
-    box-shadow: inset 0 0 0 1px rgba(226, 207, 255, .28), inset 0 0 14px rgba(163, 108, 255, .22);
-}
-.nf-glitch-burst .nf-tile-glitch::before,
-.nf-glitch-burst .nf-tile-glitch::after {
-    will-change: transform, opacity;
-}
-.nf-glitch-burst .nf-tile-glitch::before {
-    animation: nf-glitch-slices var(--nf-glitch-duration, 540ms) steps(10, end) both;
+    border: 1px solid rgba(255, 128, 169, .98);
+    background:
+        repeating-linear-gradient(90deg, rgba(255,255,255,.075) 0 1px, transparent 1px 4px),
+        linear-gradient(112deg,
+            rgba(255, 39, 79, .96) 0%,
+            rgba(128, 17, 94, .94) 31%,
+            rgba(43, 10, 78, .97) 59%,
+            rgba(150, 48, 211, .95) 100%);
+    box-shadow:
+        inset 0 0 6px rgba(255, 218, 236, .40),
+        inset 0 0 11px rgba(108, 29, 174, .54),
+        0 0 6px rgba(255, 56, 108, .56),
+        0 0 10px rgba(141, 63, 225, .46);
+    animation: nf-barrier-tile-on var(--nf-glitch-duration, 420ms) steps(4, end) both;
     animation-delay: var(--nf-glitch-delay, 0s);
 }
-.nf-glitch-burst .nf-tile-glitch::after {
-    animation: nf-glitch-scan var(--nf-glitch-duration, 540ms) steps(10, end) both;
+.nf-tile-fx::before {
+    z-index: 1;
+    padding: 0 2px 2px;
+    align-items: flex-end;
+    justify-content: center;
+    color: rgba(255, 247, 255, .96);
+    background:
+        linear-gradient(0deg, rgba(26, 7, 42, .76) 0 22%, transparent 22% 100%),
+        linear-gradient(90deg, transparent 0 8%, rgba(255, 231, 244, .92) 8% 11%, transparent 11% 25%, rgba(255, 52, 103, .96) 25% 33%, transparent 33% 61%, rgba(198, 130, 255, .95) 61% 65%, transparent 65% 100%),
+        linear-gradient(180deg, transparent 0 18%, rgba(255, 60, 111, .96) 18% 27%, transparent 27% 42%, rgba(255, 232, 248, .98) 42% 51%, transparent 51% 73%, rgba(177, 93, 255, .94) 73% 82%, transparent 82% 100%),
+        repeating-linear-gradient(0deg, transparent 0 3px, rgba(255, 231, 244, .30) 3px 4px, transparent 4px 7px);
+    font: 900 5px/1 Consolas, "Courier New", monospace;
+    letter-spacing: .3px;
+    text-align: center;
+    white-space: nowrap;
+    text-shadow: -1px 0 #ff174f, 1px 0 #ad55ff;
+    opacity: 0;
+    transform: translate3d(0, 1px, 0);
+}
+.nf-glitch-burst .nf-tile-fx::before {
+    display: flex;
+    content: "ERR // 0x00";
+    animation: nf-barrier-tile-rails var(--nf-glitch-duration, 420ms) steps(4, end) both;
     animation-delay: var(--nf-glitch-delay, 0s);
 }
-
-/* RGB split: violet, cyan and hot pink signal edges. */
-.nf-glitch-rgb .nf-tile-glitch::before {
-    background:
-        linear-gradient(90deg, transparent 0 4%, rgba(255, 48, 168, .98) 4% 26%, transparent 26% 34%,
-            rgba(71, 246, 255, .96) 34% 52%, transparent 52% 66%, rgba(194, 145, 255, .94) 66% 88%, transparent 88%),
-        repeating-linear-gradient(0deg, transparent 0 4px, rgba(255, 244, 255, .34) 5px, transparent 6px 9px);
+.nf-glitch-corrupt .nf-tile-fx { border-color: rgba(255, 128, 169, .98); }
+.nf-glitch-fracture .nf-tile-fx { border-radius: 0; }
+.nf-glitch-fracture .nf-tile-fx::before { background-position: 0 0, 0 0, 0 1px, 0 0; }
+.nf-glitch-overload .nf-tile-fx {
+    border-color: rgba(255, 226, 244, .98);
+    box-shadow: inset 0 0 8px rgba(255, 222, 242, .36), 0 0 8px rgba(255, 53, 105, .62), 0 0 11px rgba(150, 66, 236, .55);
 }
-.nf-glitch-rgb .nf-tile-glitch::after {
-    background: linear-gradient(180deg, transparent 0 20%, rgba(255, 66, 185, .32) 20% 32%, transparent 32% 55%,
-        rgba(94, 224, 255, .35) 55% 70%, transparent 70%);
+.nf-glitch-overload .nf-tile-fx::before { color: #fff; }
+@keyframes nf-barrier-tile-on {
+    0%, 100% { opacity: 0; transform: scale(.94); }
+    12%, 72% { opacity: .98; transform: scale(1); }
+    24% { opacity: .45; transform: scale(1.015); }
+    43% { opacity: .96; transform: scale(.99); }
+    58% { opacity: .36; transform: scale(1.01); }
 }
-
-/* Horizontal tearing: offset signal bands, like a damaged display frame. */
-.nf-glitch-tear .nf-tile-glitch::before {
-    background:
-        linear-gradient(90deg, transparent 0 3%, rgba(231, 203, 255, .98) 3% 46%, transparent 46% 54%,
-            rgba(91, 225, 255, .94) 54% 97%, transparent 97%),
-        repeating-linear-gradient(0deg, transparent 0 3px, rgba(249, 240, 255, .36) 4px, transparent 5px 8px);
-}
-.nf-glitch-tear .nf-tile-glitch::after {
-    background: linear-gradient(180deg, transparent 0 24%, rgba(242, 73, 181, .52) 24% 39%, transparent 39% 58%,
-        rgba(131, 194, 255, .48) 58% 74%, transparent 74%);
-}
-
-/* Pixel corruption: scattered rectangular data blocks. */
-.nf-glitch-pixel .nf-tile-glitch::before {
-    background:
-        linear-gradient(90deg, transparent 0 5%, rgba(203, 153, 255, .98) 5% 33%, transparent 33% 100%),
-        linear-gradient(90deg, transparent 0 56%, rgba(93, 227, 255, .96) 56% 87%, transparent 87% 100%),
-        linear-gradient(90deg, transparent 0 27%, rgba(244, 97, 197, .94) 27% 51%, transparent 51% 100%),
-        linear-gradient(180deg, transparent 0 16%, rgba(225, 204, 255, .4) 16% 35%, transparent 35% 100%);
-}
-.nf-glitch-pixel .nf-tile-glitch::after {
-    background:
-        linear-gradient(90deg, transparent 0 10%, rgba(115, 99, 255, .52) 10% 38%, transparent 38% 100%),
-        linear-gradient(180deg, transparent 0 58%, rgba(240, 230, 255, .58) 58% 82%, transparent 82%);
+@keyframes nf-barrier-tile-rails {
+    0%, 100% { opacity: 0; transform: translate3d(0, 0, 0); }
+    14% { opacity: .98; transform: translate3d(var(--nf-glitch-shift-x, 1px), 0, 0); }
+    28% { opacity: .34; transform: translate3d(calc(0px - var(--nf-glitch-shift-x, 1px)), var(--nf-glitch-shift-y, 1px), 0); }
+    46% { opacity: 1; transform: translate3d(0, var(--nf-glitch-shift-y, 1px), 0); }
+    61% { opacity: .28; transform: translate3d(var(--nf-glitch-shift-x, 1px), 0, 0); }
+    76% { opacity: .86; transform: translate3d(0, 0, 0); }
 }
 
-/* Static noise: fine scanlines with a quick brightness interruption. */
-.nf-glitch-static .nf-tile-glitch::before {
-    background:
-        repeating-linear-gradient(0deg, rgba(239, 224, 255, .38) 0 1px, transparent 1px 3px),
-        repeating-linear-gradient(90deg, transparent 0 4px, rgba(188, 151, 255, .28) 5px, transparent 6px 10px);
-}
-.nf-glitch-static .nf-tile-glitch::after {
-    background: linear-gradient(180deg, transparent 0 15%, rgba(239, 226, 255, .38) 15% 21%, transparent 21% 48%,
-        rgba(121, 226, 255, .24) 48% 53%, transparent 53% 100%);
-}
-
-@keyframes nf-glitch-slices {
-    0%, 100% { opacity: 0; clip-path: inset(44% 100% 48% 0); transform: translate3d(0, 0, 0); }
-    6% { opacity: var(--nf-glitch-intensity, .9); clip-path: inset(10% 0 66% 0); transform: translate3d(var(--nf-glitch-shift-x, 3px), var(--nf-glitch-shift-y, -1px), 0) skewX(var(--nf-glitch-skew, 3deg)); }
-    13% { opacity: .24; clip-path: inset(54% 0 22% 0); transform: translate3d(calc(0px - var(--nf-glitch-shift-x, 3px)), 1px, 0); }
-    21% { opacity: var(--nf-glitch-intensity, .9); clip-path: inset(31% 0 44% 0); transform: translate3d(-3px, 0, 0) skewX(-2deg); }
-    31% { opacity: .16; clip-path: inset(6% 0 76% 0); transform: translate3d(1px, 0, 0); }
-    41% { opacity: var(--nf-glitch-intensity, .9); clip-path: inset(65% 0 10% 0); transform: translate3d(2px, var(--nf-glitch-shift-y, 1px), 0); }
-    53% { opacity: .32; clip-path: inset(20% 0 55% 0); transform: translate3d(-1px, 0, 0); }
-    65% { opacity: var(--nf-glitch-intensity, .9); clip-path: inset(43% 0 32% 0); transform: translate3d(var(--nf-glitch-shift-x, 3px), 0, 0) skewX(var(--nf-glitch-skew, 3deg)); }
-    78% { opacity: .22; clip-path: inset(74% 0 5% 0); transform: translate3d(0, -1px, 0); }
-    91% { opacity: var(--nf-glitch-intensity, .9); clip-path: inset(26% 0 49% 0); transform: translate3d(-2px, 0, 0); }
-}
-@keyframes nf-glitch-scan {
-    0%, 100% { opacity: 0; clip-path: inset(0 0 100% 0); transform: translateY(0); }
-    9% { opacity: var(--nf-glitch-intensity, .9); clip-path: inset(18% 0 66% 0); transform: translateY(-1px); }
-    19% { opacity: .18; clip-path: inset(51% 0 31% 0); transform: translateY(1px); }
-    32% { opacity: var(--nf-glitch-intensity, .9); clip-path: inset(68% 0 10% 0); transform: translateY(0); }
-    47% { opacity: .24; clip-path: inset(9% 0 73% 0); transform: translateY(-1px); }
-    62% { opacity: var(--nf-glitch-intensity, .9); clip-path: inset(38% 0 42% 0); transform: translateY(1px); }
-    76% { opacity: .18; clip-path: inset(78% 0 5% 0); transform: translateY(0); }
-    88% { opacity: var(--nf-glitch-intensity, .9); clip-path: inset(27% 0 54% 0); transform: translateY(-1px); }
-}
-
-/* Keep board pieces, move/attack marks and selection rings above the light. */
-.board-square > .nf-tile-neighbor-event,
-.test-space-square > .nf-tile-neighbor-event { z-index: 0; }
-.board-square > .nf-tile-event,
-.test-space-square > .nf-tile-event { z-index: 1; }
+/* Keep pieces, selection, and tactical markers above the visual-only overlay. */
+.board-square > .nf-tile-fx,
+.test-space-square > .nf-tile-fx { z-index: 1; }
 .board-piece-image,
 .test-space-piece-image { position: relative; z-index: 2; }
 
-/* Slow frame breathing is subtle and shared by both boards. */
+/* Static frame lighting avoids a full-board box-shadow repaint loop. */
 #chessboard,
 .test-space-board {
-    animation: nf-board-frame 19s ease-in-out infinite;
-}
-@keyframes nf-board-frame {
-    0%, 100% { border-color: rgba(125, 94, 164, .88); box-shadow: 0 10px 48px rgba(0,0,0,.46), 0 0 23px rgba(152,116,200,.12); }
-    50% { border-color: rgba(181, 145, 230, .98); box-shadow: 0 10px 48px rgba(0,0,0,.46), 0 0 34px rgba(164,123,231,.24); }
+    border-color: rgba(143, 106, 190, .92);
+    box-shadow: 0 10px 42px rgba(0, 0, 0, .42), 0 0 18px rgba(152, 116, 200, .11);
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -667,30 +587,18 @@
     }
 
     /* style.css reduces every animation to .01ms; keep tile glows visible. */
-    .nf-random-flash .nf-tile-event::before {
+    .nf-random-flash .nf-tile-fx::after {
         animation-duration: var(--nf-flash-duration, 1600ms) !important;
         animation-iteration-count: 1 !important;
     }
-    .nf-neighbor-flash .nf-tile-neighbor-event::before {
+    .nf-neighbor-flash .nf-tile-fx::after {
         animation-duration: var(--nf-neighbor-duration, 1400ms) !important;
         animation-iteration-count: 1 !important;
     }
-    .nf-glitch-burst .nf-tile-glitch,
-    .nf-glitch-burst .nf-tile-glitch::before,
-    .nf-glitch-burst .nf-tile-glitch::after {
-        animation-duration: var(--nf-glitch-duration, 700ms) !important;
+    .nf-glitch-burst .nf-tile-fx,
+    .nf-glitch-burst .nf-tile-fx::before {
+        animation-duration: var(--nf-glitch-duration, 460ms) !important;
         animation-iteration-count: 1 !important;
-    }
-    .nf-glitch-burst .nf-tile-glitch { animation-name: nf-glitch-reduced !important; }
-    .nf-glitch-burst .nf-tile-glitch::before,
-    .nf-glitch-burst .nf-tile-glitch::after {
-        animation-name: nf-glitch-reduced !important;
-        opacity: .38;
-    }
-    @keyframes nf-glitch-reduced {
-        0%, 100% { opacity: 0; }
-        35% { opacity: .3; }
-        68% { opacity: .16; }
     }
 
     /* Keep the match atmosphere moving gently even with the global reset. */
