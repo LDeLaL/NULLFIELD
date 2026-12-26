@@ -443,8 +443,8 @@
     inset: 0;
     display: block;
     overflow: hidden;
-    visibility: hidden;
-    opacity: 0;
+    visibility: visible;
+    opacity: 1;
     pointer-events: none;
     contain: paint;
     border: 1px solid transparent;
@@ -460,38 +460,44 @@
     pointer-events: none;
 }
 
-/* Neighbor echo and main square pulse share the same lightweight light plane. */
+/* Original V5 tile glow restored on the optimized single overlay. */
 .nf-tile-fx::after {
     opacity: 0;
-    background: linear-gradient(135deg, rgba(178, 142, 255, .12), rgba(117, 100, 207, .055));
+    background: transparent;
+    pointer-events: none;
 }
 .nf-neighbor-flash .nf-tile-fx::after {
     content: "";
     display: block;
-    animation: nf-neighbor-square-glow var(--nf-neighbor-duration, 760ms) ease-out both;
+    background: radial-gradient(ellipse at 50% 50%, rgba(194, 157, 255, .24), rgba(130, 151, 255, .10) 58%, transparent 100%);
+    box-shadow: inset 0 0 14px rgba(188, 157, 255, .15);
+    mix-blend-mode: screen;
+    animation: nf-neighbor-square-glow var(--nf-neighbor-duration, 1900ms) ease-in-out both;
     animation-delay: var(--nf-neighbor-delay, 0s);
 }
 .nf-random-flash .nf-tile-fx::after {
     content: "";
     display: block;
     background: linear-gradient(135deg,
-        rgba(255, 250, 255, .57) 0%,
-        rgba(199, 166, 255, .48) 49%,
-        rgba(146, 132, 229, .32) 100%);
-    box-shadow: inset 0 0 10px rgba(255, 255, 255, .22);
-    animation: nf-random-square-flash var(--nf-flash-duration, 1100ms) ease-out both;
+        rgba(255, 251, 255, .68) 0%,
+        rgba(206, 173, 255, .57) 48%,
+        rgba(139, 164, 255, .43) 100%);
+    box-shadow: inset 0 0 17px rgba(255, 255, 255, .40);
+    mix-blend-mode: screen;
+    animation: nf-random-square-flash var(--nf-flash-duration, 2800ms) cubic-bezier(.38, 0, .22, 1) both;
     animation-delay: var(--nf-event-delay, 0s);
 }
 @keyframes nf-neighbor-square-glow {
     0%, 100% { opacity: 0; }
-    38% { opacity: var(--nf-neighbor-strength, .06); }
-    72% { opacity: calc(var(--nf-neighbor-strength, .06) * .48); }
+    35% { opacity: var(--nf-neighbor-strength, .10); }
+    68% { opacity: calc(var(--nf-neighbor-strength, .10) * .72); }
 }
 @keyframes nf-random-square-flash {
     0%, 100% { opacity: 0; }
-    22% { opacity: .34; }
-    48% { opacity: .53; }
-    76% { opacity: .18; }
+    18% { opacity: .25; }
+    43% { opacity: .57; }
+    64% { opacity: .38; }
+    82% { opacity: .17; }
 }
 
 /* Barrier-inspired red/violet error tile: rails, coreline, pixel cuts and ERR strip. */
