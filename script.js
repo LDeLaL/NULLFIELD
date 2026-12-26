@@ -60,6 +60,7 @@
         restartButton: document.getElementById("restart-button"),
         boardThemeToggleButton: document.getElementById("board-theme-toggle-button"),
         cheatToggleButton: document.getElementById("cheat-toggle-button"),
+        cheatRemoveBarriersButton: document.getElementById("cheat-remove-barriers-button"),
         cheatControls: document.getElementById("cheat-controls"),
         cheatTurnSelect: document.getElementById("cheat-turn-select"),
         cheatFinishSetup: document.getElementById("cheat-finish-setup"),
@@ -194,7 +195,7 @@
     // The opening seal blocks the center boundary until BLACK's first fourth-turn
     // draft refresh. After that, Map-Barrier.js checks the randomly placed edge walls.
     function getBarrierOnPath(origin, target) {
-        if (gameState.cheatEnabled || !origin || !target) return null;
+        if (!origin || !target) return null;
         if (gameState.openingBarrierActive &&
             (origin.row < OPENING_BARRIER_SPLIT_ROW) !== (target.row < OPENING_BARRIER_SPLIT_ROW)) {
             return { type: "opening" };
@@ -1967,7 +1968,7 @@
     // ---------- Opening barrier ----------
     function renderOpeningBarrier() {
         const existing = elements.board.querySelector(".opening-barrier");
-        if (!gameState.openingBarrierActive || gameState.cheatEnabled) {
+        if (!gameState.openingBarrierActive) {
             existing?.remove();
             return null;
         }
@@ -3198,6 +3199,16 @@
             elements.cheatFinishSetup.hidden = !gameState.cheatEnabled || gameState.phase !== "SETUP";
             elements.cheatFinishSetup.disabled = gameState.phase !== "SETUP";
         }
+        if (elements.cheatRemoveBarriersButton) {
+            const mapBarrierState = window.NULLFIELD_MAP_BARRIER?.getState?.();
+            const hasMapBarriers = Array.isArray(mapBarrierState?.barriers) && mapBarrierState.barriers.length > 0;
+            const hasAnyBarrier = gameState.openingBarrierActive || hasMapBarriers;
+            elements.cheatRemoveBarriersButton.hidden = !gameState.cheatEnabled;
+            elements.cheatRemoveBarriersButton.disabled = !hasAnyBarrier || gameState.phase === "GAME_OVER";
+            elements.cheatRemoveBarriersButton.title = hasAnyBarrier
+                ? "Remove the opening seal and all map barriers"
+                : "There are no barriers left to remove";
+        }
     }
 
     function animateCoinChange(team) {
@@ -4300,13 +4311,10 @@
             return false;
         }
         gameState.cheatEnabled = !gameState.cheatEnabled;
-        window.NULLFIELD_MAP_BARRIER?.setEnabled?.(!gameState.cheatEnabled);
+        // Cheat mode no longer controls barriers. They remain visible and block
+        // movement until the separate CLEAR WALLS control is used.
+        window.NULLFIELD_MAP_BARRIER?.setEnabled?.(true);
         window.dispatchEvent(new CustomEvent("nullfield:cheatchange", { detail: { enabled: gameState.cheatEnabled } }));
-        if (gameState.cheatEnabled) {
-            // Turning on CHEAT permanently opens the center for this match.
-            // This avoids trapping sandbox-placed units if CHEAT is later turned off.
-            gameState.openingBarrierActive = false;
-        }
         renderOpeningBarrier();
         clearTurnSelection();
         gameState.actions.summonCount = 0;
@@ -4317,15 +4325,48 @@
         updateBoardHighlights();
         updateTurnUI();
         if (gameState.cheatEnabled) {
-            setBoardHint("CHEAT MODE ON: all regular and special units are unlocked, both teams have infinite coins and unlimited actions, manual turn selection is enabled, and all opening/map barriers are disabled.");
+            setBoardHint("CHEAT MODE ON: all regular and special units are unlocked, both teams have infinite coins and unlimited actions, and manual turn selection is enabled. Barriers remain active until you press CLEAR WALLS.");
         } else {
-            setBoardHint("CHEAT MODE OFF: normal coin costs and the fixed two-action turn rule are restored.");
+            setBoardHint("CHEAT MODE OFF: normal coin costs and the fixed two-action turn rule are restored. Any remaining barriers stay in place.");
             if (gameState.phase === "PLAY") checkGameOver();
         }
         return true;
     }
 
+    function removeAllBarriersWithCheat() {
+        if (!gameState.cheatEnabled || gameState.phase === "GAME_OVER") return false;
+
+        const mapBarrierState = window.NULLFIELD_MAP_BARRIER?.getState?.();
+        const hasMapBarriers = Array.isArray(mapBarrierState?.barriers) && mapBarrierState.barriers.length > 0;
+        const hadOpeningBarrier = gameState.openingBarrierActive;
+        if (!hasMapBarriers && !hadOpeningBarrier) {
+            updateCheatUI();
+            setBoardHint("THERE ARE NO BARRIERS LEFT TO REMOVE.");
+            return false;
+        }
+
+        if (hadOpeningBarrier) {
+            gameState.openingBarrierActive = false;
+            const openingBarrier = elements.board.querySelector(".opening-barrier");
+            if (openingBarrier) {
+                openingBarrier.classList.add("is-collapsing");
+                window.setTimeout(() => openingBarrier.remove(), 920);
+            }
+        }
+
+        window.NULLFIELD_MAP_BARRIER?.clearAll?.();
+        updateBoardHighlights();
+        updateTurnUI();
+        updateCheatUI();
+        setBoardHint("ALL BARRIERS REMOVED. The field is now completely open for the rest of this match.");
+        window.dispatchEvent(new CustomEvent("nullfield:openingbarrierremoved", {
+            detail: { reason: "manual-cheat-clear", cycle: window.NULLFIELD_DRAFT?.getState?.().cycle ?? null }
+        }));
+        return true;
+    }
+
     elements.cheatToggleButton?.addEventListener("click", toggleCheatMode);
+    elements.cheatRemoveBarriersButton?.addEventListener("click", removeAllBarriersWithCheat);
     elements.cheatTurnSelect?.addEventListener("change", event => setCheatTurn(event.target.value));
     elements.cheatFinishSetup?.addEventListener("click", finishInitialSetup);
     // ---------- Restart and public API ----------
@@ -4335,9 +4376,9 @@
         gameState.currentTurn = "WHITE";
         gameState.phase = "PLAY";
         gameState.openingRoundComplete = false;
-        gameState.openingBarrierActive = !gameState.cheatEnabled;
+        gameState.openingBarrierActive = true;
         window.NULLFIELD_MAP_BARRIER?.reset?.();
-        window.NULLFIELD_MAP_BARRIER?.setEnabled?.(!gameState.cheatEnabled);
+        window.NULLFIELD_MAP_BARRIER?.setEnabled?.(true);
         gameState.gameOver = null;
         gameState.coins.WHITE = INITIAL_COINS;
         gameState.coins.BLACK = INITIAL_COINS;
@@ -4360,7 +4401,7 @@
         updateCoins();
         updateTurnUI();
         setBoardHint(gameState.cheatEnabled
-            ? "CHEAT MODE ON: all regular and special units are unlocked, both teams have infinite coins and unlimited actions, and all barriers are disabled."
+            ? "CHEAT MODE ON: all regular and special units are unlocked, both teams have infinite coins and unlimited actions. Barriers remain active until you press CLEAR WALLS."
             : "WHITE's first turn begins. Every turn has exactly 2 actions: summon or move/attack. Coins only limit summoning; they never delay the turn change. After BLACK completes its first turn, normal capture victory checks begin.");
         window.dispatchEvent(new CustomEvent("nullfield:reset"));
         return true;
@@ -4744,14 +4785,12 @@
                 : saved.phase === "PLAY" || saved.phase === "GAME_OVER";
             const savedDraftCycle = Number(saved.draftState?.cycle ?? saved.draftState?.cycles?.BLACK ?? 1);
             gameState.cheatEnabled = Boolean(saved.cheatEnabled);
-            gameState.openingBarrierActive = !gameState.cheatEnabled && (
-                typeof saved.openingBarrierActive === "boolean"
-                    ? saved.openingBarrierActive
-                    : savedDraftCycle <= 1
-            );
+            gameState.openingBarrierActive = typeof saved.openingBarrierActive === "boolean"
+                ? saved.openingBarrierActive
+                : savedDraftCycle <= 1;
             window.NULLFIELD_MAP_BARRIER?.loadState?.(saved.mapBarriers, {
-                enabled: !gameState.cheatEnabled,
-                spawnIfMissing: !gameState.cheatEnabled && !gameState.openingBarrierActive && savedDraftCycle > 1
+                enabled: true,
+                spawnIfMissing: !gameState.openingBarrierActive && savedDraftCycle > 1
             });
             gameState.gameOver = saved.phase === "GAME_OVER" && saved.gameOver && typeof saved.gameOver === "object"
                 ? { ...saved.gameOver }
@@ -4890,7 +4929,7 @@
         updateCoins();
         updateTurnUI();
         setBoardHint(gameState.cheatEnabled
-            ? "CHEAT MODE ON: choose either team's turn, place units anywhere, and use unlimited actions. All barriers are disabled."
+            ? "CHEAT MODE ON: choose either team's turn, place units anywhere, and use unlimited actions. Barriers remain until you press CLEAR WALLS."
             : "WHITE's first turn. Each side gets exactly 2 actions per turn. Summoning costs coins; moving does not. After the second action, the turn changes automatically.");
         updateCheatUI();
         console.log("NULLFIELD initialized.");
