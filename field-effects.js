@@ -1,6 +1,6 @@
 /* ================================================================
-   NULLFIELD — SHARED FIELD EFFECTS (V5)
-   Shared background aurora and randomized board lighting.
+   NULLFIELD — SHARED FIELD EFFECTS (V6)
+   Shared aurora, randomized board lighting, and digital tile glitches.
    Most flashes are single tiles or small groups; geometric bursts are rare.
    Visual-only; no game-state changes.
    ================================================================ */
@@ -9,6 +9,8 @@
 
     const reducedMotion = window.matchMedia?.("(prefers-reduced-motion: reduce)").matches || false;
     const BOARD_SQUARE_SELECTOR = ".board-square, .test-space-square";
+    const GLITCH_VARIANTS = ["nf-glitch-rgb", "nf-glitch-tear", "nf-glitch-pixel", "nf-glitch-static"];
+    const GLITCH_TRIGGER_CHANCE = 0.84;
     const boards = [
         document.getElementById("chessboard"),
         document.getElementById("test-space-board")
@@ -87,7 +89,9 @@
         if (!square) return;
         ensureLayer(square, "nf-tile-neighbor-event");
         ensureLayer(square, "nf-tile-event");
+        ensureLayer(square, "nf-tile-glitch");
         square.classList.add("nf-ambient-square");
+        square.classList.remove("nf-glitch-burst", ...GLITCH_VARIANTS);
         // Remove legacy wave/glint classes and their timing variables.
         square.classList.remove("nf-tile-wave-alt", "nf-tile-wave-accent", "nf-tile-wave-boost", "nf-tile-glint", "nf-structured-flash");
         ["--nf-base-delay", "--nf-wave-a-delay", "--nf-wave-b-delay", "--nf-glint-delay", "--nf-glint-duration"].forEach(key => square.style.removeProperty(key));
@@ -253,6 +257,44 @@
         });
     }
 
+    function triggerGlitchBurst(events) {
+        if (!events.length) return;
+
+        const prepared = events.map(({ square, delay, duration }) => {
+            const token = String((Number(square.dataset.nfGlitchToken) || 0) + 1);
+            const variant = GLITCH_VARIANTS[randomInt(GLITCH_VARIANTS.length)];
+            square.dataset.nfGlitchToken = token;
+            square.style.setProperty("--nf-glitch-delay", `${delay.toFixed(3)}s`);
+            square.style.setProperty("--nf-glitch-duration", `${duration.toFixed(0)}ms`);
+            square.style.setProperty("--nf-glitch-intensity", randomBetween(0.66, 1.0).toFixed(2));
+            square.style.setProperty("--nf-glitch-shift-x", `${randomBetween(-3.8, 3.8).toFixed(1)}px`);
+            square.style.setProperty("--nf-glitch-shift-y", `${randomBetween(-1.8, 1.8).toFixed(1)}px`);
+            square.style.setProperty("--nf-glitch-skew", `${randomBetween(-5.5, 5.5).toFixed(1)}deg`);
+            square.classList.remove("nf-glitch-burst", ...GLITCH_VARIANTS);
+            return { square, delay, duration, token, variant };
+        });
+
+        // One frame boundary cleanly restarts the tiny overlay animation without reflow reads.
+        window.requestAnimationFrame(() => {
+            prepared.forEach(({ square, delay, duration, token, variant }) => {
+                if (!square.isConnected || square.dataset.nfGlitchToken !== token) return;
+                square.classList.add("nf-glitch-burst", variant);
+                window.setTimeout(() => {
+                    if (square.dataset.nfGlitchToken !== token) return;
+                    square.classList.remove("nf-glitch-burst", ...GLITCH_VARIANTS);
+                    [
+                        "--nf-glitch-delay",
+                        "--nf-glitch-duration",
+                        "--nf-glitch-intensity",
+                        "--nf-glitch-shift-x",
+                        "--nf-glitch-shift-y",
+                        "--nf-glitch-skew"
+                    ].forEach(property => square.style.removeProperty(property));
+                }, delay * 1000 + duration + 100);
+            });
+        });
+    }
+
     function randomTileBurst(cache, patterned = false) {
         const { squares } = cache;
         if (!squares.length) return [];
@@ -280,6 +322,7 @@
         const state = {
             timer: null,
             nextAt: new Map(),
+            nextGlitchAt: new Map(),
             nextPatternAt: 0,
             wasVisible: false
         };
@@ -304,11 +347,18 @@
             if (!state.wasVisible) {
                 // Show a few random cells quickly, then spread the rest over time.
                 state.nextAt.clear();
+                state.nextGlitchAt.clear();
                 const earlyCells = new Set(pickUnique(squares, Math.min(14, squares.length)));
+                const earlyGlitchCells = new Set(pickUnique(squares, Math.min(8, squares.length)));
                 squares.forEach(square => {
                     state.nextAt.set(square, now + (earlyCells.has(square)
                         ? randomBetween(220, 1600)
                         : randomBetween(17500, 68000)));
+                    // The first few glitches arrive quickly; all remaining cells are
+                    // independently staggered so the board never flashes as one wall.
+                    state.nextGlitchAt.set(square, now + (earlyGlitchCells.has(square)
+                        ? randomBetween(1100, 4800)
+                        : randomBetween(18000, 42000)));
                 });
                 state.nextPatternAt = now + randomBetween(8500, 14000);
                 state.wasVisible = true;
@@ -318,11 +368,16 @@
             state.nextAt.forEach((_, square) => {
                 if (!currentSquares.has(square)) state.nextAt.delete(square);
             });
+            state.nextGlitchAt.forEach((_, square) => {
+                if (!currentSquares.has(square)) state.nextGlitchAt.delete(square);
+            });
             squares.forEach(square => {
                 if (!state.nextAt.has(square)) state.nextAt.set(square, now + randomBetween(650, 3600));
+                if (!state.nextGlitchAt.has(square)) state.nextGlitchAt.set(square, now + randomBetween(6500, 18000));
             });
 
             const dueSquares = [];
+            const dueGlitchSquares = [];
             let nextAt = state.nextPatternAt;
             squares.forEach(square => {
                 const squareTime = state.nextAt.get(square);
@@ -330,6 +385,13 @@
                     dueSquares.push(square);
                 } else {
                     nextAt = Math.min(nextAt, squareTime);
+                }
+
+                const glitchTime = state.nextGlitchAt.get(square);
+                if (glitchTime <= now) {
+                    dueGlitchSquares.push(square);
+                } else {
+                    nextAt = Math.min(nextAt, glitchTime);
                 }
             });
 
@@ -360,6 +422,35 @@
             }
 
             if (eventsBySquare.size) triggerBurst(Array.from(eventsBySquare.values()), cache);
+
+            if (dueGlitchSquares.length) {
+                // Limit catch-up bursts after a suspended tab, while normal play keeps
+                // each square on its own randomized 26–58 second cycle.
+                const firingGlitches = pickUnique(dueGlitchSquares, Math.min(8, dueGlitchSquares.length));
+                const firingSet = new Set(firingGlitches);
+                const glitchEvents = [];
+                dueGlitchSquares.forEach(square => {
+                    if (!firingSet.has(square)) {
+                        const retryAt = now + randomBetween(420, 1500);
+                        state.nextGlitchAt.set(square, retryAt);
+                        nextAt = Math.min(nextAt, retryAt);
+                        return;
+                    }
+
+                    if (Math.random() < GLITCH_TRIGGER_CHANCE) {
+                        glitchEvents.push({
+                            square,
+                            delay: reducedMotion ? randomBetween(0.02, 0.22) : randomBetween(0.012, 0.34),
+                            duration: reducedMotion ? randomBetween(620, 900) : randomBetween(430, 880)
+                        });
+                    }
+                    const nextGlitch = now + randomBetween(26000, 58000);
+                    state.nextGlitchAt.set(square, nextGlitch);
+                    nextAt = Math.min(nextAt, nextGlitch);
+                });
+                if (glitchEvents.length) triggerGlitchBurst(glitchEvents);
+            }
+
             state.timer = window.setTimeout(loop, Math.max(90, nextAt - performance.now()));
         };
 
