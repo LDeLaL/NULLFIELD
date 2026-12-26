@@ -84,6 +84,17 @@
 
     const pieceRegistry = window.NULLFIELD_PIECES || {};
     const isComputerTurn = team => Boolean(window.NULLFIELD_AI?.isAITurn?.(team));
+    const boardSquares = [];
+    const boardSquareByPosition = new Map();
+    let unitPositionIndex = null;
+
+    const squareIndex = (row, col) => row * BOARD_SIZE + col;
+    const getBoardSquare = (row, col) => {
+        if (!Number.isInteger(row) || !Number.isInteger(col) ||
+            row < 0 || row >= BOARD_SIZE || col < 0 || col >= BOARD_SIZE) return null;
+        return boardSquareByPosition.get(squareIndex(row, col)) || null;
+    };
+    const invalidateUnitPositionIndex = () => { unitPositionIndex = null; };
 
     function setBoardTheme(theme) {
         const isWhite = theme === "white";
@@ -115,7 +126,16 @@
     const isOpeningSealLockedPiece = piece => Boolean(
         piece?.id === "cminer" && gameState.openingBarrierActive && !gameState.cheatEnabled
     );
-    const getUnitAt = (row, col) => gameState.units.find(unit => unit.row === row && unit.col === col) || null;
+    const getUnitAt = (row, col) => {
+        if (!inBounds(row, col)) return null;
+        if (!unitPositionIndex) {
+            unitPositionIndex = Array.from({ length: BOARD_SIZE }, () => Array(BOARD_SIZE).fill(null));
+            for (const unit of gameState.units) {
+                if (inBounds(unit.row, unit.col)) unitPositionIndex[unit.row][unit.col] = unit;
+            }
+        }
+        return unitPositionIndex[row][col];
+    };
     const getSelectedUnit = () => gameState.units.find(unit => unit.id === gameState.selectedUnitId) || null;
     const getCoordinate = (row, col) => `${String.fromCharCode(65 + col)}${BOARD_SIZE - row}`;
     const inBounds = (row, col) => row >= 0 && row < BOARD_SIZE && col >= 0 && col < BOARD_SIZE;
@@ -717,9 +737,7 @@
         unit.hardcoreArmed = true;
         gameState.selectedUnitId = unit.id;
         renderUnits({ type: "hardcore", unitId: unit.id });
-        const chargeSquare = elements.board.querySelector(
-            `.board-square[data-row="${unit.row}"][data-col="${unit.col}"]`
-        );
+        const chargeSquare = getBoardSquare(unit.row, unit.col);
         animateRaesHardcoreCharge(chargeSquare);
         showUnitInfo(unit);
         updateTacticalPopupContent(unit);
@@ -757,9 +775,7 @@
         unit.killustUsedThisTurn = true;
         gameState.selectedUnitId = unit.id;
         renderUnits({ type: "killust", unitId: unit.id });
-        const chargeSquare = elements.board.querySelector(
-            `.board-square[data-row="${unit.row}"][data-col="${unit.col}"]`
-        );
+        const chargeSquare = getBoardSquare(unit.row, unit.col);
         animateKilikalKillustCharge(chargeSquare);
         showUnitInfo(unit);
         updateTacticalPopupContent(unit);
@@ -814,9 +830,7 @@
         // same activation, so the visual wave stops at the original wall tile.
         for (const direction of [-1, 1]) {
             for (let col = unit.col + direction; col >= 0 && col < BOARD_SIZE; col += direction) {
-                const square = elements.board.querySelector(
-                    `.board-square[data-row="${unit.row}"][data-col="${col}"]`
-                );
+                const square = getBoardSquare(unit.row, col);
                 const flareDelay = Math.abs(col - unit.col) * 18;
                 animateLuminSolvernFlare(square, flareDelay);
                 if (getUnitAt(unit.row, col)?.pieceId === "barrier") {
@@ -828,9 +842,7 @@
         animateLuminSolvernCore(unit);
 
         for (const target of targets) {
-            const targetSquare = elements.board.querySelector(
-                `.board-square[data-row="${target.row}"][data-col="${target.col}"]`
-            );
+            const targetSquare = getBoardSquare(target.row, target.col);
             impactSquares.push({ row: target.row, col: target.col, isBarrier: target.pieceId === "barrier" });
             target.health -= 2;
 
@@ -845,6 +857,7 @@
         if (captured.length) {
             const capturedIds = new Set(captured.map(target => target.id));
             gameState.units = gameState.units.filter(candidate => !capturedIds.has(candidate.id));
+            invalidateUnitPositionIndex();
         }
 
         // Only enemy units can be affected; each captured enemy grants +1 coin.
@@ -858,9 +871,7 @@
             hitUnitIds: survivingHitIds
         });
         for (const pos of impactSquares) {
-            const square = elements.board.querySelector(
-                `.board-square[data-row="${pos.row}"][data-col="${pos.col}"]`
-            );
+            const square = getBoardSquare(pos.row, pos.col);
             if (!pos.isBarrier) animateDamageImpact(square, 2);
         }
         const affectedCount = targets.length;
@@ -956,15 +967,14 @@
         const fromRow = unit.row;
         const fromCol = unit.col;
         const fromCoordinate = unit.coordinate;
-        const fromSquare = elements.board.querySelector(
-            `.board-square[data-row="${fromRow}"][data-col="${fromCol}"]`
-        );
+        const fromSquare = getBoardSquare(fromRow, fromCol);
         const fromRect = fromSquare?.getBoundingClientRect();
 
         animateLagaxyPortalGate(fromSquare, "out");
         unit.row = row;
         unit.col = col;
         unit.coordinate = getCoordinate(row, col);
+        invalidateUnitPositionIndex();
         clearPendingUnitId("pendingLagaxyTeleportUnitId", unit.team, unit.id);
 
         const adjacentOffsets = [
@@ -984,9 +994,7 @@
             const target = getUnitAt(targetRow, targetCol);
             if (!target || target.team !== enemyOf(unit.team)) continue;
 
-            const targetSquare = elements.board.querySelector(
-                `.board-square[data-row="${targetRow}"][data-col="${targetCol}"]`
-            );
+            const targetSquare = getBoardSquare(targetRow, targetCol);
             const before = { ...target };
             target.health = Math.max(0, (Number(target.health) || 0) - 6);
             const destroyed = target.health <= 0;
@@ -1007,15 +1015,14 @@
             const flashRow = row + dr;
             const flashCol = col + dc;
             if (!inBounds(flashRow, flashCol) || !isSameOpeningBarrierSide(unit, { row: flashRow, col: flashCol })) continue;
-            const flashSquare = elements.board.querySelector(
-                `.board-square[data-row="${flashRow}"][data-col="${flashCol}"]`
-            );
+            const flashSquare = getBoardSquare(flashRow, flashCol);
             animateLagaxyTacticalFlash(flashSquare);
         }
 
         if (captured.length) {
             const capturedIds = new Set(captured.map(target => target.id));
             gameState.units = gameState.units.filter(candidate => !capturedIds.has(candidate.id));
+            invalidateUnitPositionIndex();
         }
 
         const enemyCaptures = captured.filter(target => target.team !== unit.team).length;
@@ -1030,14 +1037,10 @@
             duration: 430,
             hitUnitIds
         });
-        const arrivalSquare = elements.board.querySelector(
-            `.board-square[data-row="${row}"][data-col="${col}"]`
-        );
+        const arrivalSquare = getBoardSquare(row, col);
         animateLagaxyPortalGate(arrivalSquare, "in");
         for (const impact of impactSquares) {
-            const square = elements.board.querySelector(
-                `.board-square[data-row="${impact.row}"][data-col="${impact.col}"]`
-            );
+            const square = getBoardSquare(impact.row, impact.col);
             if (impact.isBarrier) animateBarrierBlockImpact(square);
             else if (!impact.destroyed) animateDamageImpact(square, 6);
         }
@@ -1302,13 +1305,9 @@
     }
 
     function animateFiplerHyperShotRay(unit, ray) {
-        const sourceSquare = elements.board.querySelector(
-            `.board-square[data-row="${unit.row}"][data-col="${unit.col}"]`
-        );
+        const sourceSquare = getBoardSquare(unit.row, unit.col);
         const endpoint = ray[ray.length - 1];
-        const endSquare = endpoint && elements.board.querySelector(
-            `.board-square[data-row="${endpoint.row}"][data-col="${endpoint.col}"]`
-        );
+        const endSquare = endpoint && getBoardSquare(endpoint.row, endpoint.col);
 
         // A brief scope-lock pulse and a charged core precede one continuous beam to the edge.
         addTimedSquareEffect(sourceSquare, "fipler-hypershot-lock", 640);
@@ -1318,9 +1317,7 @@
         }
 
         ray.forEach((pos, index) => {
-            const square = elements.board.querySelector(
-                `.board-square[data-row="${pos.row}"][data-col="${pos.col}"]`
-            );
+            const square = getBoardSquare(pos.row, pos.col);
             if (!square) return;
             const flash = document.createElement("span");
             flash.className = "fipler-hypershot-flash";
@@ -1363,9 +1360,7 @@
 
         for (const target of targets) {
             const before = { ...target };
-            const targetSquare = elements.board.querySelector(
-                `.board-square[data-row="${target.row}"][data-col="${target.col}"]`
-            );
+            const targetSquare = getBoardSquare(target.row, target.col);
             target.health -= 4;
             const destroyed = target.health <= 0;
             affected.push({ target: before, damage: 4, healthAfter: Math.max(0, target.health), destroyed });
@@ -1385,6 +1380,7 @@
         if (captured.length) {
             const capturedIds = new Set(captured.map(target => target.id));
             gameState.units = gameState.units.filter(candidate => !capturedIds.has(candidate.id));
+            invalidateUnitPositionIndex();
             addCoins(unit.team, captured.length);
         }
 
@@ -1481,15 +1477,12 @@
             return false;
         }
 
-        const sourceSquare = elements.board.querySelector(
-            `.board-square[data-row="${unit.row}"][data-col="${unit.col}"]`
-        );
-        const targetSquare = elements.board.querySelector(
-            `.board-square[data-row="${row}"][data-col="${col}"]`
-        );
+        const sourceSquare = getBoardSquare(unit.row, unit.col);
+        const targetSquare = getBoardSquare(row, col);
         const targetSnapshot = { ...target };
         animateProjectQQu(sourceSquare, targetSquare);
         gameState.units = gameState.units.filter(candidate => candidate.id !== target.id);
+        invalidateUnitPositionIndex();
         clearPendingUnitId("pendingProjectQQuUnitId", unit.team, unit.id);
         gameState.selectedUnitId = unit.id;
         renderUnits();
@@ -1577,18 +1570,15 @@
         const fromRow = unit.row;
         const fromCol = unit.col;
         const fromCoordinate = unit.coordinate;
-        const fromSquare = elements.board.querySelector(
-            `.board-square[data-row="${fromRow}"][data-col="${fromCol}"]`
-        );
+        const fromSquare = getBoardSquare(fromRow, fromCol);
         const fromRect = fromSquare?.getBoundingClientRect();
-        const destinationSquare = elements.board.querySelector(
-            `.board-square[data-row="${row}"][data-col="${col}"]`
-        );
+        const destinationSquare = getBoardSquare(row, col);
 
         animateProjectQXu(fromSquare, destinationSquare);
         unit.row = row;
         unit.col = col;
         unit.coordinate = getCoordinate(row, col);
+        invalidateUnitPositionIndex();
         clearPendingUnitId("pendingProjectQXuUnitId", unit.team, unit.id);
         gameState.selectedUnitId = unit.id;
         renderUnits({
@@ -1647,9 +1637,7 @@
             return false;
         }
 
-        const sourceSquare = elements.board.querySelector(
-            `.board-square[data-row="${unit.row}"][data-col="${unit.col}"]`
-        );
+        const sourceSquare = getBoardSquare(unit.row, unit.col);
         addTimedSquareEffect(sourceSquare, "chromemac-enfuse-core", 930);
 
         const affected = [];
@@ -1658,9 +1646,7 @@
         for (let index = 0; index < targets.length; index += 1) {
             const target = targets[index];
             const before = { ...target };
-            const targetSquare = elements.board.querySelector(
-                `.board-square[data-row="${target.row}"][data-col="${target.col}"]`
-            );
+            const targetSquare = getBoardSquare(target.row, target.col);
             createPieceScreenBeam(sourceSquare, targetSquare, "chromemac-enfuse-beam", 390 + index * 12, index * 22);
             const impact = addTimedSquareEffect(targetSquare, "chromemac-enfuse-impact", 760 + index * 25);
             if (impact) impact.style.setProperty("--chromemac-effect-delay", `${index * 25}ms`);
@@ -1694,6 +1680,7 @@
         if (captured.length) {
             const capturedIds = new Set(captured.map(target => target.id));
             gameState.units = gameState.units.filter(candidate => !capturedIds.has(candidate.id));
+            invalidateUnitPositionIndex();
         }
         const enemyCaptureReward = captured.filter(target => target.team !== unit.team).length;
         if (enemyCaptureReward > 0) addCoins(unit.team, enemyCaptureReward);
@@ -1960,6 +1947,8 @@
     // ---------- Board creation and rendering ----------
     function createBoard() {
         elements.board.innerHTML = "";
+        boardSquares.length = 0;
+        boardSquareByPosition.clear();
         elements.board.dataset.size = `${BOARD_SIZE}x${BOARD_SIZE}`;
         elements.board.setAttribute("aria-label", `${BOARD_SIZE} by ${BOARD_SIZE} game board`);
 
@@ -1977,6 +1966,8 @@
                 square.dataset.coordinate = coordinate;
                 square.setAttribute("aria-label", `${coordinate}, empty square`);
                 square.title = coordinate;
+                boardSquares.push(square);
+                boardSquareByPosition.set(squareIndex(row, col), square);
                 fragment.appendChild(square);
             }
         }
@@ -1990,15 +1981,13 @@
 
     function renderUnits(animation = null) {
         elements.board.querySelectorAll(".board-piece-image").forEach(image => image.remove());
-        elements.board.querySelectorAll(".board-square").forEach(square => {
+        boardSquares.forEach(square => {
             square.classList.remove("occupied", "selected-unit", "hardcore-armed", "killust-armed", "lagaxy-teleport-target", "projectq-qu-target", "projectq-xu-target");
             square.setAttribute("aria-label", `${square.dataset.coordinate}, empty square`);
         });
 
         for (const unit of gameState.units) {
-            const square = elements.board.querySelector(
-                `.board-square[data-row="${unit.row}"][data-col="${unit.col}"]`
-            );
+            const square = getBoardSquare(unit.row, unit.col);
             if (!square) continue;
             const image = imageElement(unit.image, `${unit.team} ${unit.name}`, "board-piece-image");
             square.appendChild(image);
@@ -2055,9 +2044,7 @@
                         image.classList.add("lumin-move-glow");
                         image.addEventListener("animationend", () => image.classList.remove("lumin-move-glow"), { once: true });
                     }
-                    const fromSquare = elements.board.querySelector(
-                        `.board-square[data-row="${animation.fromRow}"][data-col="${animation.fromCol}"]`
-                    );
+                    const fromSquare = getBoardSquare(animation.fromRow, animation.fromCol);
                     const fromRect = animation.fromRect || fromSquare?.getBoundingClientRect();
                     const toRect = image.getBoundingClientRect();
                     if (fromRect && toRect && animation.type !== "projectq-xu") {
@@ -2471,18 +2458,14 @@
 
         const stepRow = rowDelta / steps;
         const stepCol = colDelta / steps;
-        const sourceSquare = elements.board.querySelector(
-            `.board-square[data-row="${fromRow}"][data-col="${fromCol}"]`
-        );
+        const sourceSquare = getBoardSquare(fromRow, fromCol);
         const original = sourceSquare?.querySelector(".board-piece-image");
         if (!original) return;
 
         for (let index = 0; index < steps; index += 1) {
             const row = fromRow + stepRow * index;
             const col = fromCol + stepCol * index;
-            const square = elements.board.querySelector(
-                `.board-square[data-row="${row}"][data-col="${col}"]`
-            );
+            const square = getBoardSquare(row, col);
             if (!square) continue;
 
             const afterimage = original.cloneNode(true);
@@ -2522,17 +2505,13 @@
     }
 
     function animateLuminSolvernCore(unit) {
-        const casterSquare = elements.board.querySelector(
-            `.board-square[data-row="${unit.row}"][data-col="${unit.col}"]`
-        );
+        const casterSquare = getBoardSquare(unit.row, unit.col);
         addTimedSquareEffect(casterSquare, "lumin-solvern-core", 950);
 
         for (const direction of [-1, 1]) {
             let endpoint = casterSquare;
             for (let col = unit.col + direction; col >= 0 && col < BOARD_SIZE; col += direction) {
-                endpoint = elements.board.querySelector(
-                    `.board-square[data-row="${unit.row}"][data-col="${col}"]`
-                ) || endpoint;
+                endpoint = getBoardSquare(unit.row, col) || endpoint;
                 if (getUnitAt(unit.row, col)?.pieceId === "barrier") break;
             }
             createPieceScreenBeam(casterSquare, endpoint, "lumin-solvern-wave", 650);
@@ -2603,9 +2582,7 @@
 
     function animateCMinerCoinProduction(unit) {
         if (!unit || unit.pieceId !== "cminer") return;
-        const square = elements.board.querySelector(
-            `.board-square[data-row="${unit.row}"][data-col="${unit.col}"]`
-        );
+        const square = getBoardSquare(unit.row, unit.col);
         if (!square) return;
 
         const effect = document.createElement("span");
@@ -2896,7 +2873,7 @@
         const projectQXuKeys = new Set(getProjectQXuTargets(projectQXuPendingUnit).map(pos => `${pos.row},${pos.col}`));
         const pending = gameState.pendingSummon;
 
-        elements.board.querySelectorAll(".board-square").forEach(square => {
+        boardSquares.forEach(square => {
             const row = Number(square.dataset.row);
             const col = Number(square.dataset.col);
             const key = `${row},${col}`;
@@ -2940,9 +2917,7 @@
             const occupant = getUnitAt(row, col);
             if (occupant?.team === unit.team) continue;
 
-            const square = elements.board.querySelector(
-                `.board-square[data-row="${row}"][data-col="${col}"]`
-            );
+            const square = getBoardSquare(row, col);
             if (!square) continue;
             square.classList.add("chromemac-hover-strike");
             if (occupant) square.classList.add("chromemac-hover-strike-enemy");
@@ -3517,6 +3492,7 @@
             movementOffsets: piece.movementOffsets || []
         };
         gameState.units.push(unit);
+        invalidateUnitPositionIndex();
 
         // Keep repeat-summon mode only while the same piece remains affordable.
         // Otherwise release placement mode so the next action can be a move,
@@ -3592,9 +3568,7 @@
         const affected = [];
         let coinReward = 0;
 
-        const landingSquare = elements.board.querySelector(
-            `.board-square[data-row="${unit.row}"][data-col="${unit.col}"]`
-        );
+        const landingSquare = getBoardSquare(unit.row, unit.col);
         animateRaesHardcoreDetonation(landingSquare);
 
         for (const [dr, dc] of adjacentOffsets) {
@@ -3605,9 +3579,7 @@
             const target = getUnitAt(row, col);
             if (target && target.team === unit.team) continue;
 
-            const targetSquare = elements.board.querySelector(
-                `.board-square[data-row="${row}"][data-col="${col}"]`
-            );
+            const targetSquare = getBoardSquare(row, col);
             animateRaesHardcoreFlash(targetSquare);
             if (!target) continue;
 
@@ -3619,6 +3591,7 @@
             if (destroyed) {
                 animateCapturedPiece(targetSquare);
                 gameState.units = gameState.units.filter(candidate => candidate.id !== target.id);
+                invalidateUnitPositionIndex();
                 coinReward += 1;
             } else {
                 if (target.pieceId !== "barrier") animateDamageImpact(targetSquare, 1);
@@ -3656,9 +3629,7 @@
         if (!unit || unit.pieceId !== "kilikal" || !unit.killustActive) return false;
         // KILLUST empowers exactly one successful move or attack, then vanishes.
         unit.killustActive = false;
-        const square = elements.board.querySelector(
-            `.board-square[data-row="${unit.row}"][data-col="${unit.col}"]`
-        );
+        const square = getBoardSquare(unit.row, unit.col);
         square?.classList.remove("killust-armed");
         updateBoardHighlights();
         showUnitInfo(unit);
@@ -3697,9 +3668,7 @@
         const captured = [];
         const hitUnitIds = [];
         const damage = 2;
-        const landingSquare = elements.board.querySelector(
-            `.board-square[data-row="${unit.row}"][data-col="${unit.col}"]`
-        );
+        const landingSquare = getBoardSquare(unit.row, unit.col);
 
         for (const [dr, dc] of CHROMEMAC_ADJACENT_DIRECTIONS) {
             const row = unit.row + dr;
@@ -3711,9 +3680,7 @@
             if (!target || target.team === unit.team) continue;
 
             const before = { ...target };
-            const targetSquare = elements.board.querySelector(
-                `.board-square[data-row="${row}"][data-col="${col}"]`
-            );
+            const targetSquare = getBoardSquare(row, col);
             createPieceScreenBeam(landingSquare, targetSquare, "chromemac-strike-beam", 270 + affected.length * 24);
             target.health = Math.max(0, (Number(target.health) || 0) - damage);
             const destroyed = target.health <= 0;
@@ -3746,6 +3713,7 @@
         if (captured.length) {
             const capturedIds = new Set(captured.map(target => target.id));
             gameState.units = gameState.units.filter(candidate => !capturedIds.has(candidate.id));
+            invalidateUnitPositionIndex();
             addCoins(unit.team, captured.length);
         }
 
@@ -3766,13 +3734,9 @@
             const from = unit.coordinate;
             const fromRow = unit.row;
             const fromCol = unit.col;
-            const fromSquare = elements.board.querySelector(
-                `.board-square[data-row="${fromRow}"][data-col="${fromCol}"]`
-            );
+            const fromSquare = getBoardSquare(fromRow, fromCol);
             const fromRect = fromSquare?.getBoundingClientRect();
-            const moveDestinationSquare = elements.board.querySelector(
-                `.board-square[data-row="${row}"][data-col="${col}"]`
-            );
+            const moveDestinationSquare = getBoardSquare(row, col);
             if (unit.pieceId === "oert") animateOertAfterimage(fromSquare);
             if (unit.pieceId === "projectq") animateProjectQMoveTrail(fromSquare, moveDestinationSquare);
             if (unit.pieceId === "lagaxy") animateLagaxyAfterimage(fromSquare);
@@ -3785,6 +3749,7 @@
             unit.row = row;
             unit.col = col;
             unit.coordinate = getCoordinate(row, col);
+            invalidateUnitPositionIndex();
             const chromeMACAttack = unit.pieceId === "chromemac"
                 ? resolveChromeMACLandingAttack(unit, from)
                 : null;
@@ -3801,9 +3766,7 @@
                 ],
                 chromeMACHitUnitIds: chromeMACAttack?.hitUnitIds || []
             });
-            const destinationSquare = elements.board.querySelector(
-                `.board-square[data-row="${row}"][data-col="${col}"]`
-            );
+            const destinationSquare = getBoardSquare(row, col);
             if (unit.pieceId === "oert") animateOertMoveImpact(destinationSquare);
             if (unit.pieceId === "y") animateYMoveImpact(destinationSquare);
             if (unit.pieceId === "alipadra") {
@@ -3834,13 +3797,9 @@
             const attackerFrom = unit.coordinate;
             const attackerFromRow = unit.row;
             const attackerFromCol = unit.col;
-            const attackerSquare = elements.board.querySelector(
-                `.board-square[data-row="${attackerFromRow}"][data-col="${attackerFromCol}"]`
-            );
+            const attackerSquare = getBoardSquare(attackerFromRow, attackerFromCol);
             const attackerFromRect = attackerSquare?.getBoundingClientRect();
-            const targetSquare = elements.board.querySelector(
-                `.board-square[data-row="${row}"][data-col="${col}"]`
-            );
+            const targetSquare = getBoardSquare(row, col);
             if (unit.pieceId === "projectq") {
                 animateProjectQAttack(attackerSquare, targetSquare);
             } else if (unit.pieceId === "alipadra") {
@@ -3886,6 +3845,7 @@
                 if (unit.pieceId === "alipadra") animateAlipadraCapturedPiece(targetSquare);
                 else animateCapturedPiece(targetSquare);
                 gameState.units = gameState.units.filter(candidate => candidate.id !== target.id);
+                invalidateUnitPositionIndex();
                 gameState.selectedUnitId = unit.id;
                 addCoins(unit.team, 1);
 
@@ -3900,29 +3860,24 @@
                     if (unit.pieceId === "oert") animateOertAfterimage(attackerSquare);
                     if (unit.pieceId === "alipadra") animateAlipadraMoveTrail(attackerSquare, targetSquare, false);
                     if (unit.pieceId === "projectq") {
-                        const projectQDestination = elements.board.querySelector(
-                            `.board-square[data-row="${row}"][data-col="${col}"]`
-                        );
+                        const projectQDestination = getBoardSquare(row, col);
                         animateProjectQCaptureLanding(attackerSquare, projectQDestination);
                     }
                     if (unit.pieceId === "lagaxy") animateLagaxyAfterimage(attackerSquare);
                     if (unit.pieceId === "fipler") animateFiplerMoveTrail(attackerSquare, attackerFromRow, attackerFromCol, row, col);
                     if (unit.pieceId === "y") animateYPathAfterimages(attackerFromRow, attackerFromCol, row, col);
                     if (unit.pieceId === "pifer") {
-                        const piferDestination = elements.board.querySelector(
-                            `.board-square[data-row="${row}"][data-col="${col}"]`
-                        );
+                        const piferDestination = getBoardSquare(row, col);
                         animatePifeRMoveTrail(attackerSquare, piferDestination);
                     }
                     if (unit.pieceId === "lumin") {
-                        const luminDestination = elements.board.querySelector(
-                            `.board-square[data-row="${row}"][data-col="${col}"]`
-                        );
+                        const luminDestination = getBoardSquare(row, col);
                         animateLuminMoveBeam(attackerSquare, luminDestination);
                     }
                     unit.row = row;
                     unit.col = col;
                     unit.coordinate = getCoordinate(row, col);
+                    invalidateUnitPositionIndex();
                     const hardcoreResult = resolveHardcoreOnLanding(unit);
                     renderUnits({
                         type: "move",
@@ -4078,9 +4033,7 @@
                     ? getBarrierBlockingRangedAttack(selected, clickedUnit)
                     : null;
                 if (blockingBarrier) {
-                    const barrierSquare = elements.board.querySelector(
-                        `.board-square[data-row="${blockingBarrier.row}"][data-col="${blockingBarrier.col}"]`
-                    );
+                    const barrierSquare = getBoardSquare(blockingBarrier.row, blockingBarrier.col);
                     animateBarrierBlockImpact(barrierSquare);
                     setBoardHint(`${selected.name}'s attack was stopped by Barrier at ${blockingBarrier.coordinate}. No action was spent.`);
                 } else {
@@ -4224,6 +4177,7 @@
         gameState.actions.passCount = 0;
         gameState.actions.totalCount = 0;
         gameState.units = [];
+        invalidateUnitPositionIndex();
         gameState.nextUnitId = 1;
         gameState.pendingSummon = null;
         clearAllPendingTacticalActions();
@@ -4610,6 +4564,7 @@
             gameState.coins = { WHITE: saved.coins.WHITE, BLACK: saved.coins.BLACK };
             gameState.actions = actions;
             gameState.units = units;
+            invalidateUnitPositionIndex();
             const requestedNextId = Number.isSafeInteger(saved.nextUnitId) ? saved.nextUnitId : 1;
             gameState.nextUnitId = Math.max(requestedNextId, ...units.map(unit => unit.id + 1), 1);
             const getSavedUnitId = (id, pieceId) => {
