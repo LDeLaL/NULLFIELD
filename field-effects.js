@@ -28,6 +28,8 @@
     const activeEchoGlitchDeadlines = new WeakMap();
     const activeRandomLightDeadlines = new WeakMap();
     const activeNeighborLightDeadlines = new WeakMap();
+    const schedulerStates = new WeakMap();
+    let tileEffectsPaused = false;
 
     // Keep the existing V4 aurora composition unchanged.
     function buildAmbientField(host, name) {
@@ -397,6 +399,7 @@
 
         // Animationend cleanup is delegated once per board; no per-cell timers.
         window.requestAnimationFrame(() => {
+            if (tileEffectsPaused) return;
             const now = performance.now();
             prepared.forEach(({ square, delay, duration, token }) => {
                 if (!square.isConnected || square.dataset.nfRandomFlashToken !== token) return;
@@ -427,6 +430,7 @@
         });
 
         window.requestAnimationFrame(() => {
+            if (tileEffectsPaused) return;
             const now = performance.now();
             const retry = [];
             prepared.forEach(entry => {
@@ -467,6 +471,10 @@
         state.pendingEchoTimer = window.setTimeout(() => {
             state.pendingEchoTimer = null;
             state.pendingEchoAt = 0;
+            if (tileEffectsPaused) {
+                state.pendingEchoes.clear();
+                return;
+            }
             const now = performance.now();
             const ready = [];
             state.pendingEchoes.forEach((entry, square) => {
@@ -550,6 +558,7 @@
         });
 
         window.requestAnimationFrame(() => {
+            if (tileEffectsPaused) return;
             const frameNow = performance.now();
             prepared.forEach(({ square, token, variant, delay, duration }) => {
                 if (!square.isConnected || square.dataset.nfGlitchToken !== token) return;
@@ -635,6 +644,18 @@
 
         const loop = () => {
             if (!board.isConnected) return;
+            if (tileEffectsPaused) {
+                state.wasVisible = false;
+                state.nextAt.clear();
+                state.pendingEchoes.clear();
+                if (state.pendingEchoTimer) {
+                    window.clearTimeout(state.pendingEchoTimer);
+                    state.pendingEchoTimer = null;
+                    state.pendingEchoAt = 0;
+                }
+                state.timer = window.setTimeout(loop, 1000);
+                return;
+            }
             if (!boardIsVisible(board)) {
                 state.wasVisible = false;
                 state.nextAt.clear();
@@ -776,7 +797,59 @@
             state.timer = window.setTimeout(loop, Math.max(75, wait));
         };
 
+        state.loop = loop;
+        schedulerStates.set(board, state);
         state.timer = window.setTimeout(loop, 240 + Math.random() * 280);
+    }
+
+    function clearTileVisuals(board) {
+        if (!board) return;
+        const classes = [
+            "nf-random-flash", "nf-neighbor-flash", "nf-glitch-burst",
+            "nf-glitch-corrupt", "nf-glitch-fracture", "nf-glitch-overload", "nf-glitch-echo"
+        ];
+        const variables = [
+            "--nf-event-delay", "--nf-flash-duration", "--nf-neighbor-delay",
+            "--nf-neighbor-duration", "--nf-neighbor-strength", "--nf-glitch-delay",
+            "--nf-glitch-duration", "--nf-glitch-shift-x", "--nf-glitch-shift-y",
+            "--nf-glitch-echo-delay", "--nf-glitch-echo-duration",
+            "--nf-glitch-echo-strength", "--nf-glitch-echo-cut-x", "--nf-glitch-echo-cut-y"
+        ];
+        board.querySelectorAll(BOARD_SQUARE_SELECTOR).forEach(square => {
+            square.classList.remove(...classes);
+            variables.forEach(property => square.style.removeProperty(property));
+            activeMainGlitchDeadlines.delete(square);
+            activeEchoGlitchDeadlines.delete(square);
+            activeRandomLightDeadlines.delete(square);
+            activeNeighborLightDeadlines.delete(square);
+        });
+    }
+
+    function setBlackoutActive(active) {
+        tileEffectsPaused = Boolean(active);
+        if (tileEffectsPaused) {
+            boards.forEach(board => {
+                clearTileVisuals(board);
+                const state = schedulerStates.get(board);
+                if (state) {
+                    state.wasVisible = false;
+                    state.pendingEchoes.clear();
+                    if (state.pendingEchoTimer) {
+                        window.clearTimeout(state.pendingEchoTimer);
+                        state.pendingEchoTimer = null;
+                        state.pendingEchoAt = 0;
+                    }
+                }
+            });
+        } else {
+            boards.forEach(board => {
+                const state = schedulerStates.get(board);
+                if (!state) return;
+                state.wasVisible = false;
+                if (state.timer) window.clearTimeout(state.timer);
+                state.timer = window.setTimeout(state.loop, 80);
+            });
+        }
     }
 
     function decorateBoard(board) {
@@ -822,5 +895,5 @@
     buildAmbientField(document.getElementById("main-menu"), "menu");
     boards.forEach(decorateBoard);
 
-    window.NULLFIELD_FIELD_EFFECTS = Object.freeze({ decorateSquare, decorateBoard });
+    window.NULLFIELD_FIELD_EFFECTS = Object.freeze({ decorateSquare, decorateBoard, setBlackoutActive });
 })();
