@@ -183,16 +183,19 @@
         fieldAnomalyControl.hidden = !cheatEnabled;
         if (!cheatEnabled) closeFieldAnomalyMenu();
         if (blackoutOption) {
+            const fogActive = Boolean(window.NULLFIELD_FOG?.isActive?.());
             blackoutOption.classList.toggle("is-active", active);
             blackoutOption.querySelector("strong").textContent = active ? "END BLACKOUT" : "BLACKOUT";
             blackoutOption.querySelector("small").textContent = active
                 ? `${remainingTurns} TURN${remainingTurns === 1 ? "" : "S"} REMAINING · SELECT TO END`
-                : "Darken the field and restrict movement";
+                : fogActive
+                    ? "Unavailable while FOG is active"
+                    : "Darken the field and restrict movement";
             blackoutOption.querySelector(".nf-field-anomaly-option-state").textContent = active ? "■" : "↗";
             blackoutOption.setAttribute("aria-label", active ? "End Blackout" : "Start Blackout");
-            blackoutOption.disabled = !active && getState()?.phase !== "PLAY";
+            blackoutOption.disabled = !active && (getState()?.phase !== "PLAY" || fogActive);
         }
-        fieldAnomalyToggle?.classList.toggle("is-active", active);
+        fieldAnomalyToggle?.classList.toggle("is-active", active || Boolean(window.NULLFIELD_FOG?.isActive?.()));
     }
 
     function notifyStateChange(isActive, durationTurns = 0, reason = "") {
@@ -294,6 +297,7 @@
     function startBlackout(origin = "random", bypassCooldown = false) {
         if (active || !matchIsRunning()) return false;
         if (!bypassCooldown && cooldownTurns > 0) return false;
+        if (window.NULLFIELD_FOG?.isActive?.()) return false;
 
         active = true;
         source = origin;
@@ -351,6 +355,7 @@
 
     function checkForRandomBlackout() {
         if (active || !matchIsRunning() || cooldownTurns > 0) return false;
+        if (window.NULLFIELD_FOG?.isActive?.()) return false;
         if (Math.random() < CONFIG.chancePerTurn) return startBlackout("random");
         return false;
     }
@@ -388,6 +393,7 @@
 
     window.addEventListener("nullfield:turnchange", handleTurnChange);
     window.addEventListener("nullfield:cheatchange", refreshFieldAnomalyControl);
+    window.addEventListener("nullfield:fogchange", refreshFieldAnomalyControl);
     window.addEventListener("nullfield:gameover", () => {
         if (active) stopBlackout("game-over", false);
     });
