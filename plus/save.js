@@ -73,7 +73,7 @@
             name: `SAVE · ${now.toLocaleString()}`,
             version: 1,
             savedAt: now.toISOString(),
-            state: window.NULLFIELD.getState()
+            state: window.NULLFIELD.getSaveState?.() || window.NULLFIELD.getState()
         };
         const saves = readSaves();
         saves.unshift(record);
