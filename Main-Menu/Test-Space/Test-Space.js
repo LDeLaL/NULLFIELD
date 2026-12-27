@@ -69,6 +69,7 @@
         blackoutOverlay: null,
         blackoutVignette: null,
         nullZoneFrame: null,
+        nullZoneRegionGlitch: null,
         nullZoneCenterMode: false,
         nullZoneCenter: null,
         nullZoneScreenGlitch: null,
@@ -823,14 +824,10 @@
         atmosphere.setAttribute("aria-hidden", "true");
         atmosphere.innerHTML = [
             '<span class="nf-fog-depth nf-fog-depth-back"></span>',
-            '<span class="nf-fog-depth nf-fog-depth-front"></span>',
-            '<span class="nf-fog-depth nf-fog-depth-low"></span>',
-            '<span class="nf-fog-grain"></span>'
+            '<span class="nf-fog-depth nf-fog-depth-front"></span>'
         ].join("");
-        atmosphere.style.setProperty("--nf-fog-back-duration", "36s");
-        atmosphere.style.setProperty("--nf-fog-front-duration", "27s");
-        atmosphere.style.setProperty("--nf-fog-low-duration", "22s");
-        atmosphere.style.setProperty("--nf-fog-grain-duration", "46s");
+        atmosphere.style.setProperty("--nf-fog-back-duration", "39s");
+        atmosphere.style.setProperty("--nf-fog-front-duration", "29s");
         document.body.appendChild(atmosphere);
         return atmosphere;
     }
@@ -841,14 +838,10 @@
         haze.setAttribute("aria-hidden", "true");
         haze.innerHTML = [
             '<span class="nf-fog-board-cloud nf-fog-board-cloud--far"></span>',
-            '<span class="nf-fog-board-cloud nf-fog-board-cloud--middle"></span>',
-            '<span class="nf-fog-board-cloud nf-fog-board-cloud--near"></span>',
-            '<span class="nf-fog-board-cloud nf-fog-board-cloud--wisps"></span>'
+            '<span class="nf-fog-board-cloud nf-fog-board-cloud--middle"></span>'
         ].join("");
-        haze.style.setProperty("--nf-fog-far-duration", "49s");
-        haze.style.setProperty("--nf-fog-middle-duration", "35s");
-        haze.style.setProperty("--nf-fog-near-duration", "28s");
-        haze.style.setProperty("--nf-fog-wisps-duration", "22s");
+        haze.style.setProperty("--nf-fog-far-duration", "51s");
+        haze.style.setProperty("--nf-fog-middle-duration", "36s");
         board.appendChild(haze);
         return haze;
     }
@@ -895,12 +888,12 @@
         board.querySelectorAll(":scope > .test-space-square > .nf-blackout-shade").forEach(shade => shade.remove());
         board.querySelectorAll(":scope > .test-space-square.nf-null-zone-tile").forEach(square => {
             square.classList.remove("nf-null-zone-tile", "nf-null-zone-core");
-            square.style.removeProperty("--nf-nz-depth");
-            square.style.removeProperty("--nf-nz-phase");
             square.querySelector(":scope > .nf-null-zone-cell-shade")?.remove();
         });
         state.nullZoneFrame?.remove();
         state.nullZoneFrame = null;
+        state.nullZoneRegionGlitch?.remove();
+        state.nullZoneRegionGlitch = null;
         state.nullZoneScreenGlitch?.remove();
         state.nullZoneScreenGlitch = null;
         view.classList.remove("test-space-fog-active", "test-space-blackout-active", "test-space-null-zone-active");
@@ -982,44 +975,34 @@
             const distance = Math.abs(row - centerRow) + Math.abs(col - centerCol);
             if (distance > 4) continue;
             square.classList.add("nf-null-zone-tile");
-            square.style.setProperty("--nf-nz-depth", (1 - distance * .052).toFixed(3));
-            square.style.setProperty("--nf-nz-phase", `${Math.floor(Math.random() * 1801) - 900}ms`);
             if (distance === 0) square.classList.add("nf-null-zone-core");
             const texture = document.createElement("span");
             texture.className = "nf-null-zone-cell-shade";
             texture.setAttribute("aria-hidden", "true");
-            texture.innerHTML = [
-                '<span class="nf-null-zone-cell-scan"></span>',
-                '<span class="nf-null-zone-cell-tear"></span>',
-                '<span class="nf-null-zone-cell-noise"></span>'
-            ].join("");
             square.appendChild(texture);
         }
 
         const frame = document.createElement("div");
         frame.className = "nf-null-zone-board-frame is-active";
         frame.setAttribute("aria-hidden", "true");
-        frame.innerHTML = [
-            '<span class="nf-null-zone-frame-corner nf-null-zone-frame-corner--tl"></span>',
-            '<span class="nf-null-zone-frame-corner nf-null-zone-frame-corner--tr"></span>',
-            '<span class="nf-null-zone-frame-corner nf-null-zone-frame-corner--bl"></span>',
-            '<span class="nf-null-zone-frame-corner nf-null-zone-frame-corner--br"></span>',
-            '<span class="nf-null-zone-frame-tear"></span>'
-        ].join("");
+        frame.replaceChildren();
         board.appendChild(frame);
         state.nullZoneFrame = frame;
+
+        const regionGlitch = document.createElement("div");
+        regionGlitch.className = "nf-null-zone-region-glitch";
+        regionGlitch.setAttribute("aria-hidden", "true");
+        const regionSize = 9;
+        regionGlitch.style.setProperty("--nf-nz-region-top", `${((centerRow - 4) / BOARD_SIZE) * 100}%`);
+        regionGlitch.style.setProperty("--nf-nz-region-left", `${((centerCol - 4) / BOARD_SIZE) * 100}%`);
+        regionGlitch.style.setProperty("--nf-nz-region-size", `${(regionSize / BOARD_SIZE) * 100}%`);
+        board.appendChild(regionGlitch);
+        state.nullZoneRegionGlitch = regionGlitch;
 
         const screenGlitch = document.createElement("div");
         screenGlitch.className = "nf-null-zone-screen-glitch is-active";
         screenGlitch.setAttribute("aria-hidden", "true");
-        screenGlitch.innerHTML = [
-            '<span class="nf-null-zone-screen-edge nf-null-zone-screen-edge--top"></span>',
-            '<span class="nf-null-zone-screen-edge nf-null-zone-screen-edge--right"></span>',
-            '<span class="nf-null-zone-screen-edge nf-null-zone-screen-edge--bottom"></span>',
-            '<span class="nf-null-zone-screen-edge nf-null-zone-screen-edge--left"></span>',
-            '<span class="nf-null-zone-screen-tear"></span>',
-            '<span class="nf-null-zone-screen-grain"></span>'
-        ].join("");
+        screenGlitch.replaceChildren();
         document.body.appendChild(screenGlitch);
         state.nullZoneScreenGlitch = screenGlitch;
 
