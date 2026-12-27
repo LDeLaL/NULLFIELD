@@ -1,19 +1,23 @@
 /* ================================================================
    NULLFIELD — NULL ZONE
-   Monochrome corruption field: compressed blacks, torn scanlines,
-   unstable edges and a restrained five-second title arrival.
+   Monochrome pixel corruption. Effects are deliberately shared at the
+   board/screen level; affected tiles keep only one lightweight texture node.
    ================================================================ */
 
-/* Each affected square becomes a near-black corrupted tile. A layered
-   matte keeps the board geometry readable while the pieces remain faintly
-   visible beneath the moving data tears. */
 .board-square.nf-null-zone-tile,
 .test-space-square.nf-null-zone-tile {
     isolation: isolate;
-    background-color: #050506 !important;
-    filter: brightness(calc(.22 + var(--nf-nz-depth, .8) * .10)) contrast(1.34) grayscale(1);
-    transition: filter .6s ease, background-color .5s ease;
+    filter: none !important;
+    background-color: #0b0c0e !important;
+    background-image:
+        linear-gradient(135deg, rgba(255,255,255,.035), transparent 48%, rgba(0,0,0,.32)),
+        repeating-linear-gradient(0deg, rgba(236,238,242,.045) 0 1px, transparent 1px 4px),
+        repeating-linear-gradient(90deg, rgba(0,0,0,.22) 0 2px, transparent 2px 7px) !important;
+    box-shadow: inset 0 0 0 1px rgba(221,224,230,.12), inset 0 0 13px rgba(0,0,0,.58);
+    transition: background-color .28s ease, box-shadow .28s ease;
 }
+
+/* A single, static per-tile matte: visible pixel blocks, not an opaque black slab. */
 .board-square > .nf-null-zone-cell-shade,
 .test-space-square > .nf-null-zone-cell-shade {
     position: absolute;
@@ -22,88 +26,43 @@
     display: block;
     overflow: hidden;
     pointer-events: none;
-    opacity: .99;
-    background:
-        linear-gradient(137deg, rgba(0, 0, 0, .97), rgba(8, 8, 9, .80) 34%, rgba(0, 0, 0, .94) 72%, rgba(14, 14, 15, .90)),
-        repeating-linear-gradient(0deg, rgba(255, 255, 255, .045) 0 1px, transparent 1px 3px),
-        repeating-linear-gradient(90deg, rgba(0, 0, 0, .5) 0 2px, transparent 2px 7px);
-    box-shadow: inset 0 0 15px rgba(0, 0, 0, .96), inset 0 0 2px rgba(255, 255, 255, .10);
+    opacity: .76;
     contain: paint;
-}
-.board-square > .nf-null-zone-cell-shade::before,
-.board-square > .nf-null-zone-cell-shade::after,
-.test-space-square > .nf-null-zone-cell-shade::before,
-.test-space-square > .nf-null-zone-cell-shade::after {
-    content: "";
-    position: absolute;
-    inset: -18%;
-    display: block;
-    pointer-events: none;
-}
-.board-square > .nf-null-zone-cell-shade::before,
-.test-space-square > .nf-null-zone-cell-shade::before {
-    opacity: .54;
     background:
-        repeating-linear-gradient(0deg,
-            transparent 0 5px,
-            rgba(210, 210, 214, .16) 5px 6px,
-            transparent 6px 10px),
-        linear-gradient(90deg,
-            transparent 0 17%, rgba(255, 255, 255, .07) 17.4% 18.2%, transparent 18.8% 61%,
-            rgba(255, 255, 255, .045) 61.5% 62.1%, transparent 63%);
-    transform: translate3d(0, 0, 0);
-    animation: nf-null-zone-cell-scan 3.7s steps(7, end) var(--nf-nz-phase, 0ms) infinite;
-}
-.board-square > .nf-null-zone-cell-shade::after,
-.test-space-square > .nf-null-zone-cell-shade::after {
-    opacity: .45;
-    background:
-        linear-gradient(90deg, transparent 0 9%, rgba(0, 0, 0, .95) 9.5% 14%, transparent 14.5% 43%,
-            rgba(225, 225, 228, .19) 43.5% 45%, transparent 45.5% 83%, rgba(0, 0, 0, .9) 83.5% 89%, transparent 89.5%),
-        repeating-linear-gradient(0deg, transparent 0 13px, rgba(255, 255, 255, .13) 13px 14px, transparent 14px 22px);
-    mix-blend-mode: screen;
-    animation: nf-null-zone-cell-tear 2.8s steps(6, end) calc(var(--nf-nz-phase, 0ms) * -1) infinite;
-}
-.nf-null-zone-cell-scan,
-.nf-null-zone-cell-tear,
-.nf-null-zone-cell-noise {
-    position: absolute;
-    inset: 0;
-    display: block;
-    pointer-events: none;
-}
-.nf-null-zone-cell-scan {
-    opacity: .36;
-    background: repeating-linear-gradient(180deg,
-        transparent 0 3px,
-        rgba(245, 245, 248, .085) 3px 4px,
-        transparent 4px 8px);
-    animation: nf-null-zone-drift 5.4s linear var(--nf-nz-phase, 0ms) infinite;
-}
-.nf-null-zone-cell-tear {
-    opacity: .37;
-    background:
-        linear-gradient(90deg, transparent 0 22%, rgba(255, 255, 255, .17) 22.2% 23.1%, transparent 23.4% 76%, rgba(255, 255, 255, .07) 76.4% 77%, transparent 77.4%),
-        repeating-linear-gradient(0deg, transparent 0 11px, rgba(0, 0, 0, .9) 11px 13px, transparent 13px 19px);
-    animation: nf-null-zone-fault 4.2s steps(8, end) calc(var(--nf-nz-phase, 0ms) * -1) infinite;
-}
-.nf-null-zone-cell-noise {
-    opacity: .16;
-    mix-blend-mode: screen;
-    background-image:
-        radial-gradient(rgba(255, 255, 255, .6) .45px, transparent .7px),
-        radial-gradient(rgba(0, 0, 0, .9) .55px, transparent .8px);
-    background-size: 7px 9px, 11px 13px;
-    background-position: 1px 2px, 4px 6px;
+        linear-gradient(90deg, transparent 0 13%, rgba(0,0,0,.34) 13% 18%, transparent 18% 66%, rgba(236,238,242,.09) 66% 68%, transparent 68%),
+        linear-gradient(0deg, transparent 0 24%, rgba(0,0,0,.28) 24% 32%, transparent 32% 71%, rgba(240,242,245,.07) 71% 73%, transparent 73%),
+        repeating-linear-gradient(0deg, rgba(238,240,244,.075) 0 1px, transparent 1px 5px),
+        repeating-linear-gradient(90deg, rgba(0,0,0,.30) 0 2px, transparent 2px 6px),
+        linear-gradient(145deg, rgba(0,0,0,.24), rgba(20,21,24,.08) 52%, rgba(0,0,0,.40));
+    box-shadow: inset 0 0 10px rgba(0,0,0,.54), inset 0 0 1px rgba(255,255,255,.16);
 }
 
-/* A centre tile is not a blast: it is an abrupt data-erasure point. */
+/* The centre carries a brighter broken-data signature, not a glowing blast. */
+.board-square.nf-null-zone-core,
+.test-space-square.nf-null-zone-core {
+    outline: 1px solid rgba(232,235,240,.56);
+    outline-offset: -2px;
+    box-shadow: inset 0 0 17px rgba(225,228,235,.10), 0 0 8px rgba(210,214,222,.11) !important;
+}
 .board-square.nf-null-zone-core > .nf-null-zone-cell-shade,
 .test-space-square.nf-null-zone-core > .nf-null-zone-cell-shade {
+    opacity: .66;
     background:
-        radial-gradient(circle at 50% 50%, rgba(240, 240, 242, .18), rgba(24, 24, 26, .88) 27%, rgba(0, 0, 0, .99) 68%),
-        repeating-linear-gradient(0deg, transparent 0 3px, rgba(255, 255, 255, .12) 3px 4px, transparent 4px 8px);
-    box-shadow: inset 0 0 18px #000, 0 0 10px rgba(255, 255, 255, .08);
+        linear-gradient(90deg, transparent 0 19%, rgba(241,243,247,.18) 19% 23%, transparent 23% 74%, rgba(0,0,0,.48) 74% 82%, transparent 82%),
+        repeating-linear-gradient(0deg, rgba(239,241,245,.10) 0 1px, transparent 1px 4px),
+        radial-gradient(circle at 50% 50%, rgba(222,226,233,.14), rgba(0,0,0,.42) 72%);
+}
+
+/* Keep pieces and action markers legible above the monochrome corruption. */
+.board-square.nf-null-zone-tile .board-piece-image,
+.test-space-square.nf-null-zone-tile .test-space-piece-image,
+.board-square.nf-null-zone-tile img,
+.test-space-square.nf-null-zone-tile img {
+    position: relative;
+    z-index: 7;
+    opacity: 1 !important;
+    visibility: visible !important;
+    filter: grayscale(.76) brightness(.94) contrast(1.12);
 }
 .board-square.nf-null-zone-tile.move-target::after,
 .board-square.nf-null-zone-tile.attack-target::after,
@@ -114,38 +73,26 @@
 .test-space-square.nf-null-zone-tile.is-move::after,
 .test-space-square.nf-null-zone-tile.is-attack::after,
 .test-space-square.nf-null-zone-tile.is-attack-preview::after {
-    z-index: 8;
-    filter: brightness(1.65) grayscale(.35);
-}
-.board-square.nf-null-zone-tile .board-piece-image,
-.test-space-square.nf-null-zone-tile .test-space-piece-image {
-    filter: grayscale(1) brightness(.62) contrast(1.1);
+    z-index: 9;
+    filter: brightness(1.5) grayscale(.25);
 }
 
-/* The board frame is a separate, absolutely-positioned child. It never
-   participates in the board's CSS grid and therefore costs no grid reflow. */
+/* Board-wide pixel breakup: two shared compositor-friendly layers, no tile loops. */
 .nf-null-zone-board-frame {
     position: absolute;
-    z-index: 30;
+    z-index: 20;
     inset: 0;
     display: block;
-    overflow: visible;
+    overflow: hidden;
     opacity: 0;
     pointer-events: none;
-    border: 1px solid rgba(235, 235, 238, .34);
-    box-shadow:
-        0 0 0 1px rgba(0, 0, 0, .95),
-        0 0 13px rgba(0, 0, 0, .92),
-        inset 0 0 14px rgba(0, 0, 0, .8);
-    transition: opacity .7s ease;
+    transition: opacity .42s ease;
 }
 .nf-null-zone-board-frame.is-active { opacity: 1; }
 .nf-null-zone-board-frame:not(.is-active)::before,
 .nf-null-zone-board-frame:not(.is-active)::after,
-.nf-null-zone-board-frame:not(.is-active) .nf-null-zone-frame-tear,
-.nf-null-zone-screen-glitch:not(.is-active) .nf-null-zone-screen-tear {
-    animation-play-state: paused;
-}
+.nf-null-zone-screen-glitch:not(.is-active)::before,
+.nf-null-zone-screen-glitch:not(.is-active)::after { animation-play-state: paused; }
 .nf-null-zone-board-frame::before,
 .nf-null-zone-board-frame::after {
     content: "";
@@ -155,117 +102,155 @@
     pointer-events: none;
 }
 .nf-null-zone-board-frame::before {
-    border: 2px solid transparent;
-    border-image: linear-gradient(90deg, #020203, #77777b 18%, #050506 33%, #9a9a9e 51%, #020203 69%, #68686d 86%, #020203) 1;
-    opacity: .88;
-    animation: nf-null-zone-frame-flicker 2.4s steps(5, end) infinite;
+    opacity: .34;
+    background:
+        repeating-linear-gradient(0deg, transparent 0 13px, rgba(238,240,244,.19) 13px 15px, transparent 15px 29px),
+        repeating-linear-gradient(90deg, transparent 0 27px, rgba(238,240,244,.09) 27px 30px, transparent 30px 53px),
+        linear-gradient(90deg, transparent 0 17%, rgba(0,0,0,.34) 17% 20%, transparent 20% 77%, rgba(235,237,242,.10) 77% 80%, transparent 80%);
+    animation: nf-null-zone-board-pixels-a 3.8s steps(1, end) infinite;
 }
 .nf-null-zone-board-frame::after {
-    inset: 0;
-    opacity: .68;
+    opacity: .28;
     background:
-        linear-gradient(90deg, transparent 0 7%, rgba(255, 255, 255, .72) 7.2% 7.5%, transparent 8% 83%, rgba(255, 255, 255, .52) 83.2% 83.5%, transparent 84%),
-        repeating-linear-gradient(0deg, transparent 0 17px, rgba(0, 0, 0, .84) 17px 20px, transparent 20px 31px);
-    clip-path: inset(0 0 0 0);
-    animation: nf-null-zone-frame-tear 3.1s steps(7, end) infinite;
-}
-.nf-null-zone-frame-corner {
-    position: absolute;
-    z-index: 2;
-    width: clamp(13px, 1.5vw, 25px);
-    height: clamp(13px, 1.5vw, 25px);
-    display: block;
-    border-color: rgba(220, 220, 224, .82);
-    border-style: solid;
-    filter: drop-shadow(0 0 4px rgba(255, 255, 255, .16));
-}
-.nf-null-zone-frame-corner--tl { top: 0; left: 0; border-width: 2px 0 0 2px; }
-.nf-null-zone-frame-corner--tr { top: 0; right: 0; border-width: 2px 2px 0 0; }
-.nf-null-zone-frame-corner--bl { bottom: 0; left: 0; border-width: 0 0 2px 2px; }
-.nf-null-zone-frame-corner--br { right: 0; bottom: 0; border-width: 0 2px 2px 0; }
-.nf-null-zone-frame-tear {
-    position: absolute;
-    inset: 0;
-    display: block;
-    opacity: .55;
-    background: repeating-linear-gradient(180deg,
-        transparent 0 21px,
-        rgba(240, 240, 243, .42) 21px 22px,
-        transparent 22px 43px);
-    animation: nf-null-zone-board-scan 5.8s linear infinite;
+        linear-gradient(0deg, transparent 0 9%, rgba(245,246,249,.24) 9% 9.7%, transparent 10.4% 38%, rgba(0,0,0,.48) 38.5% 41%, transparent 42% 73%, rgba(240,242,246,.16) 73.4% 74.2%, transparent 75%),
+        repeating-linear-gradient(0deg, transparent 0 31px, rgba(0,0,0,.36) 31px 35px, transparent 35px 58px);
+    animation: nf-null-zone-board-pixels-b 5.1s steps(1, end) infinite;
 }
 
-/* Thin, discontinuous edge interference around the entire interface. */
+/* Local signal breakup follows the diamond-shaped NULL ZONE itself. It is
+   one shared overlay for the whole region, rather than an animation per tile. */
+.nf-null-zone-region-glitch {
+    position: absolute;
+    z-index: 8;
+    top: var(--nf-nz-region-top, 0%);
+    left: var(--nf-nz-region-left, 0%);
+    width: var(--nf-nz-region-size, 45%);
+    height: var(--nf-nz-region-size, 45%);
+    overflow: hidden;
+    pointer-events: none;
+    clip-path: polygon(
+        44.444% 0%, 55.556% 0%, 55.556% 11.111%, 66.667% 11.111%,
+        66.667% 22.222%, 77.778% 22.222%, 77.778% 33.333%, 88.889% 33.333%,
+        88.889% 44.444%, 100% 44.444%, 100% 55.556%, 88.889% 55.556%,
+        88.889% 66.667%, 77.778% 66.667%, 77.778% 77.778%, 66.667% 77.778%,
+        66.667% 88.889%, 55.556% 88.889%, 55.556% 100%, 44.444% 100%,
+        44.444% 88.889%, 33.333% 88.889%, 33.333% 77.778%, 22.222% 77.778%,
+        22.222% 66.667%, 11.111% 66.667%, 11.111% 55.556%, 0% 55.556%,
+        0% 44.444%, 11.111% 44.444%, 11.111% 33.333%, 22.222% 33.333%,
+        22.222% 22.222%, 33.333% 22.222%, 33.333% 11.111%, 44.444% 11.111%
+    );
+}
+.nf-null-zone-region-glitch::before,
+.nf-null-zone-region-glitch::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    display: block;
+    pointer-events: none;
+}
+.nf-null-zone-region-glitch::before {
+    opacity: .42;
+    background:
+        repeating-linear-gradient(0deg, transparent 0 4px, rgba(239,241,245,.17) 4px 5px, transparent 5px 10px),
+        repeating-linear-gradient(90deg, transparent 0 8px, rgba(0,0,0,.35) 8px 11px, transparent 11px 19px),
+        linear-gradient(90deg, transparent 0 18%, rgba(238,240,245,.19) 18% 24%, transparent 24% 67%, rgba(0,0,0,.42) 67% 74%, transparent 74%);
+    animation: nf-null-zone-region-jitter-a 2.9s steps(1, end) infinite;
+}
+.nf-null-zone-region-glitch::after {
+    opacity: .30;
+    background:
+        linear-gradient(0deg, transparent 0 19%, rgba(245,246,249,.24) 19% 20%, transparent 21% 54%, rgba(0,0,0,.55) 54% 59%, transparent 60% 83%, rgba(238,240,244,.14) 83% 84%, transparent 85%),
+        repeating-linear-gradient(0deg, transparent 0 17px, rgba(0,0,0,.42) 17px 21px, transparent 21px 32px);
+    animation: nf-null-zone-region-jitter-b 4.3s steps(1, end) infinite;
+}
+
+/* Full-screen error: scattered pixel rectangles and brief horizontal data tears. */
 .nf-null-zone-screen-glitch {
     position: fixed;
     z-index: 10057;
     inset: 0;
+    display: block;
     overflow: hidden;
     opacity: 0;
     pointer-events: none;
     contain: paint;
-    transition: opacity .75s ease;
-    background:
-        linear-gradient(180deg, rgba(0, 0, 0, .24), transparent 11% 89%, rgba(0, 0, 0, .30)),
-        linear-gradient(90deg, rgba(0, 0, 0, .26), transparent 7% 93%, rgba(0, 0, 0, .27));
+    background: transparent;
+    transition: opacity .48s ease;
 }
 .nf-null-zone-screen-glitch.is-active { opacity: 1; }
-.nf-null-zone-screen-edge {
-    position: absolute;
-    display: block;
-    pointer-events: none;
-    opacity: .72;
-    filter: drop-shadow(0 0 5px rgba(210, 210, 215, .14));
-}
-.nf-null-zone-screen-edge--top,
-.nf-null-zone-screen-edge--bottom {
-    left: 0;
-    right: 0;
-    height: clamp(8px, 1.5vh, 18px);
-    background:
-        repeating-linear-gradient(90deg, transparent 0 19px, rgba(255, 255, 255, .48) 19px 21px, transparent 21px 47px),
-        linear-gradient(180deg, rgba(0, 0, 0, .96), rgba(20, 20, 22, .32), transparent);
-}
-.nf-null-zone-screen-edge--top { top: 0; }
-.nf-null-zone-screen-edge--bottom { bottom: 0; transform: rotate(180deg); }
-.nf-null-zone-screen-edge--left,
-.nf-null-zone-screen-edge--right {
-    top: 0;
-    bottom: 0;
-    width: clamp(7px, 1vw, 13px);
-    background:
-        repeating-linear-gradient(180deg, transparent 0 23px, rgba(255, 255, 255, .38) 23px 25px, transparent 25px 61px),
-        linear-gradient(90deg, rgba(0, 0, 0, .92), rgba(18, 18, 20, .30), transparent);
-}
-.nf-null-zone-screen-edge--left { left: 0; }
-.nf-null-zone-screen-edge--right { right: 0; transform: rotate(180deg); }
-.nf-null-zone-screen-tear {
-    position: absolute;
-    top: 0;
-    left: -18%;
-    width: 136%;
-    height: 100%;
-    display: block;
-    opacity: .20;
-    background:
-        repeating-linear-gradient(0deg,
-            transparent 0 6px,
-            rgba(255, 255, 255, .08) 6px 7px,
-            transparent 7px 15px),
-        linear-gradient(90deg, transparent 0 4%, rgba(255, 255, 255, .12) 4.2% 4.5%, transparent 4.8% 94%, rgba(255, 255, 255, .09) 94.3% 94.6%, transparent 95%);
-    animation: nf-null-zone-screen-tear 4.8s steps(8, end) infinite;
-}
-.nf-null-zone-screen-grain {
+.nf-null-zone-screen-glitch::before,
+.nf-null-zone-screen-glitch::after {
+    content: "";
     position: absolute;
     inset: 0;
     display: block;
-    opacity: .055;
-    background-image: radial-gradient(rgba(255, 255, 255, .7) .5px, transparent .8px);
-    background-size: 9px 11px;
+    pointer-events: none;
+}
+.nf-null-zone-screen-glitch::before {
+    opacity: .20;
+    background:
+        repeating-linear-gradient(0deg, transparent 0 5px, rgba(245,246,249,.09) 5px 6px, transparent 6px 13px),
+        repeating-linear-gradient(90deg, transparent 0 39px, rgba(239,241,245,.045) 39px 42px, transparent 42px 83px),
+        linear-gradient(90deg, transparent 0 8%, rgba(0,0,0,.22) 8% 10%, transparent 10% 88%, rgba(240,242,246,.07) 88% 90%, transparent 90%);
+    animation: nf-null-zone-screen-pixels-a 4.4s steps(1, end) infinite;
+}
+.nf-null-zone-screen-glitch::after {
+    opacity: .22;
+    background:
+        linear-gradient(0deg, transparent 0 15%, rgba(244,246,249,.17) 15% 15.35%, transparent 15.7% 48%, rgba(0,0,0,.36) 48.2% 49.3%, transparent 50% 82%, rgba(240,242,246,.12) 82.3% 82.7%, transparent 83%),
+        repeating-linear-gradient(0deg, transparent 0 23px, rgba(0,0,0,.26) 23px 27px, transparent 27px 49px);
+    animation: nf-null-zone-screen-pixels-b 6.2s steps(1, end) infinite;
 }
 
-/* The wordmark uses the supplied transparent PNG and follows Fog's exact
-   five-second presence, with a sharper digital lock-in and a broken fade. */
+/* Legacy preview markup is hidden; TEST SPACE uses the same shared CSS effects. */
+.nf-null-zone-screen-glitch > *,
+.nf-null-zone-board-frame > .nf-null-zone-frame-corner,
+.nf-null-zone-board-frame > .nf-null-zone-frame-tear { display: none !important; }
+
+@keyframes nf-null-zone-region-jitter-a {
+    0%, 100% { transform: translate3d(0,0,0); opacity: .34; }
+    17% { transform: translate3d(2px,-1px,0); opacity: .56; }
+    18% { transform: translate3d(-3px,1px,0); opacity: .22; }
+    63% { transform: translate3d(1px,0,0); opacity: .46; }
+    64% { transform: translate3d(-1px,-2px,0); opacity: .28; }
+}
+@keyframes nf-null-zone-region-jitter-b {
+    0%, 100% { transform: translate3d(0,0,0); opacity: .22; }
+    29% { transform: translate3d(-2px,0,0); opacity: .40; }
+    30% { transform: translate3d(3px,1px,0); opacity: .17; }
+    76% { transform: translate3d(0,-1px,0); opacity: .34; }
+}
+@keyframes nf-null-zone-board-pixels-a {
+    0%, 100% { transform: translate3d(0,0,0); opacity: .28; }
+    12% { transform: translate3d(1px,-2px,0); opacity: .48; }
+    13% { transform: translate3d(-3px,1px,0); opacity: .22; }
+    48% { transform: translate3d(0,2px,0); opacity: .37; }
+    49% { transform: translate3d(2px,-1px,0); opacity: .18; }
+    76% { transform: translate3d(-1px,0,0); opacity: .44; }
+}
+@keyframes nf-null-zone-board-pixels-b {
+    0%, 100% { transform: translate3d(0,0,0); opacity: .20; }
+    23% { transform: translate3d(0,2px,0); opacity: .38; }
+    24% { transform: translate3d(2px,-1px,0); opacity: .14; }
+    61% { transform: translate3d(-2px,0,0); opacity: .32; }
+    62% { transform: translate3d(1px,1px,0); opacity: .17; }
+}
+@keyframes nf-null-zone-screen-pixels-a {
+    0%, 100% { transform: translate3d(0,0,0); opacity: .16; }
+    18% { transform: translate3d(2px,0,0); opacity: .29; }
+    19% { transform: translate3d(-3px,1px,0); opacity: .13; }
+    57% { transform: translate3d(0,-1px,0); opacity: .23; }
+    58% { transform: translate3d(3px,0,0); opacity: .11; }
+}
+@keyframes nf-null-zone-screen-pixels-b {
+    0%, 100% { transform: translate3d(0,0,0); opacity: .18; }
+    31% { transform: translate3d(0,2px,0); opacity: .34; }
+    32% { transform: translate3d(-2px,-1px,0); opacity: .15; }
+    79% { transform: translate3d(1px,0,0); opacity: .27; }
+    80% { transform: translate3d(-1px,1px,0); opacity: .12; }
+}
+
+/* The transparent wordmark now simply settles into place and fades away. */
 .nf-null-zone-title {
     position: fixed;
     z-index: 10060;
@@ -277,228 +262,93 @@
     max-height: 18vh;
     height: auto;
     object-fit: contain;
+    object-position: center;
+    image-rendering: auto;
     opacity: 0;
-    transform: translate3d(-50%, -135%, 0) scale(.92);
-    filter: grayscale(1) contrast(1.18) blur(7px) drop-shadow(0 0 16px rgba(255, 255, 255, .12));
+    transform: translate3d(-50%, -13px, 0);
+    filter: none;
     pointer-events: none;
     user-select: none;
     -webkit-user-drag: none;
+    transition: opacity .82s cubic-bezier(.22,.61,.36,1), transform .82s cubic-bezier(.22,.61,.36,1);
 }
 .nf-null-zone-title.is-visible {
-    animation: nf-null-zone-title-sequence 5s cubic-bezier(.18, .72, .22, 1) both;
-    will-change: opacity, transform, filter;
-}
-@keyframes nf-null-zone-title-sequence {
-    0% { opacity: 0; transform: translate3d(-50%, -150%, 0) skewX(-8deg) scale(.82); filter: grayscale(1) blur(12px); }
-    7% { opacity: .88; transform: translate3d(-50%, 2px, 0) skewX(2deg) scale(1.035); filter: grayscale(1) blur(0) drop-shadow(0 0 27px rgba(255,255,255,.25)); }
-    10% { opacity: .22; transform: translate3d(calc(-50% + 7px), 0, 0) skewX(-3deg) scale(1); }
-    13% { opacity: .98; transform: translate3d(-50%, 0, 0) skewX(0) scale(1); }
-    15% { opacity: .58; transform: translate3d(calc(-50% - 3px), 0, 0) skewX(1deg) scale(1.008); }
-    18%, 72% { opacity: .97; transform: translate3d(-50%, 0, 0) skewX(0) scale(1); filter: grayscale(1) blur(0) drop-shadow(0 0 25px rgba(255,255,255,.22)); }
-    76% { opacity: .65; transform: translate3d(calc(-50% + 2px), -1px, 0) skewX(-1deg) scale(.995); }
-    81% { opacity: .94; transform: translate3d(-50%, 0, 0) skewX(0) scale(1); }
-    89% { opacity: .55; filter: grayscale(1) blur(.8px) drop-shadow(0 0 12px rgba(255,255,255,.11)); }
-    100% { opacity: 0; transform: translate3d(-50%, -16px, 0) skewX(2deg) scale(.975); filter: grayscale(1) blur(6px); }
+    opacity: .96;
+    transform: translate3d(-50%, 0, 0);
 }
 
-@keyframes nf-null-zone-cell-scan {
-    0%, 100% { transform: translate3d(0, 0, 0); opacity: .34; }
-    24% { transform: translate3d(-2%, 1%, 0); opacity: .55; }
-    25% { transform: translate3d(3%, -1%, 0); opacity: .20; }
-    58% { transform: translate3d(1%, 2%, 0); opacity: .48; }
-    59% { transform: translate3d(-3%, -1%, 0); opacity: .28; }
-}
-@keyframes nf-null-zone-cell-tear {
-    0%, 100% { transform: translate3d(0, 0, 0); opacity: .30; }
-    17% { transform: translate3d(2%, -2%, 0); opacity: .48; }
-    18% { transform: translate3d(-4%, 1%, 0); opacity: .18; }
-    51% { transform: translate3d(3%, 0, 0); opacity: .50; }
-    52% { transform: translate3d(-1%, 3%, 0); opacity: .26; }
-    83% { transform: translate3d(0, -2%, 0); opacity: .44; }
-}
-@keyframes nf-null-zone-drift {
-    from { transform: translate3d(0, -9%, 0); }
-    to { transform: translate3d(0, 9%, 0); }
-}
-@keyframes nf-null-zone-fault {
-    0%, 100% { transform: translate3d(0, 0, 0); opacity: .31; }
-    21% { transform: translate3d(3%, 0, 0); opacity: .58; }
-    22% { transform: translate3d(-2%, 1%, 0); opacity: .20; }
-    61% { transform: translate3d(0, -2%, 0); opacity: .43; }
-    62% { transform: translate3d(4%, 0, 0); opacity: .26; }
-}
-@keyframes nf-null-zone-frame-flicker {
-    0%, 100% { opacity: .82; filter: brightness(.8); }
-    12% { opacity: .98; filter: brightness(1.45); }
-    13% { opacity: .42; filter: brightness(.55); }
-    14% { opacity: .91; filter: brightness(1.08); }
-    63% { opacity: .72; }
-    64% { opacity: 1; }
-}
-@keyframes nf-null-zone-frame-tear {
-    0%, 100% { transform: translate3d(0, 0, 0); opacity: .55; }
-    26% { transform: translate3d(2px, -3px, 0); opacity: .8; }
-    27% { transform: translate3d(-4px, 1px, 0); opacity: .32; }
-    71% { transform: translate3d(3px, 0, 0); opacity: .68; }
-    72% { transform: translate3d(-1px, 2px, 0); opacity: .4; }
-}
-@keyframes nf-null-zone-board-scan {
-    from { transform: translate3d(0, -5%, 0); }
-    to { transform: translate3d(0, 5%, 0); }
-}
-@keyframes nf-null-zone-screen-tear {
-    0%, 100% { transform: translate3d(0, 0, 0); opacity: .16; }
-    20% { transform: translate3d(1.2%, 0, 0); opacity: .28; }
-    21% { transform: translate3d(-.9%, 0, 0); opacity: .10; }
-    57% { transform: translate3d(.6%, 0, 0); opacity: .22; }
-    58% { transform: translate3d(-1.4%, 0, 0); opacity: .13; }
-}
-
-/* The single centre tile briefly burns out to white-grey static before the
-   main handler removes its occupant. */
+/* One-tile removal flash remains available to the gameplay rules. */
 .board-square > .nf-null-zone-erasure {
     position: absolute;
     z-index: 26;
     inset: -10%;
     display: block;
     pointer-events: none;
-    background: radial-gradient(circle, rgba(255,255,255,.72), rgba(150,150,154,.35) 22%, transparent 70%);
-    animation: nf-null-zone-erasure 620ms steps(6, end) both;
+    background: radial-gradient(circle, rgba(255,255,255,.58), rgba(155,158,164,.22) 24%, transparent 70%);
+    animation: nf-null-zone-erasure 520ms steps(5, end) both;
 }
 @keyframes nf-null-zone-erasure {
-    0% { opacity: 0; transform: scale(.1); }
-    18% { opacity: .95; transform: scale(1.2); }
-    32% { opacity: .3; transform: scale(.8) translateX(3px); }
-    46% { opacity: .9; transform: scale(1.4) translateX(-2px); }
-    100% { opacity: 0; transform: scale(1.9); }
+    0% { opacity: 0; transform: scale(.2); }
+    24% { opacity: .72; transform: scale(1.05); }
+    100% { opacity: 0; transform: scale(1.42); }
+}
+
+/* Centre picking is an explicit mode; normal square clicks are intercepted by JS. */
+body.nf-null-zone-center-selecting #chessboard .board-square { cursor: crosshair !important; }
+body.nf-null-zone-center-selecting #chessboard .board-square:hover {
+    z-index: 11;
+    outline: 2px solid rgba(239,242,247,.9);
+    outline-offset: -3px;
+    box-shadow: inset 0 0 0 2px rgba(0,0,0,.65), 0 0 8px rgba(235,238,245,.22);
+}
+.nf-null-zone-center-prompt {
+    position: fixed;
+    z-index: 10063;
+    left: 50%;
+    bottom: clamp(22px, 5vh, 54px);
+    max-width: calc(100vw - 28px);
+    padding: 10px 16px;
+    border: 1px solid rgba(222,226,234,.42);
+    border-radius: 3px;
+    color: #f0f2f5;
+    background: rgba(9,10,12,.92);
+    box-shadow: 0 5px 22px rgba(0,0,0,.34);
+    font: 800 10px/1.2 Arial, Helvetica, sans-serif;
+    letter-spacing: 1.7px;
+    text-align: center;
+    pointer-events: none;
+    transform: translateX(-50%);
+    animation: nf-null-zone-prompt-in .28s ease-out both;
+}
+@keyframes nf-null-zone-prompt-in {
+    from { opacity: 0; transform: translate3d(-50%,5px,0); }
+    to { opacity: 1; transform: translate3d(-50%,0,0); }
 }
 
 @media (max-width: 650px) {
     .nf-null-zone-title { width: min(76vw, 520px); max-height: 15vh; }
+    .nf-null-zone-center-prompt { font-size: 8px; letter-spacing: 1.2px; }
 }
-
 @media (prefers-reduced-motion: reduce) {
-    .nf-null-zone-cell-shade::before,
-    .nf-null-zone-cell-shade::after,
-    .nf-null-zone-cell-scan,
-    .nf-null-zone-cell-tear,
+    .nf-null-zone-region-glitch::before,
+    .nf-null-zone-region-glitch::after,
     .nf-null-zone-board-frame::before,
     .nf-null-zone-board-frame::after,
-    .nf-null-zone-frame-tear,
-    .nf-null-zone-screen-tear,
-    .nf-null-zone-title.is-visible { animation: none; }
-    .nf-null-zone-title.is-visible { opacity: .95; transform: translateX(-50%); }
+    .nf-null-zone-screen-glitch::before,
+    .nf-null-zone-screen-glitch::after,
+    .nf-null-zone-center-prompt,
+    .board-square > .nf-null-zone-erasure { animation: none !important; }
+    .nf-null-zone-title { transition-duration: .35s; }
 }
-body.nf-critical-performance .nf-null-zone-cell-shade::before,
-body.nf-critical-performance .nf-null-zone-cell-shade::after,
-body.nf-critical-performance .nf-null-zone-cell-scan,
-body.nf-critical-performance .nf-null-zone-cell-tear,
-body.nf-critical-performance .nf-null-zone-frame-tear,
-body.nf-critical-performance .nf-null-zone-screen-tear { animation: none !important; }
-body.nf-low-performance .nf-null-zone-cell-shade::after,
-body.nf-low-performance .nf-null-zone-cell-tear { animation-duration: 7s; opacity: .22; }
-
-
-/* NULL ZONE visual refinement: readable pieces, layered corruption, no opaque black slabs. */
-.board-square.nf-null-zone-tile,
-.test-space-square.nf-null-zone-tile {
-    filter: none !important;
-    background-color: #111214 !important;
-    background-image:
-      linear-gradient(135deg, rgba(255,255,255,.045), transparent 42%, rgba(0,0,0,.22)),
-      repeating-linear-gradient(0deg, rgba(255,255,255,.055) 0 1px, transparent 1px 4px),
-      repeating-linear-gradient(90deg, rgba(0,0,0,.28) 0 2px, transparent 2px 8px) !important;
-    box-shadow: inset 0 0 0 1px rgba(220,220,225,.12), inset 0 0 17px rgba(0,0,0,.52);
-}
-.board-square > .nf-null-zone-cell-shade,
-.test-space-square > .nf-null-zone-cell-shade {
-    z-index: 2 !important;
-    opacity: .64 !important;
-    background:
-      linear-gradient(112deg, transparent 0 16%, rgba(255,255,255,.08) 16.5% 17.2%, transparent 18% 61%, rgba(0,0,0,.38) 62% 66%, transparent 67%),
-      repeating-linear-gradient(0deg, transparent 0 7px, rgba(255,255,255,.10) 7px 8px, transparent 8px 13px),
-      linear-gradient(145deg, rgba(0,0,0,.36), rgba(18,18,20,.10) 48%, rgba(0,0,0,.48)) !important;
-    box-shadow: inset 0 0 12px rgba(0,0,0,.5), inset 0 0 2px rgba(255,255,255,.18) !important;
-}
-.board-square.nf-null-zone-tile .board-piece-image,
-.test-space-square.nf-null-zone-tile .test-space-piece-image,
-.board-square.nf-null-zone-tile img,
-.test-space-square.nf-null-zone-tile img {
-    position: relative !important;
-    z-index: 7 !important;
-    opacity: 1 !important;
-    visibility: visible !important;
-    filter: grayscale(.82) brightness(.95) contrast(1.18) drop-shadow(0 1px 3px rgba(255,255,255,.42)) !important;
-}
-.board-square.nf-null-zone-tile > :not(.nf-null-zone-cell-shade),
-.test-space-square.nf-null-zone-tile > :not(.nf-null-zone-cell-shade) { position: relative; z-index: 5; }
-.board-square.nf-null-zone-core,
-.test-space-square.nf-null-zone-core {
-    outline: 2px solid rgba(240,240,245,.65);
-    outline-offset: -3px;
-    box-shadow: inset 0 0 20px rgba(255,255,255,.16), 0 0 14px rgba(255,255,255,.2) !important;
-}
-.board-square.nf-null-zone-core > .nf-null-zone-cell-shade,
-.test-space-square.nf-null-zone-core > .nf-null-zone-cell-shade {
-    opacity: .52 !important;
-    background: radial-gradient(circle, rgba(235,235,240,.14), rgba(0,0,0,.35) 72%) !important;
-}
-
-/* Edge interference is made from separated scan fragments, not a dark overlay. */
-.nf-null-zone-screen-glitch {
-    background: transparent !important;
-}
-.nf-null-zone-screen-edge { opacity: .9 !important; filter: drop-shadow(0 0 4px rgba(235,235,240,.32)); }
-.nf-null-zone-screen-edge--top,
-.nf-null-zone-screen-edge--bottom {
-    height: clamp(15px, 2.6vh, 32px) !important;
-    background:
-      repeating-linear-gradient(90deg, transparent 0 13px, rgba(245,245,248,.75) 13px 15px, transparent 15px 28px),
-      repeating-linear-gradient(90deg, rgba(0,0,0,.92) 0 7px, transparent 7px 21px),
-      linear-gradient(180deg, rgba(0,0,0,.82), transparent) !important;
-    clip-path: polygon(0 0,100% 0,100% 68%,91% 55%,83% 88%,70% 48%,58% 80%,46% 48%,31% 82%,18% 50%,8% 78%,0 54%);
-}
-.nf-null-zone-screen-edge--left,
-.nf-null-zone-screen-edge--right {
-    width: clamp(12px, 1.7vw, 22px) !important;
-    background:
-      repeating-linear-gradient(180deg, transparent 0 11px, rgba(245,245,248,.72) 11px 13px, transparent 13px 25px),
-      repeating-linear-gradient(180deg, rgba(0,0,0,.9) 0 8px, transparent 8px 19px),
-      linear-gradient(90deg, rgba(0,0,0,.78), transparent) !important;
-    clip-path: polygon(0 0,70% 0,54% 13%,90% 27%,48% 39%,84% 54%,44% 68%,78% 83%,55% 100%,0 100%);
-}
-.nf-null-zone-screen-tear { opacity: .42 !important; mix-blend-mode: screen; }
-.nf-null-zone-board-frame { box-shadow: 0 0 0 1px #050506, 0 0 12px rgba(0,0,0,.72), inset 0 0 0 1px rgba(255,255,255,.16) !important; }
-.nf-null-zone-board-frame::after { opacity: .9 !important; }
-
-/* More kinetic, sharper arrival for the anomaly wordmark. */
-.nf-null-zone-title.is-visible { animation: nf-null-zone-title-impact 5s cubic-bezier(.16,.78,.22,1) both !important; }
-@keyframes nf-null-zone-title-impact {
-  0% { opacity:0; transform:translate3d(-50%,-170%,0) scale(.55) skewX(-16deg); filter:grayscale(1) contrast(2.2) blur(15px) drop-shadow(0 0 0 #fff); }
-  5% { opacity:1; transform:translate3d(calc(-50% - 12px),4px,0) scale(1.12, .88) skewX(8deg); filter:grayscale(1) contrast(2.4) blur(0) drop-shadow(0 0 30px rgba(255,255,255,.65)); }
-  8% { opacity:.2; transform:translate3d(calc(-50% + 14px),-2px,0) scale(.98,1.05) skewX(-5deg); clip-path:inset(35% 0 40% 0); }
-  12% { opacity:1; transform:translate3d(-50%,0,0) scale(1.02); clip-path:inset(0); }
-  16%,72% { opacity:.98; transform:translate3d(-50%,0,0) scale(1); filter:grayscale(1) contrast(1.5) drop-shadow(0 0 24px rgba(255,255,255,.38)); }
-  75% { opacity:.42; transform:translate3d(calc(-50% - 5px),1px,0) skewX(4deg); clip-path:inset(0 0 48% 0); }
-  79% { opacity:1; transform:translate3d(-50%,0,0); clip-path:inset(0); }
-  91% { opacity:.82; filter:grayscale(1) contrast(1.4) blur(.5px); }
-  100% { opacity:0; transform:translate3d(-50%,-14px,0) scale(.96); filter:grayscale(1) blur(5px); }
-}
-
-/* Performance: one restrained animation layer per affected square; no animated noise textures. */
-.board-square.nf-null-zone-tile > .nf-null-zone-cell-shade .nf-null-zone-cell-scan,
-.board-square.nf-null-zone-tile > .nf-null-zone-cell-shade .nf-null-zone-cell-tear,
-.board-square.nf-null-zone-tile > .nf-null-zone-cell-shade .nf-null-zone-cell-noise,
-.test-space-square.nf-null-zone-tile > .nf-null-zone-cell-shade .nf-null-zone-cell-scan,
-.test-space-square.nf-null-zone-tile > .nf-null-zone-cell-shade .nf-null-zone-cell-tear,
-.test-space-square.nf-null-zone-tile > .nf-null-zone-cell-shade .nf-null-zone-cell-noise {
-    animation: none !important;
-}
-.board-square.nf-null-zone-tile > .nf-null-zone-cell-shade::after,
-.test-space-square.nf-null-zone-tile > .nf-null-zone-cell-shade::after { animation: none !important; opacity: .28 !important; }
-@media (prefers-reduced-motion: reduce) {
-    .nf-null-zone-title.is-visible,
-    .nf-null-zone-screen-tear,
-    .nf-null-zone-board-frame::before,
-    .nf-null-zone-board-frame::after { animation: none !important; }
-}
+body.nf-critical-performance .nf-null-zone-region-glitch::before,
+body.nf-critical-performance .nf-null-zone-region-glitch::after,
+body.nf-critical-performance .nf-null-zone-board-frame::before,
+body.nf-critical-performance .nf-null-zone-board-frame::after,
+body.nf-critical-performance .nf-null-zone-screen-glitch::before,
+body.nf-critical-performance .nf-null-zone-screen-glitch::after { animation: none !important; }
+body.nf-low-performance .nf-null-zone-region-glitch::before,
+body.nf-low-performance .nf-null-zone-region-glitch::after,
+body.nf-low-performance .nf-null-zone-board-frame::before,
+body.nf-low-performance .nf-null-zone-board-frame::after,
+body.nf-low-performance .nf-null-zone-screen-glitch::before,
+body.nf-low-performance .nf-null-zone-screen-glitch::after { animation-duration: 7s; }
