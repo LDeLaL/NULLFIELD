@@ -139,6 +139,31 @@
                     </div>
                 </div>
 
+                <section class="test-space-environment-tools" aria-label="Barrier and anomaly tools">
+                    <div class="test-space-marker-heading">BARRIER EDITOR</div>
+                    <div class="test-space-barrier-type-switch">
+                        <button type="button" data-test-barrier-type="opening" aria-pressed="true">OPENING SEAL</button>
+                        <button type="button" data-test-barrier-type="map" aria-pressed="false">MAP BARRIER</button>
+                    </div>
+                    <div class="test-space-barrier-actions">
+                        <button id="test-space-barrier-draw" type="button">＋ DRAW</button>
+                        <button id="test-space-barrier-undo" type="button" disabled>UNDO</button>
+                        <button id="test-space-barrier-summon" type="button" disabled>SUMMON</button>
+                    </div>
+                    <small id="test-space-barrier-hint" class="test-space-tool-hint">Opening seal is active across the centre. Draw a custom path by selecting board intersections.</small>
+                    <div class="test-space-barrier-clear-actions">
+                        <button id="test-space-opening-clear" type="button">REMOVE OPENING SEAL</button>
+                        <button id="test-space-map-clear" type="button">CLEAR MAP WALLS <span id="test-space-map-wall-count">0/8</span></button>
+                    </div>
+
+                    <div class="test-space-anomaly-heading">FIELD ANOMALY PREVIEW</div>
+                    <div class="test-space-anomaly-actions">
+                        <button id="test-space-fog-button" type="button" aria-pressed="false">≋ FOG</button>
+                        <button id="test-space-blackout-button" type="button" aria-pressed="false">◈ BLACKOUT</button>
+                    </div>
+                    <small class="test-space-tool-hint">Visual preview only · anomalies do not change TEST SPACE unit rules.</small>
+                </section>
+
                 <div class="test-space-piece-list-heading"><span>SELECT A UNIT</span><small>14 AVAILABLE</small></div>
                 <div id="test-space-piece-list" class="test-space-piece-list" aria-label="Available pieces"></div>
 
