@@ -397,3 +397,108 @@ body.nf-critical-performance .nf-null-zone-frame-tear,
 body.nf-critical-performance .nf-null-zone-screen-tear { animation: none !important; }
 body.nf-low-performance .nf-null-zone-cell-shade::after,
 body.nf-low-performance .nf-null-zone-cell-tear { animation-duration: 7s; opacity: .22; }
+
+
+/* NULL ZONE visual refinement: readable pieces, layered corruption, no opaque black slabs. */
+.board-square.nf-null-zone-tile,
+.test-space-square.nf-null-zone-tile {
+    filter: none !important;
+    background-color: #111214 !important;
+    background-image:
+      linear-gradient(135deg, rgba(255,255,255,.045), transparent 42%, rgba(0,0,0,.22)),
+      repeating-linear-gradient(0deg, rgba(255,255,255,.055) 0 1px, transparent 1px 4px),
+      repeating-linear-gradient(90deg, rgba(0,0,0,.28) 0 2px, transparent 2px 8px) !important;
+    box-shadow: inset 0 0 0 1px rgba(220,220,225,.12), inset 0 0 17px rgba(0,0,0,.52);
+}
+.board-square > .nf-null-zone-cell-shade,
+.test-space-square > .nf-null-zone-cell-shade {
+    z-index: 2 !important;
+    opacity: .64 !important;
+    background:
+      linear-gradient(112deg, transparent 0 16%, rgba(255,255,255,.08) 16.5% 17.2%, transparent 18% 61%, rgba(0,0,0,.38) 62% 66%, transparent 67%),
+      repeating-linear-gradient(0deg, transparent 0 7px, rgba(255,255,255,.10) 7px 8px, transparent 8px 13px),
+      linear-gradient(145deg, rgba(0,0,0,.36), rgba(18,18,20,.10) 48%, rgba(0,0,0,.48)) !important;
+    box-shadow: inset 0 0 12px rgba(0,0,0,.5), inset 0 0 2px rgba(255,255,255,.18) !important;
+}
+.board-square.nf-null-zone-tile .board-piece-image,
+.test-space-square.nf-null-zone-tile .test-space-piece-image,
+.board-square.nf-null-zone-tile img,
+.test-space-square.nf-null-zone-tile img {
+    position: relative !important;
+    z-index: 7 !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    filter: grayscale(.82) brightness(.95) contrast(1.18) drop-shadow(0 1px 3px rgba(255,255,255,.42)) !important;
+}
+.board-square.nf-null-zone-tile > :not(.nf-null-zone-cell-shade),
+.test-space-square.nf-null-zone-tile > :not(.nf-null-zone-cell-shade) { position: relative; z-index: 5; }
+.board-square.nf-null-zone-core,
+.test-space-square.nf-null-zone-core {
+    outline: 2px solid rgba(240,240,245,.65);
+    outline-offset: -3px;
+    box-shadow: inset 0 0 20px rgba(255,255,255,.16), 0 0 14px rgba(255,255,255,.2) !important;
+}
+.board-square.nf-null-zone-core > .nf-null-zone-cell-shade,
+.test-space-square.nf-null-zone-core > .nf-null-zone-cell-shade {
+    opacity: .52 !important;
+    background: radial-gradient(circle, rgba(235,235,240,.14), rgba(0,0,0,.35) 72%) !important;
+}
+
+/* Edge interference is made from separated scan fragments, not a dark overlay. */
+.nf-null-zone-screen-glitch {
+    background: transparent !important;
+}
+.nf-null-zone-screen-edge { opacity: .9 !important; filter: drop-shadow(0 0 4px rgba(235,235,240,.32)); }
+.nf-null-zone-screen-edge--top,
+.nf-null-zone-screen-edge--bottom {
+    height: clamp(15px, 2.6vh, 32px) !important;
+    background:
+      repeating-linear-gradient(90deg, transparent 0 13px, rgba(245,245,248,.75) 13px 15px, transparent 15px 28px),
+      repeating-linear-gradient(90deg, rgba(0,0,0,.92) 0 7px, transparent 7px 21px),
+      linear-gradient(180deg, rgba(0,0,0,.82), transparent) !important;
+    clip-path: polygon(0 0,100% 0,100% 68%,91% 55%,83% 88%,70% 48%,58% 80%,46% 48%,31% 82%,18% 50%,8% 78%,0 54%);
+}
+.nf-null-zone-screen-edge--left,
+.nf-null-zone-screen-edge--right {
+    width: clamp(12px, 1.7vw, 22px) !important;
+    background:
+      repeating-linear-gradient(180deg, transparent 0 11px, rgba(245,245,248,.72) 11px 13px, transparent 13px 25px),
+      repeating-linear-gradient(180deg, rgba(0,0,0,.9) 0 8px, transparent 8px 19px),
+      linear-gradient(90deg, rgba(0,0,0,.78), transparent) !important;
+    clip-path: polygon(0 0,70% 0,54% 13%,90% 27%,48% 39%,84% 54%,44% 68%,78% 83%,55% 100%,0 100%);
+}
+.nf-null-zone-screen-tear { opacity: .42 !important; mix-blend-mode: screen; }
+.nf-null-zone-board-frame { box-shadow: 0 0 0 1px #050506, 0 0 12px rgba(0,0,0,.72), inset 0 0 0 1px rgba(255,255,255,.16) !important; }
+.nf-null-zone-board-frame::after { opacity: .9 !important; }
+
+/* More kinetic, sharper arrival for the anomaly wordmark. */
+.nf-null-zone-title.is-visible { animation: nf-null-zone-title-impact 5s cubic-bezier(.16,.78,.22,1) both !important; }
+@keyframes nf-null-zone-title-impact {
+  0% { opacity:0; transform:translate3d(-50%,-170%,0) scale(.55) skewX(-16deg); filter:grayscale(1) contrast(2.2) blur(15px) drop-shadow(0 0 0 #fff); }
+  5% { opacity:1; transform:translate3d(calc(-50% - 12px),4px,0) scale(1.12, .88) skewX(8deg); filter:grayscale(1) contrast(2.4) blur(0) drop-shadow(0 0 30px rgba(255,255,255,.65)); }
+  8% { opacity:.2; transform:translate3d(calc(-50% + 14px),-2px,0) scale(.98,1.05) skewX(-5deg); clip-path:inset(35% 0 40% 0); }
+  12% { opacity:1; transform:translate3d(-50%,0,0) scale(1.02); clip-path:inset(0); }
+  16%,72% { opacity:.98; transform:translate3d(-50%,0,0) scale(1); filter:grayscale(1) contrast(1.5) drop-shadow(0 0 24px rgba(255,255,255,.38)); }
+  75% { opacity:.42; transform:translate3d(calc(-50% - 5px),1px,0) skewX(4deg); clip-path:inset(0 0 48% 0); }
+  79% { opacity:1; transform:translate3d(-50%,0,0); clip-path:inset(0); }
+  91% { opacity:.82; filter:grayscale(1) contrast(1.4) blur(.5px); }
+  100% { opacity:0; transform:translate3d(-50%,-14px,0) scale(.96); filter:grayscale(1) blur(5px); }
+}
+
+/* Performance: one restrained animation layer per affected square; no animated noise textures. */
+.board-square.nf-null-zone-tile > .nf-null-zone-cell-shade .nf-null-zone-cell-scan,
+.board-square.nf-null-zone-tile > .nf-null-zone-cell-shade .nf-null-zone-cell-tear,
+.board-square.nf-null-zone-tile > .nf-null-zone-cell-shade .nf-null-zone-cell-noise,
+.test-space-square.nf-null-zone-tile > .nf-null-zone-cell-shade .nf-null-zone-cell-scan,
+.test-space-square.nf-null-zone-tile > .nf-null-zone-cell-shade .nf-null-zone-cell-tear,
+.test-space-square.nf-null-zone-tile > .nf-null-zone-cell-shade .nf-null-zone-cell-noise {
+    animation: none !important;
+}
+.board-square.nf-null-zone-tile > .nf-null-zone-cell-shade::after,
+.test-space-square.nf-null-zone-tile > .nf-null-zone-cell-shade::after { animation: none !important; opacity: .28 !important; }
+@media (prefers-reduced-motion: reduce) {
+    .nf-null-zone-title.is-visible,
+    .nf-null-zone-screen-tear,
+    .nf-null-zone-board-frame::before,
+    .nf-null-zone-board-frame::after { animation: none !important; }
+}
