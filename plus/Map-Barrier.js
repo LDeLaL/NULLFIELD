@@ -374,6 +374,26 @@
         return replacement;
     }
 
+    // Render caller-owned barrier geometry on a secondary board (TEST SPACE).
+    // The live-match layer and its collision index remain completely untouched.
+    function renderCustomForBoard(targetBoard, customBarriers, className = "test-space-map-barrier-layer") {
+        if (!targetBoard) return null;
+        targetBoard.querySelector(":scope > ." + className)?.remove();
+        if (!Array.isArray(customBarriers) || !customBarriers.length) return null;
+
+        const customLayer = document.createElement("div");
+        customLayer.className = `map-barrier-layer ${className}`;
+        customLayer.setAttribute("aria-label", "Custom TEST SPACE map barriers");
+        customLayer.setAttribute("aria-hidden", "true");
+        customBarriers.forEach((barrier, index) => {
+            if (!barrier || !Array.isArray(barrier.segments) || !barrier.segments.length) return;
+            customLayer.appendChild(createBarrierElement(barrier, index));
+        });
+        if (!customLayer.childElementCount) return null;
+        targetBoard.appendChild(customLayer);
+        return customLayer;
+    }
+
     function getEdgeBarrier(orientation, boundary, start) {
         return edgeBarrierIndex.get(edgeKey(orientation, boundary, start)) || null;
     }
@@ -698,7 +718,8 @@
         isEnabled: () => enabled,
         hasSpawned: () => hasSpawned,
         getTurnsUntilMove: getNearestMoveCounter,
-        advanceIndependentTimers
+        advanceIndependentTimers,
+        renderCustomForBoard
     };
 
     window.NULLFIELD_MAP_BARRIER = api;
