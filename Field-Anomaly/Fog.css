@@ -424,3 +424,6 @@ body.nf-fog-active #chessboard { filter: saturate(.86) contrast(.93) brightness(
     .nf-fog-miss-label,
     .nf-fog-miss-wisp { animation-duration: .35s; }
 }
+
+/* TEST SPACE uses the same fog layers, confined to its preview board. */
+.test-space-fog-atmosphere { z-index: 10054; }
