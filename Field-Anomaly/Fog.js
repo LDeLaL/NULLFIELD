@@ -10,7 +10,7 @@
         minDurationTurns: 8,
         maxDurationTurns: 20,
         cooldownTurns: 10,
-        hitChance: 0.25,
+        hitChance: 0.35,
         titleDurationMs: 5000,
         missEffectDurationMs: 1120
     });
@@ -49,8 +49,17 @@
             atmosphere.innerHTML = [
                 '<span class="nf-fog-depth nf-fog-depth-back"></span>',
                 '<span class="nf-fog-depth nf-fog-depth-front"></span>',
+                '<span class="nf-fog-depth nf-fog-depth-low"></span>',
                 '<span class="nf-fog-grain"></span>'
             ].join("");
+            // Small timing variations keep the cloud movement from feeling mechanical.
+            atmosphere.style.setProperty("--nf-fog-back-duration", `${randomInt(25, 36)}s`);
+            atmosphere.style.setProperty("--nf-fog-front-duration", `${randomInt(18, 27)}s`);
+            atmosphere.style.setProperty("--nf-fog-low-duration", `${randomInt(14, 21)}s`);
+            atmosphere.style.setProperty("--nf-fog-grain-duration", `${randomInt(34, 48)}s`);
+            atmosphere.style.setProperty("--nf-fog-back-delay", `-${randomInt(0, 12)}s`);
+            atmosphere.style.setProperty("--nf-fog-front-delay", `-${randomInt(0, 9)}s`);
+            atmosphere.style.setProperty("--nf-fog-low-delay", `-${randomInt(0, 7)}s`);
             document.body.appendChild(atmosphere);
         }
 
@@ -112,7 +121,7 @@
         fogOption.type = "button";
         fogOption.className = "nf-field-anomaly-option nf-field-anomaly-option--fog";
         fogOption.setAttribute("role", "menuitem");
-        fogOption.innerHTML = '<span class="nf-field-anomaly-option-mark" aria-hidden="true">≋</span><span class="nf-field-anomaly-option-copy"><strong>FOG</strong><small>Reduce every attack to a 25% hit chance</small></span><span class="nf-field-anomaly-option-state" aria-hidden="true">↗</span>';
+        fogOption.innerHTML = '<span class="nf-field-anomaly-option-mark" aria-hidden="true">≋</span><span class="nf-field-anomaly-option-copy"><strong>FOG</strong><small>All attacks have a 35% hit chance</small></span><span class="nf-field-anomaly-option-state" aria-hidden="true">↗</span>';
         fogOption.addEventListener("click", () => {
             if (active) stopFog("cheat-toggle", true);
             else startFog("cheat", true);
@@ -140,7 +149,7 @@
             ? `${remainingTurns} TURN${remainingTurns === 1 ? "" : "S"} REMAINING · SELECT TO END`
             : blackoutActive
                 ? "Unavailable while BLACKOUT is active"
-                : "Light mist · all attacks have a 25% hit chance";
+                : "Dense mist · all attacks have a 35% hit chance";
         fogOption.querySelector(".nf-field-anomaly-option-state").textContent = active ? "■" : "↗";
         fogOption.setAttribute("aria-label", active ? "End Fog" : "Start Fog");
         fogOption.disabled = !active && (state?.phase !== "PLAY" || blackoutActive);
