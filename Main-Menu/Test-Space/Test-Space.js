@@ -34,6 +34,7 @@
     const mapWallCount = document.getElementById("test-space-map-wall-count");
     const fogButton = document.getElementById("test-space-fog-button");
     const blackoutButton = document.getElementById("test-space-blackout-button");
+    const nullZoneButton = document.getElementById("test-space-null-zone-button");
     const teamButtons = [...document.querySelectorAll("[data-test-team]")];
     const markerButtons = [...document.querySelectorAll("[data-test-marker]")];
 
@@ -67,6 +68,8 @@
         fogBoardHaze: null,
         blackoutOverlay: null,
         blackoutVignette: null,
+        nullZoneFrame: null,
+        nullZoneScreenGlitch: null,
         vertexLayer: null,
         draftSvg: null
     };
@@ -121,6 +124,7 @@
         if (mapClearButton) mapClearButton.disabled = state.mapBarriers.length === 0;
         if (fogButton) fogButton.setAttribute("aria-pressed", String(state.anomaly === "fog"));
         if (blackoutButton) blackoutButton.setAttribute("aria-pressed", String(state.anomaly === "blackout"));
+        if (nullZoneButton) nullZoneButton.setAttribute("aria-pressed", String(state.anomaly === "null-zone"));
     }
 
     function setMode(mode) {
@@ -841,8 +845,10 @@
 
     function showAnomalyTitle(type) {
         const title = document.createElement("img");
-        title.className = type === "fog" ? "nf-fog-title" : "nf-blackout-title";
-        title.src = type === "fog" ? "sub-images/Fog.png" : "sub-images/Blackout.png";
+        const isFog = type === "fog";
+        const isNullZone = type === "null-zone";
+        title.className = isFog ? "nf-fog-title" : isNullZone ? "nf-null-zone-title" : "nf-blackout-title";
+        title.src = isFog ? "sub-images/Fog.png" : isNullZone ? "sub-images/NULL-ZONE.png" : "sub-images/Blackout.png";
         title.alt = "";
         title.loading = "eager";
         title.decoding = "async";
@@ -857,7 +863,7 @@
         state.anomalyTitleTimer = window.setTimeout(() => {
             title.classList.remove("is-visible");
             state.anomalyTitleTimer = null;
-        }, 5400);
+        }, isNullZone ? 5000 : 5400);
     }
 
     function stopAnomalyPreview() {
@@ -876,7 +882,17 @@
         state.blackoutVignette?.remove();
         state.blackoutVignette = null;
         board.querySelectorAll(":scope > .test-space-square > .nf-blackout-shade").forEach(shade => shade.remove());
-        view.classList.remove("test-space-fog-active", "test-space-blackout-active");
+        board.querySelectorAll(":scope > .test-space-square.nf-null-zone-tile").forEach(square => {
+            square.classList.remove("nf-null-zone-tile", "nf-null-zone-core");
+            square.style.removeProperty("--nf-nz-depth");
+            square.style.removeProperty("--nf-nz-phase");
+            square.querySelector(":scope > .nf-null-zone-cell-shade")?.remove();
+        });
+        state.nullZoneFrame?.remove();
+        state.nullZoneFrame = null;
+        state.nullZoneScreenGlitch?.remove();
+        state.nullZoneScreenGlitch = null;
+        view.classList.remove("test-space-fog-active", "test-space-blackout-active", "test-space-null-zone-active");
         state.anomaly = null;
         updateBarrierControls();
     }
@@ -935,6 +951,71 @@
         showAnomalyTitle("blackout");
         updateBarrierControls();
         setStatus("FIELD ANOMALY · BLACKOUT preview active. The field, barriers and interface are dimmed; no match rules are changed.");
+    }
+
+
+    function startNullZonePreview() {
+        if (state.anomaly === "null-zone") {
+            stopAnomalyPreview();
+            setStatus("FIELD ANOMALY · NULL ZONE preview ended.");
+            return;
+        }
+        stopAnomalyPreview();
+        state.anomaly = "null-zone";
+        const centerRow = Math.floor(Math.random() * 12) + 4;
+        const centerCol = Math.floor(Math.random() * 12) + 4;
+
+        for (const square of boardSquares) {
+            const row = Number(square.dataset.row);
+            const col = Number(square.dataset.col);
+            const distance = Math.abs(row - centerRow) + Math.abs(col - centerCol);
+            if (distance > 4) continue;
+            square.classList.add("nf-null-zone-tile");
+            square.style.setProperty("--nf-nz-depth", (1 - distance * .052).toFixed(3));
+            square.style.setProperty("--nf-nz-phase", `${Math.floor(Math.random() * 1801) - 900}ms`);
+            if (distance === 0) square.classList.add("nf-null-zone-core");
+            const texture = document.createElement("span");
+            texture.className = "nf-null-zone-cell-shade";
+            texture.setAttribute("aria-hidden", "true");
+            texture.innerHTML = [
+                '<span class="nf-null-zone-cell-scan"></span>',
+                '<span class="nf-null-zone-cell-tear"></span>',
+                '<span class="nf-null-zone-cell-noise"></span>'
+            ].join("");
+            square.appendChild(texture);
+        }
+
+        const frame = document.createElement("div");
+        frame.className = "nf-null-zone-board-frame is-active";
+        frame.setAttribute("aria-hidden", "true");
+        frame.innerHTML = [
+            '<span class="nf-null-zone-frame-corner nf-null-zone-frame-corner--tl"></span>',
+            '<span class="nf-null-zone-frame-corner nf-null-zone-frame-corner--tr"></span>',
+            '<span class="nf-null-zone-frame-corner nf-null-zone-frame-corner--bl"></span>',
+            '<span class="nf-null-zone-frame-corner nf-null-zone-frame-corner--br"></span>',
+            '<span class="nf-null-zone-frame-tear"></span>'
+        ].join("");
+        board.appendChild(frame);
+        state.nullZoneFrame = frame;
+
+        const screenGlitch = document.createElement("div");
+        screenGlitch.className = "nf-null-zone-screen-glitch is-active";
+        screenGlitch.setAttribute("aria-hidden", "true");
+        screenGlitch.innerHTML = [
+            '<span class="nf-null-zone-screen-edge nf-null-zone-screen-edge--top"></span>',
+            '<span class="nf-null-zone-screen-edge nf-null-zone-screen-edge--right"></span>',
+            '<span class="nf-null-zone-screen-edge nf-null-zone-screen-edge--bottom"></span>',
+            '<span class="nf-null-zone-screen-edge nf-null-zone-screen-edge--left"></span>',
+            '<span class="nf-null-zone-screen-tear"></span>',
+            '<span class="nf-null-zone-screen-grain"></span>'
+        ].join("");
+        document.body.appendChild(screenGlitch);
+        state.nullZoneScreenGlitch = screenGlitch;
+
+        view.classList.add("test-space-null-zone-active");
+        showAnomalyTitle("null-zone");
+        updateBarrierControls();
+        setStatus("FIELD ANOMALY · NULL ZONE preview active. A random 41-tile region is covered with monochrome corruption; TEST SPACE unit rules remain unchanged.");
     }
 
     /* ---------------------- Navigation and event wiring ---------------------- */
