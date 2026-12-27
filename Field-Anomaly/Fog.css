@@ -3,6 +3,7 @@
    Dense, layered atmospheric fog with slow, irregular cloud drift.
    ================================================================ */
 
+/* The full-screen veil stays subtle; the uneven cloud banks create the actual depth. */
 .nf-fog-atmosphere {
     position: fixed;
     z-index: 10054;
@@ -11,9 +12,9 @@
     opacity: 0;
     pointer-events: none;
     background:
-        radial-gradient(ellipse 88% 70% at 49% 53%, rgba(218, 226, 230, .16), transparent 88%),
-        radial-gradient(ellipse 66% 55% at 12% 78%, rgba(185, 197, 202, .10), transparent 82%),
-        linear-gradient(112deg, rgba(185, 196, 201, .15), rgba(229, 234, 236, .105) 47%, rgba(176, 188, 194, .15));
+        radial-gradient(ellipse 68% 48% at 16% 22%, rgba(207, 217, 222, .10), transparent 82%),
+        radial-gradient(ellipse 76% 58% at 82% 76%, rgba(188, 201, 207, .095), transparent 84%),
+        linear-gradient(112deg, rgba(185, 196, 201, .075), rgba(229, 234, 236, .055) 47%, rgba(176, 188, 194, .085));
     transition: opacity 1.8s cubic-bezier(.2, .7, .2, 1);
     contain: paint;
     isolation: isolate;
@@ -29,50 +30,55 @@
     animation-play-state: paused;
 }
 .nf-fog-depth-back {
-    opacity: .78;
+    opacity: .82;
     background:
-        radial-gradient(ellipse 36% 22% at 12% 39%, rgba(222, 230, 233, .34), transparent 80%),
-        radial-gradient(ellipse 43% 24% at 63% 24%, rgba(216, 225, 229, .30), transparent 82%),
-        radial-gradient(ellipse 39% 22% at 88% 72%, rgba(224, 231, 233, .28), transparent 82%),
-        radial-gradient(ellipse 54% 25% at 33% 86%, rgba(199, 211, 216, .27), transparent 83%),
-        linear-gradient(166deg, transparent 35%, rgba(221, 229, 232, .11) 53%, transparent 72%);
-    filter: blur(26px);
-    animation: nf-fog-drift-back var(--nf-fog-back-duration, 30s) ease-in-out var(--nf-fog-back-delay, -5s) infinite alternate;
+        radial-gradient(ellipse 39% 24% at 8% 34%, rgba(222, 230, 233, .34), transparent 82%),
+        radial-gradient(ellipse 50% 27% at 39% 18%, rgba(216, 225, 229, .22), transparent 84%),
+        radial-gradient(ellipse 44% 29% at 76% 30%, rgba(224, 231, 233, .30), transparent 83%),
+        radial-gradient(ellipse 35% 23% at 96% 68%, rgba(224, 231, 233, .25), transparent 82%),
+        radial-gradient(ellipse 59% 26% at 29% 83%, rgba(199, 211, 216, .28), transparent 84%),
+        radial-gradient(ellipse 31% 18% at 64% 91%, rgba(211, 221, 225, .18), transparent 82%),
+        linear-gradient(166deg, transparent 30%, rgba(221, 229, 232, .095) 52%, transparent 73%);
+    filter: blur(24px);
+    animation: nf-fog-drift-back var(--nf-fog-back-duration, 34s) ease-in-out var(--nf-fog-back-delay, -5s) infinite alternate;
 }
 .nf-fog-depth-front {
+    opacity: .70;
+    background:
+        radial-gradient(ellipse 25% 17% at 20% 16%, rgba(239, 243, 244, .32), transparent 82%),
+        radial-gradient(ellipse 39% 20% at 53% 43%, rgba(232, 238, 240, .25), transparent 84%),
+        radial-gradient(ellipse 34% 18% at 82% 59%, rgba(232, 238, 240, .31), transparent 82%),
+        radial-gradient(ellipse 28% 17% at 7% 77%, rgba(220, 229, 232, .28), transparent 82%),
+        radial-gradient(ellipse 31% 16% at 97% 25%, rgba(231, 237, 239, .23), transparent 84%),
+        radial-gradient(ellipse 45% 19% at 47% 91%, rgba(220, 229, 232, .18), transparent 85%);
+    filter: blur(18px);
+    animation: nf-fog-drift-front var(--nf-fog-front-duration, 25s) ease-in-out var(--nf-fog-front-delay, -3s) infinite alternate;
+}
+/* Long, broken banks make the haze read as real low fog instead of neat circles. */
+.nf-fog-depth-low {
     opacity: .72;
     background:
-        radial-gradient(ellipse 27% 15% at 24% 18%, rgba(239, 243, 244, .35), transparent 80%),
-        radial-gradient(ellipse 37% 18% at 72% 56%, rgba(232, 238, 240, .30), transparent 82%),
-        radial-gradient(ellipse 32% 16% at 8% 79%, rgba(220, 229, 232, .30), transparent 80%),
-        radial-gradient(ellipse 24% 14% at 92% 33%, rgba(231, 237, 239, .23), transparent 82%);
-    filter: blur(19px);
-    animation: nf-fog-drift-front var(--nf-fog-front-duration, 22s) ease-in-out var(--nf-fog-front-delay, -3s) infinite alternate;
-}
-/* Low, elongated banks make the haze read as drifting ground fog, not blobs. */
-.nf-fog-depth-low {
-    opacity: .66;
-    background:
-        radial-gradient(ellipse 62% 12% at 18% 70%, rgba(218, 227, 230, .27), transparent 84%),
-        radial-gradient(ellipse 55% 10% at 77% 82%, rgba(231, 237, 239, .25), transparent 84%),
-        radial-gradient(ellipse 48% 9% at 51% 46%, rgba(218, 227, 230, .19), transparent 86%),
-        linear-gradient(178deg, transparent 42%, rgba(223, 231, 234, .12) 58%, transparent 73%);
-    filter: blur(15px);
-    animation: nf-fog-drift-low var(--nf-fog-low-duration, 17s) ease-in-out var(--nf-fog-low-delay, -4s) infinite alternate;
+        radial-gradient(ellipse 67% 13% at 15% 70%, rgba(218, 227, 230, .30), transparent 86%),
+        radial-gradient(ellipse 48% 10% at 43% 56%, rgba(231, 237, 239, .17), transparent 87%),
+        radial-gradient(ellipse 61% 12% at 83% 79%, rgba(231, 237, 239, .28), transparent 86%),
+        radial-gradient(ellipse 38% 9% at 68% 37%, rgba(218, 227, 230, .19), transparent 88%),
+        linear-gradient(178deg, transparent 39%, rgba(223, 231, 234, .095) 57%, transparent 74%);
+    filter: blur(14px);
+    animation: nf-fog-drift-low var(--nf-fog-low-duration, 20s) ease-in-out var(--nf-fog-low-delay, -4s) infinite alternate;
 }
 .nf-fog-grain {
     position: absolute;
     inset: 0;
     display: block;
-    opacity: .10;
+    opacity: .075;
     pointer-events: none;
     background:
-        radial-gradient(ellipse at 17% 28%, rgba(255, 255, 255, .29) 0 1px, transparent 2px),
-        radial-gradient(ellipse at 73% 66%, rgba(255, 255, 255, .22) 0 1px, transparent 2px),
-        radial-gradient(ellipse at 42% 83%, rgba(255, 255, 255, .20) 0 1px, transparent 2px),
-        linear-gradient(180deg, rgba(228, 234, 236, .075), transparent 42%, rgba(218, 225, 228, .09));
+        radial-gradient(ellipse at 17% 28%, rgba(255, 255, 255, .25) 0 1px, transparent 2px),
+        radial-gradient(ellipse at 73% 66%, rgba(255, 255, 255, .18) 0 1px, transparent 2px),
+        radial-gradient(ellipse at 42% 83%, rgba(255, 255, 255, .16) 0 1px, transparent 2px),
+        linear-gradient(180deg, rgba(228, 234, 236, .055), transparent 42%, rgba(218, 225, 228, .065));
     background-size: 173px 149px, 211px 197px, 263px 223px, 100% 100%;
-    animation: nf-fog-grain-shift var(--nf-fog-grain-duration, 40s) linear infinite;
+    animation: nf-fog-grain-shift var(--nf-fog-grain-duration, 44s) linear infinite;
     animation-play-state: paused;
 }
 
@@ -82,7 +88,7 @@
     will-change: transform;
 }
 
-/* Board-local haze is denser so the anomaly is immediately readable in play. */
+/* Board fog is split into independent banks, so density varies across the squares. */
 .nf-fog-board-haze {
     position: absolute;
     z-index: 3;
@@ -91,58 +97,126 @@
     opacity: 0;
     pointer-events: none;
     background:
-        radial-gradient(ellipse 76% 58% at 50% 48%, rgba(221, 229, 232, .22), transparent 82%),
-        linear-gradient(180deg, rgba(208, 219, 223, .19), rgba(225, 233, 235, .105) 54%, rgba(198, 211, 215, .20));
+        radial-gradient(ellipse 58% 44% at 20% 28%, rgba(213, 222, 226, .12), transparent 83%),
+        radial-gradient(ellipse 64% 52% at 83% 76%, rgba(196, 208, 213, .15), transparent 85%),
+        linear-gradient(180deg, rgba(208, 219, 223, .075), rgba(225, 233, 235, .045) 54%, rgba(198, 211, 215, .09));
     transition: opacity 1.9s ease;
     contain: paint;
+    isolation: isolate;
 }
-.nf-fog-board-haze::before,
-.nf-fog-board-haze::after {
+.nf-fog-board-cloud {
     position: absolute;
-    inset: -30% -18%;
-    content: "";
+    inset: -24%;
+    display: block;
+    border-radius: 48%;
     pointer-events: none;
-    border-radius: 50%;
-    will-change: auto;
+    transform: translate3d(0, 0, 0);
     animation-play-state: paused;
 }
-.nf-fog-board-haze::before {
-    opacity: .62;
+.nf-fog-board-cloud--far {
+    opacity: .58;
     background:
-        radial-gradient(ellipse 44% 19% at 22% 43%, rgba(232, 238, 240, .30), transparent 80%),
-        radial-gradient(ellipse 39% 17% at 74% 61%, rgba(224, 233, 235, .29), transparent 82%),
-        radial-gradient(ellipse 48% 15% at 48% 87%, rgba(213, 224, 228, .20), transparent 84%);
-    filter: blur(21px);
-    animation: nf-fog-board-drift-a 25s ease-in-out infinite alternate;
+        radial-gradient(ellipse 47% 25% at 12% 34%, rgba(230, 237, 239, .33), transparent 84%),
+        radial-gradient(ellipse 55% 28% at 49% 20%, rgba(217, 227, 231, .24), transparent 86%),
+        radial-gradient(ellipse 51% 24% at 88% 51%, rgba(229, 236, 238, .32), transparent 85%),
+        radial-gradient(ellipse 64% 25% at 32% 88%, rgba(205, 217, 222, .28), transparent 86%);
+    filter: blur(25px);
+    animation: nf-fog-board-far var(--nf-fog-far-duration, 48s) ease-in-out var(--nf-fog-far-delay, -9s) infinite alternate;
 }
-.nf-fog-board-haze::after {
-    opacity: .48;
+.nf-fog-board-cloud--middle {
+    opacity: .68;
     background:
-        radial-gradient(ellipse 34% 15% at 37% 25%, rgba(239, 243, 244, .29), transparent 82%),
-        radial-gradient(ellipse 42% 17% at 83% 81%, rgba(218, 227, 230, .27), transparent 82%),
-        linear-gradient(174deg, transparent 38%, rgba(230, 237, 239, .14) 57%, transparent 74%);
-    filter: blur(17px);
-    animation: nf-fog-board-drift-b 32s ease-in-out infinite alternate;
+        radial-gradient(ellipse 33% 20% at 21% 24%, rgba(239, 244, 245, .43), transparent 82%),
+        radial-gradient(ellipse 45% 24% at 58% 46%, rgba(224, 233, 236, .37), transparent 84%),
+        radial-gradient(ellipse 39% 21% at 91% 75%, rgba(234, 241, 243, .38), transparent 83%),
+        radial-gradient(ellipse 48% 18% at 8% 82%, rgba(207, 220, 224, .32), transparent 85%),
+        radial-gradient(ellipse 26% 15% at 72% 12%, rgba(231, 239, 241, .26), transparent 84%);
+    filter: blur(20px);
+    animation: nf-fog-board-middle var(--nf-fog-middle-duration, 34s) ease-in-out var(--nf-fog-middle-delay, -6s) infinite alternate;
+}
+.nf-fog-board-cloud--near {
+    opacity: .56;
+    background:
+        radial-gradient(ellipse 29% 17% at 35% 39%, rgba(244, 247, 248, .42), transparent 82%),
+        radial-gradient(ellipse 36% 16% at 77% 58%, rgba(235, 242, 244, .40), transparent 82%),
+        radial-gradient(ellipse 43% 15% at 15% 74%, rgba(219, 230, 233, .38), transparent 84%),
+        radial-gradient(ellipse 24% 14% at 94% 19%, rgba(241, 245, 246, .28), transparent 83%);
+    filter: blur(15px);
+    animation: nf-fog-board-near var(--nf-fog-near-duration, 27s) ease-in-out var(--nf-fog-near-delay, -3s) infinite alternate;
+}
+.nf-fog-board-cloud--wisps {
+    opacity: .52;
+    background:
+        radial-gradient(ellipse 70% 10% at 20% 48%, rgba(237, 243, 245, .29), transparent 88%),
+        radial-gradient(ellipse 58% 9% at 78% 31%, rgba(234, 241, 243, .28), transparent 88%),
+        radial-gradient(ellipse 62% 11% at 55% 83%, rgba(219, 230, 234, .27), transparent 89%),
+        linear-gradient(173deg, transparent 38%, rgba(231, 238, 240, .12) 51%, transparent 64%);
+    filter: blur(11px);
+    animation: nf-fog-board-wisps var(--nf-fog-wisps-duration, 21s) ease-in-out var(--nf-fog-wisps-delay, -5s) infinite alternate;
 }
 .nf-fog-board-haze.is-active { opacity: 1; }
-.nf-fog-board-haze.is-active::before,
-.nf-fog-board-haze.is-active::after { animation-play-state: running; will-change: transform; }
+.nf-fog-board-haze.is-active .nf-fog-board-cloud {
+    animation-play-state: running;
+    will-change: transform;
+}
 body.nf-fog-active #chessboard { filter: saturate(.86) contrast(.93) brightness(1.035); }
 
 @keyframes nf-fog-drift-back {
-    0% { transform: translate3d(-3.5%, -1.8%, 0) scale(1.01) rotate(-.7deg); }
+    0% { opacity: .76; transform: translate3d(-2.8%, -1.2%, 0) scale(1.015) rotate(-.35deg); }
+    37% { opacity: .84; transform: translate3d(.8%, .9%, 0) scale(1.03) rotate(.15deg); }
+    71% { opacity: .79; transform: translate3d(3.1%, -.8%, 0) scale(1.02) rotate(.38deg); }
+    100% { opacity: .82; transform: translate3d(-.5%, 1.7%, 0) scale(1.035) rotate(-.15deg); }
+}
+@keyframes nf-fog-drift-front {
+    0% { opacity: .65; transform: translate3d(2.4%, 1.4%, 0) scale(1.02); }
+    34% { opacity: .72; transform: translate3d(-1.4%, -.9%, 0) scale(1.005); }
+    69% { opacity: .67; transform: translate3d(-3.2%, 1.2%, 0) scale(1.035); }
+    100% { opacity: .70; transform: translate3d(1.1%, -1.5%, 0) scale(1.015); }
+}
+@keyframes nf-fog-drift-low {
+    0% { opacity: .66; transform: translate3d(-3.8%, 1.5%, 0) scale(1.01); }
+    46% { opacity: .75; transform: translate3d(1.2%, -.6%, 0) scale(1.035); }
+    100% { opacity: .68; transform: translate3d(4.2%, 1.1%, 0) scale(1.02); }
+}
+@keyframes nf-fog-grain-shift {
+    from { transform: translate3d(0, 0, 0); }
+    to { transform: translate3d(36px, -24px, 0); }
+}
+@keyframes nf-fog-board-far {
+    0% { opacity: .52; transform: translate3d(-2.6%, 1.1%, 0) scale(1.01) rotate(-.25deg); }
+    52% { opacity: .61; transform: translate3d(1.5%, -.8%, 0) scale(1.035) rotate(.12deg); }
+    100% { opacity: .55; transform: translate3d(3.1%, 1.4%, 0) scale(1.02) rotate(.28deg); }
+}
+@keyframes nf-fog-board-middle {
+    0% { opacity: .61; transform: translate3d(2.8%, -1.5%, 0) scale(1.02); }
+    43% { opacity: .72; transform: translate3d(-1.2%, .8%, 0) scale(1.04); }
+    100% { opacity: .64; transform: translate3d(-3.2%, 1.8%, 0) scale(1.015); }
+}
+@keyframes nf-fog-board-near {
+    0% { opacity: .50; transform: translate3d(-3.2%, 1.8%, 0) scale(1.015); }
+    39% { opacity: .62; transform: translate3d(.9%, -.9%, 0) scale(1.045); }
+    100% { opacity: .53; transform: translate3d(3.8%, -.4%, 0) scale(1.025); }
+}
+@keyframes nf-fog-board-wisps {
+    0% { opacity: .45; transform: translate3d(3.5%, .8%, 0) scale(1.01) skewX(-.3deg); }
+    48% { opacity: .56; transform: translate3d(-.8%, -1.1%, 0) scale(1.03) skewX(.2deg); }
+    100% { opacity: .47; transform: translate3d(-4%, 1.2%, 0) scale(1.015) skewX(-.15deg); }
+}
+
+@keyframes nf-fog-drift-back {
+    0% { opacity: .76; transform: translate3d(-3.5%, -1.8%, 0) scale(1.01) rotate(-.7deg); }
     38% { transform: translate3d(1.2%, 1.1%, 0) scale(1.035) rotate(.2deg); }
     72% { transform: translate3d(3.8%, -1.2%, 0) scale(1.02) rotate(.65deg); }
     100% { transform: translate3d(-.6%, 2.2%, 0) scale(1.045) rotate(-.25deg); }
 }
 @keyframes nf-fog-drift-front {
-    0% { transform: translate3d(3.2%, 1.8%, 0) scale(1.025); }
+    0% { opacity: .65; transform: translate3d(3.2%, 1.8%, 0) scale(1.025); }
     32% { transform: translate3d(-1.8%, -1.2%, 0) scale(1.005); }
     68% { transform: translate3d(-4.1%, 1.6%, 0) scale(1.045); }
     100% { transform: translate3d(1.4%, -2.1%, 0) scale(1.02); }
 }
 @keyframes nf-fog-drift-low {
-    0% { transform: translate3d(-5%, 2.2%, 0) scale(1.01); }
+    0% { opacity: .66; transform: translate3d(-5%, 2.2%, 0) scale(1.01); }
     44% { transform: translate3d(1.5%, -.8%, 0) scale(1.045); }
     100% { transform: translate3d(5.5%, 1.5%, 0) scale(1.025); }
 }
@@ -337,8 +411,7 @@ body.nf-fog-active #chessboard { filter: saturate(.86) contrast(.93) brightness(
     .nf-fog-title { transition-duration: .45s; }
     .nf-fog-depth,
     .nf-fog-grain,
-    .nf-fog-board-haze::before,
-    .nf-fog-board-haze::after { animation: none !important; }
+    .nf-fog-board-cloud { animation: none !important; }
     .nf-fog-title.is-visible {
         animation: none !important;
         opacity: .98;
