@@ -488,3 +488,27 @@ body.nf-null-zone-center-selecting #chessboard .board-square:hover {
     .nf-null-zone-screen-glitch::before,
     .nf-null-zone-screen-glitch::after { animation: none !important; }
 }
+
+
+/* NULL ZONE readability pass: keep the board visible during the anomaly.
+   The zone itself is untouched; only board-wide and screen-wide overlays
+   are reduced. Fixed opacity overrides the stronger opacity values in the
+   keyframes, while their small transform jitter remains composited. */
+.nf-null-zone-board-frame {
+    background: rgba(0, 0, 0, .018) !important;
+}
+.nf-null-zone-board-frame::before {
+    opacity: .10 !important;
+}
+.nf-null-zone-board-frame::after {
+    opacity: .12 !important;
+}
+.nf-null-zone-screen-glitch {
+    background: transparent !important;
+}
+.nf-null-zone-screen-glitch::before {
+    opacity: .075 !important;
+}
+.nf-null-zone-screen-glitch::after {
+    opacity: .09 !important;
+}
