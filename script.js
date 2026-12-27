@@ -5002,7 +5002,8 @@
 
     window.addEventListener("nullfield:fogchange", event => {
         if (event.detail?.active) {
-            setBoardHint(`FIELD ANOMALY · FOG — every attack has a 25% chance to hit. Missed attacks deal no damage. ${event.detail?.durationTurns ?? 8} turns remaining at activation.`);
+            const hitPercent = Math.round((Number(event.detail?.hitChance) || 0.35) * 100);
+            setBoardHint(`FIELD ANOMALY · FOG — every attack has a ${hitPercent}% chance to hit. Missed attacks deal no damage. ${event.detail?.durationTurns ?? 8} turns remaining at activation.`);
         } else {
             setBoardHint("FOG dissipated. Attack accuracy has returned to normal.");
         }
