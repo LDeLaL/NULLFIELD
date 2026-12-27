@@ -69,6 +69,8 @@
         blackoutOverlay: null,
         blackoutVignette: null,
         nullZoneFrame: null,
+        nullZoneCenterMode: false,
+        nullZoneCenter: null,
         nullZoneScreenGlitch: null,
         vertexLayer: null,
         draftSvg: null
@@ -364,6 +366,14 @@
         const col = Number(square.dataset.col);
         const existing = unitAt(row, col);
         const key = positionKey(row, col);
+
+        if (state.nullZoneCenterMode) {
+            state.nullZoneCenter = { row, col };
+            state.nullZoneCenterMode = false;
+            nullZoneButton?.setAttribute("aria-pressed", "true");
+            startNullZonePreview(state.nullZoneCenter);
+            return;
+        }
 
         if (state.mode === "barrier") {
             setStatus("BARRIER EDITOR · Select the small intersections on the board, not the squares.");
@@ -867,6 +877,7 @@
     }
 
     function stopAnomalyPreview() {
+        state.nullZoneCenterMode = false;
         if (state.anomalyTitleTimer !== null) {
             window.clearTimeout(state.anomalyTitleTimer);
             state.anomalyTitleTimer = null;
@@ -954,7 +965,7 @@
     }
 
 
-    function startNullZonePreview() {
+    function startNullZonePreview(chosenCenter = null) {
         if (state.anomaly === "null-zone") {
             stopAnomalyPreview();
             setStatus("FIELD ANOMALY · NULL ZONE preview ended.");
@@ -962,8 +973,8 @@
         }
         stopAnomalyPreview();
         state.anomaly = "null-zone";
-        const centerRow = Math.floor(Math.random() * 12) + 4;
-        const centerCol = Math.floor(Math.random() * 12) + 4;
+        const centerRow = chosenCenter?.row ?? (Math.floor(Math.random() * 12) + 4);
+        const centerCol = chosenCenter?.col ?? (Math.floor(Math.random() * 12) + 4);
 
         for (const square of boardSquares) {
             const row = Number(square.dataset.row);
@@ -1015,7 +1026,7 @@
         view.classList.add("test-space-null-zone-active");
         showAnomalyTitle("null-zone");
         updateBarrierControls();
-        setStatus("FIELD ANOMALY · NULL ZONE preview active. A random 41-tile region is covered with monochrome corruption; TEST SPACE unit rules remain unchanged.");
+        setStatus(`FIELD ANOMALY · NULL ZONE preview active · CENTER ${coordinate(centerRow, centerCol)}. Click NULL ZONE again to choose another centre.`);
     }
 
     /* ---------------------- Navigation and event wiring ---------------------- */
@@ -1077,6 +1088,19 @@
     });
     fogButton?.addEventListener("click", startFogPreview);
     blackoutButton?.addEventListener("click", startBlackoutPreview);
+    nullZoneButton?.addEventListener("click", () => {
+        if (state.anomaly === "null-zone") {
+            stopAnomalyPreview();
+            state.nullZoneCenterMode = false;
+            setStatus("NULL ZONE preview ended.");
+            return;
+        }
+        stopAnomalyPreview();
+        state.nullZoneCenterMode = true;
+        state.mode = "place";
+        setStatus("NULL ZONE · Click any board square to set its centre. The diamond is clipped naturally at board edges.");
+        selectedHint.textContent = "Click a board square to choose the NULL ZONE centre.";
+    });
 
     createBoard();
     renderPieceList();
