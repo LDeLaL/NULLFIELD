@@ -184,18 +184,19 @@
         if (!cheatEnabled) closeFieldAnomalyMenu();
         if (blackoutOption) {
             const fogActive = Boolean(window.NULLFIELD_FOG?.isActive?.());
+            const nullZoneActive = Boolean(window.NULLFIELD_NULL_ZONE?.isActive?.());
             blackoutOption.classList.toggle("is-active", active);
             blackoutOption.querySelector("strong").textContent = active ? "END BLACKOUT" : "BLACKOUT";
             blackoutOption.querySelector("small").textContent = active
                 ? `${remainingTurns} TURN${remainingTurns === 1 ? "" : "S"} REMAINING · SELECT TO END`
-                : fogActive
-                    ? "Unavailable while FOG is active"
+                : fogActive || nullZoneActive
+                    ? `Unavailable while ${fogActive ? "FOG" : "NULL ZONE"} is active`
                     : "Darken the field and restrict movement";
             blackoutOption.querySelector(".nf-field-anomaly-option-state").textContent = active ? "■" : "↗";
             blackoutOption.setAttribute("aria-label", active ? "End Blackout" : "Start Blackout");
-            blackoutOption.disabled = !active && (getState()?.phase !== "PLAY" || fogActive);
+            blackoutOption.disabled = !active && (getState()?.phase !== "PLAY" || fogActive || nullZoneActive);
         }
-        fieldAnomalyToggle?.classList.toggle("is-active", active || Boolean(window.NULLFIELD_FOG?.isActive?.()));
+        fieldAnomalyToggle?.classList.toggle("is-active", active || Boolean(window.NULLFIELD_FOG?.isActive?.()) || Boolean(window.NULLFIELD_NULL_ZONE?.isActive?.()));
     }
 
     function notifyStateChange(isActive, durationTurns = 0, reason = "") {
@@ -297,7 +298,7 @@
     function startBlackout(origin = "random", bypassCooldown = false) {
         if (active || !matchIsRunning()) return false;
         if (!bypassCooldown && cooldownTurns > 0) return false;
-        if (window.NULLFIELD_FOG?.isActive?.()) return false;
+        if (window.NULLFIELD_FOG?.isActive?.() || window.NULLFIELD_NULL_ZONE?.isActive?.()) return false;
 
         active = true;
         source = origin;
@@ -355,7 +356,7 @@
 
     function checkForRandomBlackout() {
         if (active || !matchIsRunning() || cooldownTurns > 0) return false;
-        if (window.NULLFIELD_FOG?.isActive?.()) return false;
+        if (window.NULLFIELD_FOG?.isActive?.() || window.NULLFIELD_NULL_ZONE?.isActive?.()) return false;
         if (Math.random() < CONFIG.chancePerTurn) return startBlackout("random");
         return false;
     }
@@ -394,6 +395,7 @@
     window.addEventListener("nullfield:turnchange", handleTurnChange);
     window.addEventListener("nullfield:cheatchange", refreshFieldAnomalyControl);
     window.addEventListener("nullfield:fogchange", refreshFieldAnomalyControl);
+    window.addEventListener("nullfield:nullzonechange", refreshFieldAnomalyControl);
     window.addEventListener("nullfield:gameover", () => {
         if (active) stopBlackout("game-over", false);
     });
