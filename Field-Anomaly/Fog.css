@@ -427,3 +427,58 @@ body.nf-fog-active #chessboard { filter: saturate(.86) contrast(.93) brightness(
 
 /* TEST SPACE uses the same fog layers, confined to its preview board. */
 .test-space-fog-atmosphere { z-index: 10054; }
+
+/* Calm title treatment: a small, smooth settle and fade, with no bounce or blur burst. */
+.nf-fog-title {
+    opacity: 0 !important;
+    transform: translate3d(-50%, -12px, 0) !important;
+    filter: none !important;
+    transition: opacity .9s cubic-bezier(.22,.61,.36,1), transform .9s cubic-bezier(.22,.61,.36,1) !important;
+    will-change: auto;
+}
+.nf-fog-title.is-visible {
+    opacity: .96 !important;
+    transform: translate3d(-50%, 0, 0) !important;
+    animation: none !important;
+}
+
+/* Keep the fog uneven and soft while reducing large blurred surfaces. */
+.nf-fog-atmosphere {
+    background:
+        radial-gradient(ellipse 66% 38% at 18% 32%, rgba(207,217,222,.13), transparent 84%),
+        radial-gradient(ellipse 72% 44% at 82% 72%, rgba(188,201,207,.12), transparent 86%),
+        linear-gradient(112deg, rgba(185,196,201,.045), rgba(229,234,236,.035) 48%, rgba(176,188,194,.05));
+}
+.nf-fog-depth { inset: -16%; filter: none !important; }
+.nf-fog-depth-back {
+    opacity: .78;
+    background:
+        radial-gradient(ellipse 46% 25% at 9% 33%, rgba(222,230,233,.28), transparent 84%),
+        radial-gradient(ellipse 54% 27% at 42% 18%, rgba(216,225,229,.20), transparent 86%),
+        radial-gradient(ellipse 48% 27% at 83% 67%, rgba(224,231,233,.25), transparent 85%),
+        linear-gradient(176deg, transparent 38%, rgba(211,221,225,.07) 62%, transparent 78%);
+}
+.nf-fog-depth-front {
+    opacity: .58;
+    background:
+        radial-gradient(ellipse 34% 18% at 22% 76%, rgba(235,241,243,.22), transparent 86%),
+        radial-gradient(ellipse 42% 21% at 72% 39%, rgba(229,236,238,.20), transparent 86%),
+        radial-gradient(ellipse 49% 17% at 89% 85%, rgba(218,228,232,.18), transparent 88%);
+}
+.nf-fog-board-cloud { inset: -15%; filter: none !important; }
+.nf-fog-board-cloud--far {
+    opacity: .52;
+    background:
+        radial-gradient(ellipse 48% 26% at 13% 34%, rgba(230,237,239,.28), transparent 85%),
+        radial-gradient(ellipse 56% 28% at 82% 63%, rgba(217,227,231,.23), transparent 87%),
+        radial-gradient(ellipse 47% 23% at 35% 90%, rgba(205,217,222,.21), transparent 87%);
+}
+.nf-fog-board-cloud--middle {
+    opacity: .60;
+    background:
+        radial-gradient(ellipse 36% 22% at 21% 24%, rgba(239,244,245,.30), transparent 84%),
+        radial-gradient(ellipse 48% 24% at 63% 55%, rgba(224,233,236,.27), transparent 86%),
+        radial-gradient(ellipse 42% 19% at 91% 80%, rgba(207,220,224,.24), transparent 86%);
+}
+body.nf-critical-performance .nf-fog-depth,
+body.nf-critical-performance .nf-fog-board-cloud { animation: none !important; }
