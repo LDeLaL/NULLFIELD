@@ -134,6 +134,9 @@
     // ---------- Basic helpers ----------
     const isValidTeam = team => team === "WHITE" || team === "BLACK";
     const isBlackoutActive = () => Boolean(window.NULLFIELD_BLACKOUT?.isActive?.());
+    const isUnitInNullZone = unit => Boolean(
+        unit && window.NULLFIELD_NULL_ZONE?.contains?.(Number(unit.row), Number(unit.col))
+    );
     const doesFogAttackHit = (attacker, target, damage = 0, attackName = "ATTACK") => {
         const fog = window.NULLFIELD_FOG;
         if (!fog?.isActive?.()) return true;
@@ -607,6 +610,14 @@
     }
 
     function getProjectQButtonState(entity, ability) {
+        if (entity && !entity.isPreview && isUnitInNullZone(entity)) {
+            return {
+                text: "NULL ZONE · LOCKED",
+                disabled: true,
+                armed: false,
+                status: "This unit is sealed inside NULL ZONE. Movement and tactical abilities are unavailable until the region collapses."
+            };
+        }
         const isQu = ability === "qu";
         const pendingId = getPendingUnitId(
             isQu ? "pendingProjectQQuUnitId" : "pendingProjectQXuUnitId",
@@ -668,6 +679,14 @@
     }
 
     function getTacticalAbilityState(entity) {
+        if (entity && !entity.isPreview && isUnitInNullZone(entity)) {
+            return {
+                text: "NULL ZONE · LOCKED",
+                disabled: true,
+                armed: false,
+                status: "This unit is sealed inside NULL ZONE. It cannot move or use tactical abilities until the region collapses."
+            };
+        }
         const pieceId = getNormalizedPieceId(entity);
         if (pieceId === "kilikal") return getKillustButtonState(entity);
         if (pieceId === "lumin") return getSolvernButtonState(entity);
@@ -790,6 +809,10 @@
         }
         const unit = gameState.units.find(candidate => candidate.id === unitId);
         if (!unit || unit.pieceId !== "raes" || unit.hardcoreArmed) return false;
+        if (isUnitInNullZone(unit)) {
+            setBoardHint("NULL ZONE has sealed this Raes. HARDCORE is unavailable until the region collapses.");
+            return false;
+        }
 
         if (gameState.phase !== "PLAY" || unit.team !== gameState.currentTurn || !canUseAction("move", unit.team)) {
             setBoardHint("HARDCORE can only be activated for your Raes during your turn when an action is available.");
@@ -831,6 +854,10 @@
         }
         const unit = gameState.units.find(candidate => candidate.id === unitId);
         if (!unit || unit.pieceId !== "kilikal" || unit.killustActive) return false;
+        if (isUnitInNullZone(unit)) {
+            setBoardHint("NULL ZONE has sealed this Kilikal. KILLUST is unavailable until the region collapses.");
+            return false;
+        }
 
         if (gameState.phase !== "PLAY" || unit.team !== gameState.currentTurn || !canUseAction("move", unit.team)) {
             setBoardHint("KILLUST can only be activated for your Kilikal during its turn when an action is available.");
@@ -873,6 +900,10 @@
         }
         const unit = gameState.units.find(candidate => candidate.id === unitId);
         if (!unit || unit.pieceId !== "lumin") return false;
+        if (isUnitInNullZone(unit)) {
+            setBoardHint("NULL ZONE has sealed this Lumin. SOLVERN is unavailable until the region collapses.");
+            return false;
+        }
 
         if (gameState.phase !== "PLAY" || unit.team !== gameState.currentTurn || !canUseAction("move", unit.team)) {
             setBoardHint("SOLVERN can only be activated for your Lumin during your turn when a move action is available.");
@@ -998,6 +1029,10 @@
         }
         const unit = gameState.units.find(candidate => candidate.id === unitId);
         if (!unit || unit.pieceId !== "lagaxy") return false;
+        if (isUnitInNullZone(unit)) {
+            setBoardHint("NULL ZONE has sealed this Lagaxy. TELEPORT is unavailable until the region collapses.");
+            return false;
+        }
 
         if (getPendingUnitId("pendingLagaxyTeleportUnitId", unit.team) === unit.id) {
             clearPendingUnitId("pendingLagaxyTeleportUnitId", unit.team, unit.id);
@@ -1051,7 +1086,7 @@
     }
 
     function performLagaxyTeleport(unit, row, col) {
-        if (isBlackoutActive() || !unit || unit.pieceId !== "lagaxy" ||
+        if (isBlackoutActive() || !unit || isUnitInNullZone(unit) || unit.pieceId !== "lagaxy" ||
             getPendingUnitId("pendingLagaxyTeleportUnitId", unit.team) !== unit.id) return false;
         if (gameState.phase !== "PLAY" || unit.team !== gameState.currentTurn) return false;
         if (!containsPosition(getLagaxyTeleportTargets(unit), row, col)) {
@@ -1180,6 +1215,10 @@
         }
         const unit = gameState.units.find(candidate => candidate.id === unitId);
         if (!unit || unit.pieceId !== "fipler") return false;
+        if (isUnitInNullZone(unit)) {
+            setBoardHint("NULL ZONE has sealed this Fipler. HYPER SHOT is unavailable until the region collapses.");
+            return false;
+        }
 
         if (getPendingUnitId("pendingFiplerShotUnitId", unit.team) === unit.id) {
             clearPendingUnitId("pendingFiplerShotUnitId", unit.team, unit.id);
@@ -1440,7 +1479,7 @@
     }
 
     function performFiplerHyperShot(unit, row, col) {
-        if (isBlackoutActive() || !unit || unit.pieceId !== "fipler" ||
+        if (isBlackoutActive() || !unit || isUnitInNullZone(unit) || unit.pieceId !== "fipler" ||
             getPendingUnitId("pendingFiplerShotUnitId", unit.team) !== unit.id) return false;
         if (gameState.phase !== "PLAY" || unit.team !== gameState.currentTurn) return false;
 
@@ -1535,6 +1574,10 @@
         }
         const unit = gameState.units.find(candidate => candidate.id === unitId);
         if (!unit || unit.pieceId !== "projectq") return false;
+        if (isUnitInNullZone(unit)) {
+            setBoardHint("NULL ZONE has sealed Project. Q. QU and XU are unavailable until the region collapses.");
+            return false;
+        }
 
         if (getPendingUnitId("pendingProjectQQuUnitId", unit.team) === unit.id) {
             clearPendingUnitId("pendingProjectQQuUnitId", unit.team, unit.id);
@@ -1585,7 +1628,7 @@
     }
 
     function performProjectQQu(unit, row, col) {
-        if (isBlackoutActive() || !unit || unit.pieceId !== "projectq" ||
+        if (isBlackoutActive() || !unit || isUnitInNullZone(unit) || unit.pieceId !== "projectq" ||
             getPendingUnitId("pendingProjectQQuUnitId", unit.team) !== unit.id) return false;
         if (gameState.phase !== "PLAY" || unit.team !== gameState.currentTurn) return false;
         if (!containsPosition(getProjectQQuTargets(unit), row, col)) {
@@ -1644,6 +1687,10 @@
         }
         const unit = gameState.units.find(candidate => candidate.id === unitId);
         if (!unit || unit.pieceId !== "projectq") return false;
+        if (isUnitInNullZone(unit)) {
+            setBoardHint("NULL ZONE has sealed Project. Q. QU and XU are unavailable until the region collapses.");
+            return false;
+        }
 
         if (getPendingUnitId("pendingProjectQXuUnitId", unit.team) === unit.id) {
             clearPendingUnitId("pendingProjectQXuUnitId", unit.team, unit.id);
@@ -1694,7 +1741,7 @@
     }
 
     function performProjectQXu(unit, row, col) {
-        if (isBlackoutActive() || !unit || unit.pieceId !== "projectq" ||
+        if (isBlackoutActive() || !unit || isUnitInNullZone(unit) || unit.pieceId !== "projectq" ||
             getPendingUnitId("pendingProjectQXuUnitId", unit.team) !== unit.id) return false;
         if (gameState.phase !== "PLAY" || unit.team !== gameState.currentTurn) return false;
         if (!containsPosition(getProjectQXuTargets(unit), row, col)) {
@@ -1749,6 +1796,10 @@
         }
         const unit = gameState.units.find(candidate => candidate.id === unitId);
         if (!unit || unit.pieceId !== "chromemac") return false;
+        if (isUnitInNullZone(unit)) {
+            setBoardHint("NULL ZONE has sealed this ChromeMAC. ENFUSE is unavailable until the region collapses.");
+            return false;
+        }
 
         if (gameState.phase !== "PLAY" || unit.team !== gameState.currentTurn || !canUseAction("move", unit.team)) {
             setBoardHint("ENFUSE can only be activated for your ChromeMAC during its team's turn when a move action is available.");
@@ -1865,7 +1916,7 @@
             return false;
         }
         const unit = gameState.units.find(candidate => candidate.id === unitId);
-        if (!unit || isComputerTurn(gameState.currentTurn)) return false;
+        if (!unit || isUnitInNullZone(unit) || isComputerTurn(gameState.currentTurn)) return false;
         if (unit.pieceId === "kilikal") return activateKillust(unitId);
         if (unit.pieceId === "raes") return activateHardcore(unitId);
         if (unit.pieceId === "lumin") return activateSolvern(unitId);
@@ -1929,7 +1980,7 @@
     }
 
     function showTacticalPopup(unit, square) {
-        if (isBlackoutActive() || !hasTacticalAbility(unit) || !elements.tacticalPopup) {
+        if (isBlackoutActive() || isUnitInNullZone(unit) || !hasTacticalAbility(unit) || !elements.tacticalPopup) {
             hideTacticalPopup();
             return;
         }
@@ -2946,6 +2997,7 @@
     }
 
     function getPieceTargets(unit, targetType, includeBarrierBlockedTargets = false) {
+        if (!unit || isUnitInNullZone(unit)) return [];
         if (isBlackoutActive()) {
             return BLACKOUT_ADJACENT_DIRECTIONS
                 .map(([dr, dc]) => ({ row: unit.row + dr, col: unit.col + dc }))
@@ -2970,7 +3022,7 @@
     }
 
     function getLegalTargets(unit) {
-        if (!unit || unit.team !== gameState.currentTurn || !canUseAction("move", unit.team)) {
+        if (!unit || isUnitInNullZone(unit) || unit.team !== gameState.currentTurn || !canUseAction("move", unit.team)) {
             return { moves: [], attacks: [] };
         }
         const moveSet = getPieceTargets(unit, "move");
@@ -3039,7 +3091,8 @@
         const activeTeam = gameState.currentTurn;
         const getPendingUnit = stateKey => {
             const pendingId = getPendingUnitId(stateKey, activeTeam);
-            return gameState.units.find(unit => unit.id === pendingId && unit.team === activeTeam) || null;
+            const unit = gameState.units.find(candidate => candidate.id === pendingId && candidate.team === activeTeam) || null;
+            return unit && !isUnitInNullZone(unit) ? unit : null;
         };
         const lagaxyPendingUnit = getPendingUnit("pendingLagaxyTeleportUnitId");
         const targetingLagaxy = Boolean(lagaxyPendingUnit);
@@ -3436,8 +3489,9 @@
             gameState.actions.totalCount !== MAX_ACTIONS_PER_TURN) return false;
         const completedTeam = gameState.currentTurn;
         if (completedTeam === "BLACK") gameState.openingRoundComplete = true;
+        // A C. Miner sealed inside NULL ZONE cannot produce its passive coin.
         const cMinerCount = gameState.units.filter(unit =>
-            unit.team === completedTeam && unit.pieceId === "cminer"
+            unit.team === completedTeam && unit.pieceId === "cminer" && !isUnitInNullZone(unit)
         ).length;
         const turnIncome = 1 + cMinerCount;
         // KILLUST remains armed across turns; only its once-per-turn activation lock resets.
@@ -3462,7 +3516,7 @@
         elements.board.querySelectorAll(".selected-unit").forEach(square => square.classList.remove("selected-unit"));
         updateBoardHighlights();
         gameState.units
-            .filter(unit => unit.team === completedTeam && unit.pieceId === "cminer")
+            .filter(unit => unit.team === completedTeam && unit.pieceId === "cminer" && !isUnitInNullZone(unit))
             .forEach(animateCMinerCoinProduction);
         updateTurnUI();
         setBoardHint(`${gameState.currentTurn} turn. Take exactly 2 actions by summoning or moving/attacking. ${completedTeam} received +${turnIncome} coin${turnIncome === 1 ? "" : "s"} for completing its turn${cMinerCount ? ` (${cMinerCount} C. Miner bonus)` : ""}. Any armed tactical selection remains saved for that team's next turn.`);
@@ -3983,7 +4037,7 @@
     }
 
     function performMoveOrAttack(unit, row, col) {
-        if (!unit || unit.team !== gameState.currentTurn || !canUseAction("move", unit.team)) return false;
+        if (!unit || isUnitInNullZone(unit) || unit.team !== gameState.currentTurn || !canUseAction("move", unit.team)) return false;
         const target = getUnitAt(row, col);
         const legal = getLegalTargets(unit);
 
@@ -4502,7 +4556,7 @@
 
     function getAIThreatenedEnemies(unitId, row, col) {
         const unit = gameState.units.find(candidate => candidate.id === unitId);
-        if (!unit) return [];
+        if (!unit || isUnitInNullZone(unit)) return [];
         if (isBlackoutActive()) {
             const origin = { ...unit, row, col };
             return BLACKOUT_ADJACENT_DIRECTIONS
@@ -4580,6 +4634,7 @@
         };
 
         for (const unit of gameState.units.filter(candidate => candidate.team === team)) {
+            if (isUnitInNullZone(unit)) continue;
             if (unit.pieceId === "lumin" && availableCoins >= 8) {
                 const targets = enemies.filter(enemy => enemy.row === unit.row && !hasBarrierBetweenOnRow(unit, enemy));
                 const value = targets.reduce((sum, target) => sum + valueDamage(target, 2), 0) - 2.2;
@@ -4712,7 +4767,9 @@
 
     function resolveAIPendingAbility(team) {
         if (isBlackoutActive() || team !== gameState.currentTurn || gameState.phase !== "PLAY") return false;
-        const findPending = (key, pieceId) => gameState.units.find(unit => unit.team === team && unit.pieceId === pieceId && unit.id === getPendingUnitId(key, team));
+        const findPending = (key, pieceId) => gameState.units.find(unit =>
+            unit.team === team && unit.pieceId === pieceId && unit.id === getPendingUnitId(key, team) && !isUnitInNullZone(unit)
+        );
         const tacticalTargetValue = (target, damage = 0) => {
             const health = Math.max(1, Number(target.health) || 1);
             const dealt = Math.min(health, damage);
@@ -4999,6 +5056,60 @@
         performTacticalOption: performAITacticalOption,
         resolvePendingAIAbility: resolveAIPendingAbility
     };
+
+    window.addEventListener("nullfield:nullzonechange", event => {
+        const active = Boolean(event.detail?.active);
+        if (active) {
+            const center = event.detail?.center;
+            if (center && Number.isInteger(center.row) && Number.isInteger(center.col)) {
+                const centerSquare = getBoardSquare(center.row, center.col);
+                if (centerSquare) {
+                    const erasure = document.createElement("span");
+                    erasure.className = "nf-null-zone-erasure";
+                    erasure.setAttribute("aria-hidden", "true");
+                    centerSquare.appendChild(erasure);
+                    window.setTimeout(() => {
+                        if (erasure.isConnected) erasure.remove();
+                    }, 700);
+                }
+
+                const erasedUnit = getUnitAt(center.row, center.col);
+                if (erasedUnit) {
+                    gameState.units = gameState.units.filter(unit => unit.id !== erasedUnit.id);
+                    invalidateUnitPositionIndex();
+                    clearPendingActionsForUnit(erasedUnit.id);
+                    if (gameState.selectedUnitId === erasedUnit.id) {
+                        gameState.selectedUnitId = null;
+                        clearUnitInfo();
+                    }
+                    if (tacticalPopupUnitId === erasedUnit.id) hideTacticalPopup();
+                    renderUnits();
+                }
+            }
+
+            const selectedUnit = getSelectedUnit();
+            const popupUnit = tacticalPopupUnitId === null
+                ? null
+                : gameState.units.find(unit => unit.id === tacticalPopupUnitId);
+            if ((selectedUnit && isUnitInNullZone(selectedUnit)) ||
+                (tacticalPopupUnitId !== null && (!popupUnit || isUnitInNullZone(popupUnit)))) {
+                hideTacticalPopup();
+            }
+
+            updateBoardHighlights();
+            updateTurnUI();
+            setBoardHint(`FIELD ANOMALY · NULL ZONE — a 41-tile region has been sealed for ${event.detail?.remainingTurns ?? 5} turns. Units inside cannot move or use tactical abilities; attacks from outside can still hit them. The unit at the centre was erased.`);
+            if (checkGameOver()) return;
+        } else {
+            updateBoardHighlights();
+            updateTurnUI();
+            // Do not replace the GAME OVER / reset message when the anomaly is
+            // being cleaned up by those lifecycle events.
+            if (!['game-over', 'match-reset'].includes(event.detail?.reason)) {
+                setBoardHint("NULL ZONE collapsed. Sealed units can move and use tactical abilities again.");
+            }
+        }
+    });
 
     window.addEventListener("nullfield:fogchange", event => {
         if (event.detail?.active) {
