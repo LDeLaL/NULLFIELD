@@ -48,18 +48,14 @@
             atmosphere.setAttribute("aria-hidden", "true");
             atmosphere.innerHTML = [
                 '<span class="nf-fog-depth nf-fog-depth-back"></span>',
-                '<span class="nf-fog-depth nf-fog-depth-front"></span>',
-                '<span class="nf-fog-depth nf-fog-depth-low"></span>',
-                '<span class="nf-fog-grain"></span>'
+                '<span class="nf-fog-depth nf-fog-depth-front"></span>'
             ].join("");
-            // Each depth layer gets its own slow rhythm and phase, avoiding synchronized drift.
-            atmosphere.style.setProperty("--nf-fog-back-duration", `${randomInt(31, 42)}s`);
-            atmosphere.style.setProperty("--nf-fog-front-duration", `${randomInt(22, 31)}s`);
-            atmosphere.style.setProperty("--nf-fog-low-duration", `${randomInt(18, 25)}s`);
-            atmosphere.style.setProperty("--nf-fog-grain-duration", `${randomInt(40, 52)}s`);
+            // Two broad layers give the haze depth without four full-screen
+            // blurred surfaces continuously consuming GPU memory.
+            atmosphere.style.setProperty("--nf-fog-back-duration", `${randomInt(34, 44)}s`);
+            atmosphere.style.setProperty("--nf-fog-front-duration", `${randomInt(25, 34)}s`);
             atmosphere.style.setProperty("--nf-fog-back-delay", `-${randomInt(0, 16)}s`);
             atmosphere.style.setProperty("--nf-fog-front-delay", `-${randomInt(0, 12)}s`);
-            atmosphere.style.setProperty("--nf-fog-low-delay", `-${randomInt(0, 9)}s`);
             document.body.appendChild(atmosphere);
         }
 
@@ -69,19 +65,13 @@
             boardHaze.setAttribute("aria-hidden", "true");
             boardHaze.innerHTML = [
                 '<span class="nf-fog-board-cloud nf-fog-board-cloud--far"></span>',
-                '<span class="nf-fog-board-cloud nf-fog-board-cloud--middle"></span>',
-                '<span class="nf-fog-board-cloud nf-fog-board-cloud--near"></span>',
-                '<span class="nf-fog-board-cloud nf-fog-board-cloud--wisps"></span>'
+                '<span class="nf-fog-board-cloud nf-fog-board-cloud--middle"></span>'
             ].join("");
-            // Independent phases make each denser patch drift at a slightly different pace.
-            boardHaze.style.setProperty("--nf-fog-far-duration", `${randomInt(42, 56)}s`);
-            boardHaze.style.setProperty("--nf-fog-middle-duration", `${randomInt(30, 40)}s`);
-            boardHaze.style.setProperty("--nf-fog-near-duration", `${randomInt(24, 32)}s`);
-            boardHaze.style.setProperty("--nf-fog-wisps-duration", `${randomInt(18, 25)}s`);
+            // Two board banks, with independent timing, preserve uneven fog density.
+            boardHaze.style.setProperty("--nf-fog-far-duration", `${randomInt(44, 58)}s`);
+            boardHaze.style.setProperty("--nf-fog-middle-duration", `${randomInt(31, 42)}s`);
             boardHaze.style.setProperty("--nf-fog-far-delay", `-${randomInt(0, 18)}s`);
             boardHaze.style.setProperty("--nf-fog-middle-delay", `-${randomInt(0, 13)}s`);
-            boardHaze.style.setProperty("--nf-fog-near-delay", `-${randomInt(0, 10)}s`);
-            boardHaze.style.setProperty("--nf-fog-wisps-delay", `-${randomInt(0, 8)}s`);
             boardViewport.appendChild(boardHaze);
         }
 
