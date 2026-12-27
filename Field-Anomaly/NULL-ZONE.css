@@ -1,23 +1,29 @@
 /* ================================================================
-   NULLFIELD — NULL ZONE
-   Monochrome pixel corruption. Effects are deliberately shared at the
-   board/screen level; affected tiles keep only one lightweight texture node.
+   NULLFIELD — NULL ZONE / MONOCHROME SIGNAL COLLAPSE
+   Visual signature: fractured grayscale pixels, unstable scan bands and
+   sparse data tears. All motion lives on six shared pseudo-elements;
+   the 41 affected squares retain one static texture node each.
    ================================================================ */
 
+/* ---------------------------------------------------------------
+   1. The dead-zone tiles — deep black with readable silver breakup.
+   --------------------------------------------------------------- */
 .board-square.nf-null-zone-tile,
 .test-space-square.nf-null-zone-tile {
     isolation: isolate;
     filter: none !important;
-    background-color: #0b0c0e !important;
+    background-color: #08090b !important;
     background-image:
-        linear-gradient(135deg, rgba(255,255,255,.035), transparent 48%, rgba(0,0,0,.32)),
-        repeating-linear-gradient(0deg, rgba(236,238,242,.045) 0 1px, transparent 1px 4px),
-        repeating-linear-gradient(90deg, rgba(0,0,0,.22) 0 2px, transparent 2px 7px) !important;
-    box-shadow: inset 0 0 0 1px rgba(221,224,230,.12), inset 0 0 13px rgba(0,0,0,.58);
-    transition: background-color .28s ease, box-shadow .28s ease;
+        linear-gradient(135deg, rgba(255,255,255,.055), transparent 37%, rgba(0,0,0,.48) 100%),
+        repeating-linear-gradient(0deg, rgba(202,206,214,.075) 0 1px, transparent 1px 4px),
+        repeating-linear-gradient(90deg, rgba(0,0,0,.32) 0 2px, transparent 2px 7px) !important;
+    box-shadow:
+        inset 0 0 0 1px rgba(196,201,210,.17),
+        inset 0 0 15px rgba(0,0,0,.76);
+    transition: background-color .22s ease, box-shadow .22s ease;
 }
 
-/* A single, static per-tile matte: visible pixel blocks, not an opaque black slab. */
+/* One static overlay node per affected tile. No per-tile animation. */
 .board-square > .nf-null-zone-cell-shade,
 .test-space-square > .nf-null-zone-cell-shade {
     position: absolute;
@@ -26,34 +32,51 @@
     display: block;
     overflow: hidden;
     pointer-events: none;
-    opacity: .76;
     contain: paint;
+    opacity: .92;
     background:
-        linear-gradient(90deg, transparent 0 13%, rgba(0,0,0,.34) 13% 18%, transparent 18% 66%, rgba(236,238,242,.09) 66% 68%, transparent 68%),
-        linear-gradient(0deg, transparent 0 24%, rgba(0,0,0,.28) 24% 32%, transparent 32% 71%, rgba(240,242,245,.07) 71% 73%, transparent 73%),
-        repeating-linear-gradient(0deg, rgba(238,240,244,.075) 0 1px, transparent 1px 5px),
-        repeating-linear-gradient(90deg, rgba(0,0,0,.30) 0 2px, transparent 2px 6px),
-        linear-gradient(145deg, rgba(0,0,0,.24), rgba(20,21,24,.08) 52%, rgba(0,0,0,.40));
-    box-shadow: inset 0 0 10px rgba(0,0,0,.54), inset 0 0 1px rgba(255,255,255,.16);
+        /* Broken horizontal data blocks. */
+        linear-gradient(90deg,
+            transparent 0 6%, rgba(218,222,229,.18) 6% 8%, transparent 8% 22%,
+            rgba(0,0,0,.62) 22% 29%, transparent 29% 47%,
+            rgba(188,193,202,.15) 47% 50%, transparent 50% 76%,
+            rgba(225,228,234,.12) 76% 80%, transparent 80%),
+        /* Offset vertical fragments. */
+        linear-gradient(0deg,
+            transparent 0 11%, rgba(0,0,0,.56) 11% 17%, transparent 17% 34%,
+            rgba(212,216,224,.13) 34% 36%, transparent 36% 68%,
+            rgba(0,0,0,.42) 68% 74%, transparent 74%),
+        /* Fine monochrome scan grain. */
+        repeating-linear-gradient(0deg, rgba(225,228,234,.085) 0 1px, transparent 1px 5px),
+        repeating-linear-gradient(90deg, rgba(0,0,0,.28) 0 1px, transparent 1px 6px),
+        radial-gradient(ellipse at 48% 48%, rgba(166,171,181,.12), transparent 72%),
+        linear-gradient(145deg, rgba(0,0,0,.10), rgba(18,20,24,.18) 46%, rgba(0,0,0,.52));
+    box-shadow:
+        inset 0 0 12px rgba(0,0,0,.72),
+        inset 0 0 1px rgba(240,242,246,.24);
 }
 
-/* The centre carries a brighter broken-data signature, not a glowing blast. */
+/* The centre is the signal's impact point: a faint fractured halo. */
 .board-square.nf-null-zone-core,
 .test-space-square.nf-null-zone-core {
-    outline: 1px solid rgba(232,235,240,.56);
+    outline: 1px solid rgba(224,228,235,.60);
     outline-offset: -2px;
-    box-shadow: inset 0 0 17px rgba(225,228,235,.10), 0 0 8px rgba(210,214,222,.11) !important;
+    box-shadow:
+        inset 0 0 0 1px rgba(245,247,250,.12),
+        inset 0 0 21px rgba(213,218,228,.16),
+        0 0 9px rgba(208,213,222,.13) !important;
 }
 .board-square.nf-null-zone-core > .nf-null-zone-cell-shade,
 .test-space-square.nf-null-zone-core > .nf-null-zone-cell-shade {
-    opacity: .66;
+    opacity: .88;
     background:
-        linear-gradient(90deg, transparent 0 19%, rgba(241,243,247,.18) 19% 23%, transparent 23% 74%, rgba(0,0,0,.48) 74% 82%, transparent 82%),
-        repeating-linear-gradient(0deg, rgba(239,241,245,.10) 0 1px, transparent 1px 4px),
-        radial-gradient(circle at 50% 50%, rgba(222,226,233,.14), rgba(0,0,0,.42) 72%);
+        radial-gradient(circle at 50% 50%, transparent 0 13%, rgba(220,224,232,.18) 14% 15%, transparent 16% 30%, rgba(210,215,224,.10) 31% 32%, transparent 33% 100%),
+        linear-gradient(90deg, transparent 0 17%, rgba(239,241,246,.24) 17% 22%, transparent 22% 69%, rgba(0,0,0,.66) 69% 79%, transparent 79%),
+        repeating-linear-gradient(0deg, rgba(235,238,243,.10) 0 1px, transparent 1px 4px),
+        radial-gradient(ellipse at center, rgba(170,176,187,.13), rgba(0,0,0,.46) 76%);
 }
 
-/* Keep pieces and action markers legible above the monochrome corruption. */
+/* Pieces remain readable above the darkened tiles. */
 .board-square.nf-null-zone-tile .board-piece-image,
 .test-space-square.nf-null-zone-tile .test-space-piece-image,
 .board-square.nf-null-zone-tile img,
@@ -62,7 +85,7 @@
     z-index: 7;
     opacity: 1 !important;
     visibility: visible !important;
-    filter: grayscale(.76) brightness(.94) contrast(1.12);
+    filter: grayscale(.68) brightness(.98) contrast(1.16);
 }
 .board-square.nf-null-zone-tile.move-target::after,
 .board-square.nf-null-zone-tile.attack-target::after,
@@ -74,51 +97,13 @@
 .test-space-square.nf-null-zone-tile.is-attack::after,
 .test-space-square.nf-null-zone-tile.is-attack-preview::after {
     z-index: 9;
-    filter: brightness(1.5) grayscale(.25);
+    filter: brightness(1.5) grayscale(.2);
 }
 
-/* Board-wide pixel breakup: two shared compositor-friendly layers, no tile loops. */
-.nf-null-zone-board-frame {
-    position: absolute;
-    z-index: 20;
-    inset: 0;
-    display: block;
-    overflow: hidden;
-    opacity: 0;
-    pointer-events: none;
-    transition: opacity .42s ease;
-}
-.nf-null-zone-board-frame.is-active { opacity: 1; }
-.nf-null-zone-board-frame:not(.is-active)::before,
-.nf-null-zone-board-frame:not(.is-active)::after,
-.nf-null-zone-screen-glitch:not(.is-active)::before,
-.nf-null-zone-screen-glitch:not(.is-active)::after { animation-play-state: paused; }
-.nf-null-zone-board-frame::before,
-.nf-null-zone-board-frame::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    display: block;
-    pointer-events: none;
-}
-.nf-null-zone-board-frame::before {
-    opacity: .34;
-    background:
-        repeating-linear-gradient(0deg, transparent 0 13px, rgba(238,240,244,.19) 13px 15px, transparent 15px 29px),
-        repeating-linear-gradient(90deg, transparent 0 27px, rgba(238,240,244,.09) 27px 30px, transparent 30px 53px),
-        linear-gradient(90deg, transparent 0 17%, rgba(0,0,0,.34) 17% 20%, transparent 20% 77%, rgba(235,237,242,.10) 77% 80%, transparent 80%);
-    animation: nf-null-zone-board-pixels-a 3.8s steps(1, end) infinite;
-}
-.nf-null-zone-board-frame::after {
-    opacity: .28;
-    background:
-        linear-gradient(0deg, transparent 0 9%, rgba(245,246,249,.24) 9% 9.7%, transparent 10.4% 38%, rgba(0,0,0,.48) 38.5% 41%, transparent 42% 73%, rgba(240,242,246,.16) 73.4% 74.2%, transparent 75%),
-        repeating-linear-gradient(0deg, transparent 0 31px, rgba(0,0,0,.36) 31px 35px, transparent 35px 58px);
-    animation: nf-null-zone-board-pixels-b 5.1s steps(1, end) infinite;
-}
-
-/* Local signal breakup follows the diamond-shaped NULL ZONE itself. It is
-   one shared overlay for the whole region, rather than an animation per tile. */
+/* ---------------------------------------------------------------
+   2. Region signature — the diamond itself fractures like a failed
+      monochrome signal. Two shared layers, clipped to the zone shape.
+   --------------------------------------------------------------- */
 .nf-null-zone-region-glitch {
     position: absolute;
     z-index: 8;
@@ -128,6 +113,7 @@
     height: var(--nf-nz-region-size, 45%);
     overflow: hidden;
     pointer-events: none;
+    contain: paint;
     clip-path: polygon(
         44.444% 0%, 55.556% 0%, 55.556% 11.111%, 66.667% 11.111%,
         66.667% 22.222%, 77.778% 22.222%, 77.778% 33.333%, 88.889% 33.333%,
@@ -147,35 +133,111 @@
     inset: 0;
     display: block;
     pointer-events: none;
-}
-.nf-null-zone-region-glitch::before {
-    opacity: .42;
-    background:
-        repeating-linear-gradient(0deg, transparent 0 4px, rgba(239,241,245,.17) 4px 5px, transparent 5px 10px),
-        repeating-linear-gradient(90deg, transparent 0 8px, rgba(0,0,0,.35) 8px 11px, transparent 11px 19px),
-        linear-gradient(90deg, transparent 0 18%, rgba(238,240,245,.19) 18% 24%, transparent 24% 67%, rgba(0,0,0,.42) 67% 74%, transparent 74%);
-    animation: nf-null-zone-region-jitter-a 2.9s steps(1, end) infinite;
-}
-.nf-null-zone-region-glitch::after {
-    opacity: .30;
-    background:
-        linear-gradient(0deg, transparent 0 19%, rgba(245,246,249,.24) 19% 20%, transparent 21% 54%, rgba(0,0,0,.55) 54% 59%, transparent 60% 83%, rgba(238,240,244,.14) 83% 84%, transparent 85%),
-        repeating-linear-gradient(0deg, transparent 0 17px, rgba(0,0,0,.42) 17px 21px, transparent 21px 32px);
-    animation: nf-null-zone-region-jitter-b 4.3s steps(1, end) infinite;
+    backface-visibility: hidden;
 }
 
-/* Full-screen error: scattered pixel rectangles and brief horizontal data tears. */
+/* Layer A: pixel lattice, fractured blocks and a restrained centre ring. */
+.nf-null-zone-region-glitch::before {
+    opacity: .70;
+    background:
+        radial-gradient(circle at 50% 50%, transparent 0 12%, rgba(235,238,244,.20) 12.5% 13.2%, transparent 14% 27%, rgba(210,215,224,.12) 27.5% 28.2%, transparent 29% 100%),
+        linear-gradient(90deg,
+            transparent 0 7%, rgba(232,235,241,.28) 7% 10%, transparent 10% 17%,
+            rgba(0,0,0,.62) 17% 23%, transparent 23% 44%,
+            rgba(221,225,233,.19) 44% 48%, transparent 48% 71%,
+            rgba(0,0,0,.60) 71% 78%, transparent 78%),
+        linear-gradient(0deg,
+            transparent 0 14%, rgba(220,224,232,.17) 14% 16%, transparent 16% 38%,
+            rgba(0,0,0,.58) 38% 44%, transparent 44% 73%,
+            rgba(231,234,240,.16) 73% 76%, transparent 76%),
+        repeating-linear-gradient(0deg, transparent 0 5px, rgba(235,238,244,.12) 5px 6px, transparent 6px 11px),
+        repeating-linear-gradient(90deg, transparent 0 9px, rgba(0,0,0,.42) 9px 12px, transparent 12px 20px);
+    animation: nf-null-zone-region-fracture-a 3.2s steps(1, end) infinite;
+}
+
+/* Layer B: short horizontal tearing, like a decoded frame slipping. */
+.nf-null-zone-region-glitch::after {
+    opacity: .58;
+    background:
+        linear-gradient(0deg,
+            transparent 0 8%, rgba(238,240,245,.40) 8.2% 8.8%, transparent 9.2% 25%,
+            rgba(0,0,0,.76) 25.2% 28.5%, transparent 29% 51%,
+            rgba(228,232,239,.34) 51.2% 51.8%, transparent 52.2% 77%,
+            rgba(0,0,0,.68) 77.2% 80%, transparent 80.5%),
+        repeating-linear-gradient(0deg, transparent 0 13px, rgba(225,229,237,.09) 13px 14px, transparent 14px 25px),
+        linear-gradient(90deg, transparent 0 31%, rgba(231,234,240,.16) 31% 35%, transparent 35% 63%, rgba(0,0,0,.44) 63% 70%, transparent 70%);
+    animation: nf-null-zone-region-fracture-b 4.6s steps(1, end) infinite;
+}
+
+/* ---------------------------------------------------------------
+   3. Board-wide breakup — subtle signal lines and short pixel jumps.
+   --------------------------------------------------------------- */
+.nf-null-zone-board-frame {
+    position: absolute;
+    z-index: 20;
+    inset: 0;
+    display: block;
+    overflow: hidden;
+    contain: paint;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity .38s ease;
+}
+.nf-null-zone-board-frame.is-active { opacity: 1; }
+.nf-null-zone-board-frame:not(.is-active)::before,
+.nf-null-zone-board-frame:not(.is-active)::after,
+.nf-null-zone-screen-glitch:not(.is-active)::before,
+.nf-null-zone-screen-glitch:not(.is-active)::after {
+    animation-play-state: paused;
+}
+.nf-null-zone-board-frame::before,
+.nf-null-zone-board-frame::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    display: block;
+    pointer-events: none;
+    backface-visibility: hidden;
+}
+.nf-null-zone-board-frame::before {
+    opacity: .46;
+    background:
+        radial-gradient(ellipse at center, transparent 48%, rgba(0,0,0,.18) 100%),
+        repeating-linear-gradient(0deg, transparent 0 3px, rgba(229,233,240,.075) 3px 4px, transparent 4px 8px),
+        repeating-linear-gradient(90deg, transparent 0 22px, rgba(210,215,224,.075) 22px 24px, transparent 24px 47px),
+        linear-gradient(90deg,
+            transparent 0 12%, rgba(226,230,237,.15) 12.2% 14.5%, transparent 15% 34%,
+            rgba(0,0,0,.28) 34.5% 37.5%, transparent 38% 74%,
+            rgba(223,227,235,.12) 74.5% 77%, transparent 77.5%);
+    animation: nf-null-zone-board-scan-a 4.1s steps(1, end) infinite;
+}
+.nf-null-zone-board-frame::after {
+    opacity: .38;
+    background:
+        linear-gradient(0deg,
+            transparent 0 13%, rgba(238,241,246,.32) 13.15% 13.55%, transparent 14% 35%,
+            rgba(0,0,0,.52) 35.2% 37.8%, transparent 38.3% 66%,
+            rgba(230,233,239,.23) 66.2% 66.65%, transparent 67% 88%,
+            rgba(0,0,0,.40) 88.2% 90%, transparent 90.5%),
+        repeating-linear-gradient(0deg, transparent 0 29px, rgba(0,0,0,.24) 29px 32px, transparent 32px 58px),
+        linear-gradient(90deg, transparent 0 21%, rgba(230,233,240,.11) 21.5% 25%, transparent 25.5% 82%, rgba(0,0,0,.26) 82.5% 86%, transparent 86.5%);
+    animation: nf-null-zone-board-tear-b 5.3s steps(1, end) infinite;
+}
+
+/* ---------------------------------------------------------------
+   4. Screen-wide artifacts — much sparser than the board effect.
+   --------------------------------------------------------------- */
 .nf-null-zone-screen-glitch {
     position: fixed;
     z-index: 10057;
     inset: 0;
     display: block;
     overflow: hidden;
+    contain: paint;
     opacity: 0;
     pointer-events: none;
-    contain: paint;
     background: transparent;
-    transition: opacity .48s ease;
+    transition: opacity .42s ease;
 }
 .nf-null-zone-screen-glitch.is-active { opacity: 1; }
 .nf-null-zone-screen-glitch::before,
@@ -185,72 +247,90 @@
     inset: 0;
     display: block;
     pointer-events: none;
+    backface-visibility: hidden;
 }
+/* Rare vertical pixel columns + faint grain, not a full-screen dark wash. */
 .nf-null-zone-screen-glitch::before {
-    opacity: .20;
+    opacity: .30;
     background:
-        repeating-linear-gradient(0deg, transparent 0 5px, rgba(245,246,249,.09) 5px 6px, transparent 6px 13px),
-        repeating-linear-gradient(90deg, transparent 0 39px, rgba(239,241,245,.045) 39px 42px, transparent 42px 83px),
-        linear-gradient(90deg, transparent 0 8%, rgba(0,0,0,.22) 8% 10%, transparent 10% 88%, rgba(240,242,246,.07) 88% 90%, transparent 90%);
-    animation: nf-null-zone-screen-pixels-a 4.4s steps(1, end) infinite;
+        linear-gradient(90deg,
+            transparent 0 5%, rgba(222,226,234,.12) 5.1% 5.35%, transparent 5.5% 19%,
+            rgba(0,0,0,.22) 19.1% 19.7%, transparent 20% 57%,
+            rgba(228,232,239,.10) 57.1% 57.35%, transparent 57.5% 91%,
+            rgba(0,0,0,.18) 91.1% 91.8%, transparent 92%),
+        repeating-linear-gradient(0deg, transparent 0 7px, rgba(229,233,240,.055) 7px 8px, transparent 8px 17px),
+        repeating-linear-gradient(90deg, transparent 0 43px, rgba(229,233,240,.035) 43px 45px, transparent 45px 87px);
+    animation: nf-null-zone-screen-fragments-a 5.7s steps(1, end) infinite;
 }
+/* Three broad data tears that flash briefly across different screen bands. */
 .nf-null-zone-screen-glitch::after {
-    opacity: .22;
+    opacity: .34;
     background:
-        linear-gradient(0deg, transparent 0 15%, rgba(244,246,249,.17) 15% 15.35%, transparent 15.7% 48%, rgba(0,0,0,.36) 48.2% 49.3%, transparent 50% 82%, rgba(240,242,246,.12) 82.3% 82.7%, transparent 83%),
-        repeating-linear-gradient(0deg, transparent 0 23px, rgba(0,0,0,.26) 23px 27px, transparent 27px 49px);
-    animation: nf-null-zone-screen-pixels-b 6.2s steps(1, end) infinite;
+        linear-gradient(0deg,
+            transparent 0 17%, rgba(237,240,246,.19) 17.05% 17.28%, transparent 17.5% 44%,
+            rgba(0,0,0,.27) 44.1% 45.1%, transparent 45.4% 72%,
+            rgba(226,230,238,.14) 72.1% 72.4%, transparent 72.7% 89%,
+            rgba(0,0,0,.18) 89.1% 90%, transparent 90.3%),
+        linear-gradient(90deg, transparent 0 28%, rgba(228,232,240,.08) 28.2% 33%, transparent 33.5% 100%);
+    animation: nf-null-zone-screen-tear-b 4.8s steps(1, end) infinite;
 }
 
-/* Legacy preview markup is hidden; TEST SPACE uses the same shared CSS effects. */
+/* Legacy preview markup is not needed; keep the overlay DOM empty. */
 .nf-null-zone-screen-glitch > *,
 .nf-null-zone-board-frame > .nf-null-zone-frame-corner,
 .nf-null-zone-board-frame > .nf-null-zone-frame-tear { display: none !important; }
 
-@keyframes nf-null-zone-region-jitter-a {
-    0%, 100% { transform: translate3d(0,0,0); opacity: .34; }
-    17% { transform: translate3d(2px,-1px,0); opacity: .56; }
-    18% { transform: translate3d(-3px,1px,0); opacity: .22; }
-    63% { transform: translate3d(1px,0,0); opacity: .46; }
-    64% { transform: translate3d(-1px,-2px,0); opacity: .28; }
+/* ---------------------------------------------------------------
+   5. Motion — discrete frame jumps; only transform and opacity animate.
+   --------------------------------------------------------------- */
+@keyframes nf-null-zone-region-fracture-a {
+    0%, 100% { transform: translate3d(0,0,0); opacity: .64; }
+    11% { transform: translate3d(2px,-1px,0); opacity: .82; }
+    12% { transform: translate3d(-3px,1px,0); opacity: .48; }
+    39% { transform: translate3d(0,1px,0); opacity: .72; }
+    40% { transform: translate3d(3px,-1px,0); opacity: .42; }
+    73% { transform: translate3d(-1px,0,0); opacity: .78; }
+    74% { transform: translate3d(1px,2px,0); opacity: .52; }
 }
-@keyframes nf-null-zone-region-jitter-b {
-    0%, 100% { transform: translate3d(0,0,0); opacity: .22; }
-    29% { transform: translate3d(-2px,0,0); opacity: .40; }
-    30% { transform: translate3d(3px,1px,0); opacity: .17; }
-    76% { transform: translate3d(0,-1px,0); opacity: .34; }
+@keyframes nf-null-zone-region-fracture-b {
+    0%, 100% { transform: translate3d(0,0,0); opacity: .46; }
+    21% { transform: translate3d(-2px,0,0); opacity: .72; }
+    22% { transform: translate3d(3px,1px,0); opacity: .34; }
+    57% { transform: translate3d(0,-1px,0); opacity: .64; }
+    58% { transform: translate3d(-1px,2px,0); opacity: .40; }
+    86% { transform: translate3d(2px,0,0); opacity: .60; }
 }
-@keyframes nf-null-zone-board-pixels-a {
-    0%, 100% { transform: translate3d(0,0,0); opacity: .28; }
-    12% { transform: translate3d(1px,-2px,0); opacity: .48; }
-    13% { transform: translate3d(-3px,1px,0); opacity: .22; }
-    48% { transform: translate3d(0,2px,0); opacity: .37; }
-    49% { transform: translate3d(2px,-1px,0); opacity: .18; }
-    76% { transform: translate3d(-1px,0,0); opacity: .44; }
+@keyframes nf-null-zone-board-scan-a {
+    0%, 100% { transform: translate3d(0,0,0); opacity: .38; }
+    16% { transform: translate3d(1px,-1px,0); opacity: .55; }
+    17% { transform: translate3d(-2px,1px,0); opacity: .28; }
+    52% { transform: translate3d(0,1px,0); opacity: .48; }
+    53% { transform: translate3d(2px,0,0); opacity: .31; }
+    82% { transform: translate3d(-1px,0,0); opacity: .52; }
 }
-@keyframes nf-null-zone-board-pixels-b {
-    0%, 100% { transform: translate3d(0,0,0); opacity: .20; }
-    23% { transform: translate3d(0,2px,0); opacity: .38; }
-    24% { transform: translate3d(2px,-1px,0); opacity: .14; }
-    61% { transform: translate3d(-2px,0,0); opacity: .32; }
-    62% { transform: translate3d(1px,1px,0); opacity: .17; }
+@keyframes nf-null-zone-board-tear-b {
+    0%, 100% { transform: translate3d(0,0,0); opacity: .31; }
+    27% { transform: translate3d(0,2px,0); opacity: .56; }
+    28% { transform: translate3d(2px,-1px,0); opacity: .24; }
+    64% { transform: translate3d(-2px,0,0); opacity: .48; }
+    65% { transform: translate3d(1px,1px,0); opacity: .27; }
 }
-@keyframes nf-null-zone-screen-pixels-a {
-    0%, 100% { transform: translate3d(0,0,0); opacity: .16; }
-    18% { transform: translate3d(2px,0,0); opacity: .29; }
-    19% { transform: translate3d(-3px,1px,0); opacity: .13; }
-    57% { transform: translate3d(0,-1px,0); opacity: .23; }
-    58% { transform: translate3d(3px,0,0); opacity: .11; }
+@keyframes nf-null-zone-screen-fragments-a {
+    0%, 100% { transform: translate3d(0,0,0); opacity: .24; }
+    14% { transform: translate3d(2px,0,0); opacity: .38; }
+    15% { transform: translate3d(-3px,1px,0); opacity: .18; }
+    61% { transform: translate3d(0,-1px,0); opacity: .34; }
+    62% { transform: translate3d(1px,0,0); opacity: .20; }
 }
-@keyframes nf-null-zone-screen-pixels-b {
-    0%, 100% { transform: translate3d(0,0,0); opacity: .18; }
-    31% { transform: translate3d(0,2px,0); opacity: .34; }
-    32% { transform: translate3d(-2px,-1px,0); opacity: .15; }
-    79% { transform: translate3d(1px,0,0); opacity: .27; }
-    80% { transform: translate3d(-1px,1px,0); opacity: .12; }
+@keyframes nf-null-zone-screen-tear-b {
+    0%, 100% { transform: translate3d(0,0,0); opacity: .26; }
+    34% { transform: translate3d(0,2px,0); opacity: .45; }
+    35% { transform: translate3d(-2px,-1px,0); opacity: .19; }
+    78% { transform: translate3d(1px,0,0); opacity: .39; }
+    79% { transform: translate3d(-1px,1px,0); opacity: .22; }
 }
 
-/* The transparent wordmark now simply settles into place and fades away. */
+/* The wordmark settles into place and fades away; its original design stays intact. */
 .nf-null-zone-title {
     position: fixed;
     z-index: 10060;
@@ -293,7 +373,7 @@
     100% { opacity: 0; transform: scale(1.42); }
 }
 
-/* Centre picking is an explicit mode; normal square clicks are intercepted by JS. */
+/* Centre picking remains unchanged. */
 body.nf-null-zone-center-selecting #chessboard .board-square { cursor: crosshair !important; }
 body.nf-null-zone-center-selecting #chessboard .board-square:hover {
     z-index: 11;
@@ -329,6 +409,7 @@ body.nf-null-zone-center-selecting #chessboard .board-square:hover {
     .nf-null-zone-title { width: min(76vw, 520px); max-height: 15vh; }
     .nf-null-zone-center-prompt { font-size: 8px; letter-spacing: 1.2px; }
 }
+
 @media (prefers-reduced-motion: reduce) {
     .nf-null-zone-region-glitch::before,
     .nf-null-zone-region-glitch::after,
@@ -340,15 +421,21 @@ body.nf-null-zone-center-selecting #chessboard .board-square:hover {
     .board-square > .nf-null-zone-erasure { animation: none !important; }
     .nf-null-zone-title { transition-duration: .35s; }
 }
-body.nf-critical-performance .nf-null-zone-region-glitch::before,
-body.nf-critical-performance .nf-null-zone-region-glitch::after,
-body.nf-critical-performance .nf-null-zone-board-frame::before,
-body.nf-critical-performance .nf-null-zone-board-frame::after,
-body.nf-critical-performance .nf-null-zone-screen-glitch::before,
-body.nf-critical-performance .nf-null-zone-screen-glitch::after { animation: none !important; }
-body.nf-low-performance .nf-null-zone-region-glitch::before,
-body.nf-low-performance .nf-null-zone-region-glitch::after,
-body.nf-low-performance .nf-null-zone-board-frame::before,
-body.nf-low-performance .nf-null-zone-board-frame::after,
-body.nf-low-performance .nf-null-zone-screen-glitch::before,
-body.nf-low-performance .nf-null-zone-screen-glitch::after { animation-duration: 7s; }
+
+/* Performance monitor sets these classes on <html>, not <body>. */
+:root.nf-critical-performance .nf-null-zone-region-glitch::before,
+:root.nf-critical-performance .nf-null-zone-region-glitch::after,
+:root.nf-critical-performance .nf-null-zone-board-frame::before,
+:root.nf-critical-performance .nf-null-zone-board-frame::after,
+:root.nf-critical-performance .nf-null-zone-screen-glitch::before,
+:root.nf-critical-performance .nf-null-zone-screen-glitch::after {
+    animation: none !important;
+}
+:root.nf-low-performance .nf-null-zone-region-glitch::before,
+:root.nf-low-performance .nf-null-zone-region-glitch::after,
+:root.nf-low-performance .nf-null-zone-board-frame::before,
+:root.nf-low-performance .nf-null-zone-board-frame::after,
+:root.nf-low-performance .nf-null-zone-screen-glitch::before,
+:root.nf-low-performance .nf-null-zone-screen-glitch::after {
+    animation-duration: 8s;
+}
